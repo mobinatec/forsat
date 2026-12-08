@@ -61,3 +61,40 @@ class QuoteRead(BaseModel):
     status: str
     valid_until: datetime | None
     created_at: datetime
+
+
+class ProviderProfileCreate(BaseModel):
+    headline: str = Field(min_length=3, max_length=180)
+    bio: str | None = Field(default=None, max_length=5000)
+
+
+class ProviderProfileRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    user_id: UUID
+    headline: str | None
+    bio: str | None
+    is_verified: bool
+    is_accepting_orders: bool
+
+
+class ServiceCreate(BaseModel):
+    category_id: UUID
+    title: str = Field(min_length=3, max_length=180)
+    description: str | None = Field(default=None, max_length=10000)
+    pricing_mode: str = Field(pattern=r"^(fixed|quote|hourly|project)$")
+    base_price_rial: int | None = Field(default=None, ge=0, le=9_000_000_000_000_000)
+
+
+class ServiceRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    provider_id: UUID
+    category_id: UUID
+    title: str
+    description: str | None
+    pricing_mode: str
+    base_price_rial: int | None
+    is_active: bool
