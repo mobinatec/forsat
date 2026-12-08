@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import Category, ProviderProfile, Service, User
 from app.schemas import (
-    ProviderProfileCreate, ProviderProfileRead, ServiceCreate, ServiceRead, ServiceStatusUpdate,
+    ProviderAvailabilityUpdate, ProviderProfileCreate, ProviderProfileRead, ServiceCreate, ServiceRead, ServiceStatusUpdate,
 )
 from app.security import get_current_user
 
@@ -42,6 +42,21 @@ def get_provider_profile(
     profile = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
     if profile is None:
         raise HTTPException(status_code=404, detail="Provider profile not found.")
+    return profile
+
+
+@router.patch("/providers/me/availability", response_model=ProviderProfileRead)
+def update_provider_availability(
+    payload: ProviderAvailabilityUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    profile = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Provider profile not found.")
+    profile.is_accepting_orders = payload.is_accepting_orders
+    db.commit()
+    db.refresh(profile)
     return profile
 
 
@@ -84,7 +99,7 @@ def list_services(
     page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
-    filters = [Service.is_active.is_(True)]
+    filters = [Service.is_active.is_(True), ProviderProfile.is_accepting_orders.is_(True)]
     if category_id is not None:
         filters.append(Service.category_id == category_id)
     if pricing_mode is not None:
@@ -93,9 +108,14 @@ def list_services(
         term = f"%{q.strip()}%"
         filters.append(or_(Service.title.ilike(term), Service.description.ilike(term)))
 
-    total = db.scalar(select(func.count(Service.id)).where(*filters)) or 0
+    total = db.scalar(
+        select(func.count(Service.id))
+        .join(ProviderProfile, ProviderProfile.id == Service.provider_id)
+        .where(*filters)
+    ) or 0
     items = db.scalars(
         select(Service)
+        .join(ProviderProfile, ProviderProfile.id == Service.provider_id)
         .where(*filters)
         .order_by(Service.created_at.desc(), Service.title)
         .offset((page - 1) * page_size)
