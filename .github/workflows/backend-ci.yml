@@ -9,9 +9,30 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_DB: forsat
+          POSTGRES_USER: forsat
+          POSTGRES_PASSWORD: forsat_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U forsat -d forsat"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: backend
+    env:
+      DATABASE_URL: postgresql+psycopg://forsat:forsat_ci_password@localhost:5432/forsat
+      TEST_DATABASE_URL: postgresql+psycopg://forsat:forsat_ci_password@localhost:5432/forsat
+      ENVIRONMENT: test
+      OTP_DEBUG_RESPONSE: "true"
+      JWT_SECRET_KEY: ci-only-secret-not-for-production
+      OTP_PEPPER: ci-only-pepper-not-for-production
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,4 +41,7 @@ jobs:
           cache: "pip"
           cache-dependency-path: backend/requirements.txt
       - run: pip install -r requirements.txt
-      - run: PYTHONPATH=. pytest -q
+      - name: Apply PostgreSQL/PostGIS migrations
+        run: alembic upgrade head
+      - name: Run unit and PostGIS integration tests
+        run: PYTHONPATH=. pytest -q
