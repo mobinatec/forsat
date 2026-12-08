@@ -112,7 +112,7 @@ def test_order_and_quote_have_database_level_status_constraints():
 
 def test_order_creation_requires_authentication(client, category):
     response = client.post("/api/v1/orders", json={"category_id": str(category.id), "title": "تعمیر شیر آب"})
-    assert response.status_code == 503
+    assert response.status_code == 401
 
 
 def test_customer_can_create_and_list_order(client, customer, category):
