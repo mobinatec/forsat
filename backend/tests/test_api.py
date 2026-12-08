@@ -410,3 +410,48 @@ def test_service_status_update_requires_authentication(client, db_session, provi
         f"/api/v1/services/{service.id}/status", json={"is_active": False}
     )
     assert response.status_code == 401
+
+
+
+def test_provider_can_pause_and_resume_accepting_new_orders(client, db_session, provider, category):
+    provider_user, profile = provider
+    service = models.Service(
+        provider_id=profile.id, category_id=category.id,
+        title="خدمت متخصص", pricing_mode="quote",
+    )
+    db_session.add(service)
+    db_session.commit()
+    authenticate_as(provider_user)
+
+    paused = client.patch(
+        "/api/v1/providers/me/availability",
+        json={"is_accepting_orders": False},
+    )
+    assert paused.status_code == 200
+    assert paused.json()["is_accepting_orders"] is False
+    assert client.get("/api/v1/services").json()["total"] == 0
+
+    resumed = client.patch(
+        "/api/v1/providers/me/availability",
+        json={"is_accepting_orders": True},
+    )
+    assert resumed.status_code == 200
+    assert resumed.json()["is_accepting_orders"] is True
+    assert client.get("/api/v1/services").json()["total"] == 1
+
+
+def test_provider_availability_update_requires_authentication(client, provider):
+    response = client.patch(
+        "/api/v1/providers/me/availability",
+        json={"is_accepting_orders": False},
+    )
+    assert response.status_code == 401
+
+
+def test_non_provider_cannot_update_provider_availability(client, customer):
+    authenticate_as(customer)
+    response = client.patch(
+        "/api/v1/providers/me/availability",
+        json={"is_accepting_orders": False},
+    )
+    assert response.status_code == 404
