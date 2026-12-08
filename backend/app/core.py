@@ -6,6 +6,14 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     database_url: str = "postgresql+psycopg://forsat:forsat_dev_only@localhost:5432/forsat"
     environment: str = "development"
+    jwt_secret_key: str = "local-development-jwt-secret-change-before-deploy"
+    otp_pepper: str = "local-development-otp-pepper-change-before-deploy"
+    access_token_minutes: int = 30
+    otp_ttl_seconds: int = 180
+    otp_max_attempts: int = 5
+    otp_window_seconds: int = 900
+    otp_max_requests: int = 3
+    otp_debug_response: bool = True
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
