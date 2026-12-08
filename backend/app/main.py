@@ -1,4 +1,9 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.models import Category
 
 app = FastAPI(
     title="Forsat API",
@@ -18,6 +23,21 @@ def api_status() -> dict[str, str]:
 
 
 @app.get("/api/v1/categories", tags=["catalog"])
-def list_categories() -> dict[str, list]:
-    # The database-backed category catalog will be connected in the next step.
-    return {"items": []}
+def list_categories(db: Session = Depends(get_db)) -> dict[str, list[dict]]:
+    categories = db.scalars(
+        select(Category)
+        .where(Category.is_active.is_(True))
+        .order_by(Category.sort_order, Category.title)
+    ).all()
+    return {
+        "items": [
+            {
+                "id": str(category.id),
+                "title": category.title,
+                "slug": category.slug,
+                "description": category.description,
+                "parent_id": str(category.parent_id) if category.parent_id else None,
+            }
+            for category in categories
+        ]
+    }
