@@ -6,9 +6,11 @@ from app.auth import router as auth_router
 from app.db import get_db
 from app.models import Category
 from app.routes import router as orders_router
+from app.provider_routes import router as provider_router
 
 app = FastAPI(title="Forsat API", description="پلتفرم جامع سفارش و ارائه خدمات", version="0.1.0")
 app.include_router(auth_router)
+app.include_router(provider_router)
 app.include_router(orders_router)
 
 
