@@ -1,4 +1,4 @@
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -149,7 +149,7 @@ def test_provider_can_quote_and_customer_can_accept(client, db_session, customer
     assert accepted.status_code == 200
     assert accepted.json()["status"] == "accepted"
     assert accepted.json()["agreed_price_rial"] == 12500000
-    assert db_session.get(models.Quote, quote["id"]).status == "accepted"
+    assert db_session.get(models.Quote, UUID(quote["id"])).status == "accepted"
 
 
 def test_provider_cannot_quote_twice(client, db_session, customer, provider, category):
