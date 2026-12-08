@@ -4,6 +4,21 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class OtpRequest(BaseModel):
+    phone: str = Field(pattern=r"^\+[1-9]\d{7,14}$")
+
+
+class OtpVerify(BaseModel):
+    phone: str = Field(pattern=r"^\+[1-9]\d{7,14}$")
+    code: str = Field(pattern=r"^\d{6}$")
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+
+
 class OrderCreate(BaseModel):
     category_id: UUID
     service_id: UUID | None = None
