@@ -76,6 +76,7 @@ class ProviderProfileRead(BaseModel):
     headline: str | None
     bio: str | None
     is_verified: bool
+    verification_status: str
     is_accepting_orders: bool
 
 
@@ -100,11 +101,13 @@ class ServiceRead(BaseModel):
     is_active: bool
 
 
-
 class ServiceStatusUpdate(BaseModel):
     is_active: bool
 
 
-
 class ProviderAvailabilityUpdate(BaseModel):
     is_accepting_orders: bool
+
+
+class AdminProviderReviewUpdate(BaseModel):
+    verification_status: str = Field(pattern=r"^(approved|rejected)$")
