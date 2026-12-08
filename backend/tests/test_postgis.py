@@ -85,6 +85,14 @@ def test_postgis_location_write_and_nearby_search(postgis_session: Session):
         app.dependency_overrides.pop(get_db, None)
         app.dependency_overrides.pop(get_current_user, None)
         postgis_session.execute(
+            text("DELETE FROM services WHERE provider_id = :provider_id"),
+            {"provider_id": provider.id},
+        )
+        postgis_session.execute(
+            text("DELETE FROM provider_profiles WHERE id = :provider_id"),
+            {"provider_id": provider.id},
+        )
+        postgis_session.execute(
             text("DELETE FROM users WHERE id = :user_id"),
             {"user_id": user.id},
         )
