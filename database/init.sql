@@ -42,6 +42,35 @@ CREATE TABLE IF NOT EXISTS services (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS orders (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    customer_id UUID NOT NULL REFERENCES users(id),
+    category_id UUID NOT NULL REFERENCES categories(id),
+    service_id UUID REFERENCES services(id),
+    title VARCHAR(180) NOT NULL,
+    description TEXT,
+    status VARCHAR(24) NOT NULL DEFAULT 'open'
+        CHECK (status IN ('draft', 'open', 'quoted', 'accepted', 'in_progress', 'completed', 'cancelled', 'disputed')),
+    scheduled_at TIMESTAMPTZ,
+    agreed_price_rial BIGINT CHECK (agreed_price_rial IS NULL OR agreed_price_rial >= 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS quotes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    provider_id UUID NOT NULL REFERENCES provider_profiles(id),
+    price_rial BIGINT NOT NULL CHECK (price_rial >= 0),
+    message TEXT,
+    estimated_duration_hours INTEGER CHECK (estimated_duration_hours IS NULL OR estimated_duration_hours > 0),
+    status VARCHAR(24) NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'accepted', 'rejected', 'withdrawn', 'expired')),
+    valid_until TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (order_id, provider_id)
+);
+
 CREATE TABLE IF NOT EXISTS service_locations (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     service_id UUID NOT NULL REFERENCES services(id) ON DELETE CASCADE,
@@ -53,6 +82,10 @@ CREATE TABLE IF NOT EXISTS service_locations (
 CREATE INDEX IF NOT EXISTS idx_services_provider ON services(provider_id);
 CREATE INDEX IF NOT EXISTS idx_services_category ON services(category_id);
 CREATE INDEX IF NOT EXISTS idx_service_locations_geo ON service_locations USING GIST(location);
+CREATE INDEX IF NOT EXISTS idx_orders_customer_status ON orders(customer_id, status);
+CREATE INDEX IF NOT EXISTS idx_orders_category_status ON orders(category_id, status);
+CREATE INDEX IF NOT EXISTS idx_quotes_order_status ON quotes(order_id, status);
+CREATE INDEX IF NOT EXISTS idx_quotes_provider ON quotes(provider_id);
 
 INSERT INTO categories (title, slug, sort_order)
 VALUES
