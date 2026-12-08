@@ -4,12 +4,10 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import Category
+from app.routes import router as orders_router
 
-app = FastAPI(
-    title="Forsat API",
-    description="پلتفرم جامع سفارش و ارائه خدمات",
-    version="0.1.0",
-)
+app = FastAPI(title="Forsat API", description="پلتفرم جامع سفارش و ارائه خدمات", version="0.1.0")
+app.include_router(orders_router)
 
 
 @app.get("/health", tags=["system"])
@@ -25,19 +23,10 @@ def api_status() -> dict[str, str]:
 @app.get("/api/v1/categories", tags=["catalog"])
 def list_categories(db: Session = Depends(get_db)) -> dict[str, list[dict]]:
     categories = db.scalars(
-        select(Category)
-        .where(Category.is_active.is_(True))
-        .order_by(Category.sort_order, Category.title)
+        select(Category).where(Category.is_active.is_(True)).order_by(Category.sort_order, Category.title)
     ).all()
-    return {
-        "items": [
-            {
-                "id": str(category.id),
-                "title": category.title,
-                "slug": category.slug,
-                "description": category.description,
-                "parent_id": str(category.parent_id) if category.parent_id else None,
-            }
-            for category in categories
-        ]
-    }
+    return {"items": [
+        {"id": str(c.id), "title": c.title, "slug": c.slug,
+         "description": c.description, "parent_id": str(c.parent_id) if c.parent_id else None}
+        for c in categories
+    ]}
