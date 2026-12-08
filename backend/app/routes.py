@@ -159,3 +159,83 @@ def accept_quote(
     db.commit()
     db.refresh(order)
     return order
+
+
+def _require_assigned_provider(db: Session, order: Order, current_user: User) -> Quote:
+    provider = db.scalar(
+        select(ProviderProfile).where(ProviderProfile.user_id == current_user.id)
+    )
+    if provider is None:
+        raise HTTPException(status_code=403, detail="A provider profile is required.")
+    accepted_quote = db.scalar(
+        select(Quote).where(
+            Quote.order_id == order.id,
+            Quote.provider_id == provider.id,
+            Quote.status == "accepted",
+        )
+    )
+    if accepted_quote is None:
+        raise HTTPException(status_code=403, detail="Only the assigned provider can update this order.")
+    return accepted_quote
+
+
+@router.post("/orders/{order_id}/cancel", response_model=OrderRead)
+def cancel_order(
+    order_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    if order.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Only the customer can cancel this order.")
+    if order.status not in {"open", "quoted"}:
+        raise HTTPException(status_code=409, detail="This order can no longer be cancelled.")
+    order.status = "cancelled"
+    db.scalars(
+        select(Quote).where(Quote.order_id == order.id, Quote.status == "pending")
+    ).all()
+    for quote in db.scalars(
+        select(Quote).where(Quote.order_id == order.id, Quote.status == "pending")
+    ).all():
+        quote.status = "rejected"
+    db.commit()
+    db.refresh(order)
+    return order
+
+
+@router.post("/orders/{order_id}/start", response_model=OrderRead)
+def start_order(
+    order_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    if order.status != "accepted":
+        raise HTTPException(status_code=409, detail="Only accepted orders can be started.")
+    _require_assigned_provider(db, order, current_user)
+    order.status = "in_progress"
+    db.commit()
+    db.refresh(order)
+    return order
+
+
+@router.post("/orders/{order_id}/complete", response_model=OrderRead)
+def complete_order(
+    order_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    if order.status != "in_progress":
+        raise HTTPException(status_code=409, detail="Only in-progress orders can be completed.")
+    _require_assigned_provider(db, order, current_user)
+    order.status = "completed"
+    db.commit()
+    db.refresh(order)
+    return order
