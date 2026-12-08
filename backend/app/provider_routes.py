@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import Category, ProviderProfile, Service, User
 from app.schemas import (
-    ProviderProfileCreate, ProviderProfileRead, ServiceCreate, ServiceRead,
+    ProviderProfileCreate, ProviderProfileRead, ServiceCreate, ServiceRead, ServiceStatusUpdate,
 )
 from app.security import get_current_user
 
@@ -107,3 +107,25 @@ def list_services(
         "page": page,
         "page_size": page_size,
     }
+
+
+
+@router.patch("/services/{service_id}/status", response_model=ServiceRead)
+def update_service_status(
+    service_id: UUID,
+    payload: ServiceStatusUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if provider is None:
+        raise HTTPException(status_code=403, detail="A provider profile is required.")
+    service = db.get(Service, service_id)
+    if service is None:
+        raise HTTPException(status_code=404, detail="Service not found.")
+    if service.provider_id != provider.id:
+        raise HTTPException(status_code=403, detail="You can only manage your own services.")
+    service.is_active = payload.is_active
+    db.commit()
+    db.refresh(service)
+    return service
