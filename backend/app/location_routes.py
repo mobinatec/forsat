@@ -88,7 +88,7 @@ def list_nearby_services(
     filters = [
         "s.is_active IS TRUE",
         "p.is_accepting_orders IS TRUE",
-        "ST_DWithin(sl.location, ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography, :radius_meters)",
+        "ST_DWithin(sl.location, ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography, LEAST(:radius_meters, sl.radius_meters))",
     ]
     params = {
         "latitude": latitude,
@@ -120,7 +120,9 @@ def list_nearby_services(
     ).scalar_one()
     rows = db.execute(
         text(f"""
-            SELECT DISTINCT ON (s.id)
+            SELECT *
+            FROM (
+              SELECT DISTINCT ON (s.id)
                 s.id AS service_id,
                 s.provider_id,
                 s.category_id,
@@ -141,7 +143,9 @@ def list_nearby_services(
             JOIN provider_profiles AS p ON p.id = s.provider_id
             JOIN service_locations AS sl ON sl.service_id = s.id
             WHERE {where_clause}
-            ORDER BY s.id, distance_meters ASC
+              ORDER BY s.id, distance_meters ASC
+            ) AS nearest
+            ORDER BY distance_meters ASC
             OFFSET :offset LIMIT :limit
         """),
         params,
