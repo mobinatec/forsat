@@ -255,3 +255,64 @@ def test_otp_request_rejects_non_e164_phone(client):
 def test_protected_order_api_requires_bearer_token(client):
     response = client.get("/api/v1/orders")
     assert response.status_code == 401
+
+
+def test_provider_can_create_profile_and_service(client, db_session, provider, category):
+    provider_user, _ = provider
+    authenticate_as(provider_user)
+    profile = client.get("/api/v1/providers/me")
+    assert profile.status_code == 200
+    created = client.post("/api/v1/services", json={
+        "category_id": str(category.id),
+        "title": "تعمیر پکیج",
+        "pricing_mode": "quote",
+    })
+    assert created.status_code == 201
+    assert created.json()["provider_id"] == str(db_session.query(models.ProviderProfile).one().id)
+
+
+def test_user_can_onboard_as_provider(client, customer):
+    authenticate_as(customer)
+    response = client.post("/api/v1/providers/me", json={
+        "headline": "تعمیرکار تأسیسات",
+        "bio": "دارای سابقه کاری",
+    })
+    assert response.status_code == 201
+    assert response.json()["user_id"] == str(customer.id)
+    duplicate = client.post("/api/v1/providers/me", json={"headline": "تکراری"})
+    assert duplicate.status_code == 409
+
+
+def test_service_catalog_filters_and_paginates(client, db_session, provider, category):
+    provider_user, profile = provider
+    db_session.add_all([
+        models.Service(
+            provider_id=profile.id, category_id=category.id,
+            title="تعمیر کولر", pricing_mode="quote",
+        ),
+        models.Service(
+            provider_id=profile.id, category_id=category.id,
+            title="سرویس پکیج", pricing_mode="fixed", base_price_rial=2500000,
+        ),
+        models.Service(
+            provider_id=profile.id, category_id=category.id,
+            title="غیرفعال", pricing_mode="quote", is_active=False,
+        ),
+    ])
+    db_session.commit()
+    response = client.get("/api/v1/services", params={"q": "تعمیر", "page": 1, "page_size": 5})
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
+    assert response.json()["items"][0]["title"] == "تعمیر کولر"
+
+
+def test_quote_service_rejects_base_price(client, provider, category):
+    provider_user, _ = provider
+    authenticate_as(provider_user)
+    response = client.post("/api/v1/services", json={
+        "category_id": str(category.id),
+        "title": "خدمت توافقی",
+        "pricing_mode": "quote",
+        "base_price_rial": 500000,
+    })
+    assert response.status_code == 422
