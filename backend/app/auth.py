@@ -1,0 +1,102 @@
+import secrets
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core import settings
+from app.db import get_db
+from app.models import OtpChallenge, User
+from app.schemas import OtpRequest, OtpVerify, TokenResponse
+from app.security import create_access_token, hash_otp
+
+router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
+
+
+@router.post("/otp/request")
+def request_otp(payload: OtpRequest, db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    if settings.environment.lower() not in {"development", "test"}:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="SMS delivery is not configured. OTP delivery is unavailable.",
+        )
+
+    recent_count = db.scalar(
+        select(OtpChallenge.id)
+        .where(
+            OtpChallenge.phone == payload.phone,
+            OtpChallenge.created_at >= now - timedelta(seconds=settings.otp_window_seconds),
+        )
+        .limit(settings.otp_max_requests)
+    )
+    if recent_count is not None:
+        count = len(db.scalars(
+            select(OtpChallenge.id).where(
+                OtpChallenge.phone == payload.phone,
+                OtpChallenge.created_at >= now - timedelta(seconds=settings.otp_window_seconds),
+            )
+        ).all())
+        if count >= settings.otp_max_requests:
+            raise HTTPException(status_code=429, detail="Too many OTP requests. Try again later.")
+
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    for previous in db.scalars(
+        select(OtpChallenge).where(
+            OtpChallenge.phone == payload.phone,
+            OtpChallenge.consumed_at.is_(None),
+        )
+    ).all():
+        previous.consumed_at = now
+
+    challenge = OtpChallenge(
+        phone=payload.phone,
+        code_hash=hash_otp(payload.phone, code),
+        expires_at=now + timedelta(seconds=settings.otp_ttl_seconds),
+    )
+    db.add(challenge)
+    db.commit()
+
+    response = {"message": "کد تأیید صادر شد.", "expires_in": settings.otp_ttl_seconds}
+    if settings.otp_debug_response:
+        response["debug_code"] = code
+    return response
+
+
+@router.post("/otp/verify", response_model=TokenResponse)
+def verify_otp(payload: OtpVerify, db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    challenge = db.scalar(
+        select(OtpChallenge)
+        .where(
+            OtpChallenge.phone == payload.phone,
+            OtpChallenge.consumed_at.is_(None),
+        )
+        .order_by(OtpChallenge.created_at.desc())
+        .with_for_update()
+    )
+    if challenge is None or challenge.expires_at <= now:
+        raise HTTPException(status_code=400, detail="کد تأیید نامعتبر یا منقضی شده است.")
+    if challenge.attempts >= settings.otp_max_attempts:
+        raise HTTPException(status_code=429, detail="تعداد تلاش بیش از حد مجاز است.")
+    if not secrets.compare_digest(challenge.code_hash, hash_otp(payload.phone, payload.code)):
+        challenge.attempts += 1
+        db.commit()
+        raise HTTPException(status_code=400, detail="کد تأیید نامعتبر است.")
+
+    challenge.consumed_at = now
+    user = db.scalar(select(User).where(User.phone == payload.phone))
+    if user is None:
+        user = User(phone=payload.phone)
+        db.add(user)
+        db.flush()
+    if not user.is_active:
+        db.commit()
+        raise HTTPException(status_code=403, detail="این حساب کاربری غیرفعال است.")
+    token = create_access_token(user)
+    db.commit()
+    return TokenResponse(
+        access_token=token,
+        expires_in=settings.access_token_minutes * 60,
+    )
