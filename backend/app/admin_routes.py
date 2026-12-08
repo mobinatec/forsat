@@ -1,5 +1,4 @@
 from datetime import datetime, timezone
-from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -8,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import ProviderProfile, User
+from app.schemas import AdminProviderReviewUpdate
 from app.security import get_current_user
 
 router = APIRouter(prefix="/api/v1/admin", tags=["administration"])
@@ -21,7 +21,7 @@ def require_admin(current_user: User = Depends(get_current_user)) -> User:
 
 @router.get("/providers")
 def list_provider_verification_queue(
-    verification_status: Literal["pending", "approved", "rejected"] = Query(default="pending"),
+    verification_status: str = Query(default="pending", pattern=r"^(pending|approved|rejected)$"),
     db: Session = Depends(get_db),
     _admin: User = Depends(require_admin),
 ):
@@ -53,17 +53,10 @@ def list_provider_verification_queue(
 @router.patch("/providers/{provider_id}/verification")
 def review_provider_verification(
     provider_id: UUID,
-    payload: dict,
+    payload: AdminProviderReviewUpdate,
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
-    decision = payload.get("verification_status") if isinstance(payload, dict) else None
-    if decision not in {"approved", "rejected"} or set(payload) != {"verification_status"}:
-        raise HTTPException(
-            status_code=422,
-            detail="verification_status must be either 'approved' or 'rejected'.",
-        )
-
     profile = db.scalar(
         select(ProviderProfile)
         .where(ProviderProfile.id == provider_id)
@@ -72,8 +65,8 @@ def review_provider_verification(
     if profile is None:
         raise HTTPException(status_code=404, detail="Provider profile not found.")
 
-    profile.verification_status = decision
-    profile.is_verified = decision == "approved"
+    profile.verification_status = payload.verification_status
+    profile.is_verified = payload.verification_status == "approved"
     profile.verification_reviewed_at = datetime.now(timezone.utc)
     profile.verification_reviewed_by_user_id = admin.id
     db.commit()
