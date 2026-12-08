@@ -2,7 +2,7 @@
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0004_provider_verification_and_roles"
+revision = "0004_provider_roles"
 down_revision = "0003_service_locations"
 branch_labels = None
 depends_on = None
