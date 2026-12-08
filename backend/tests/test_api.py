@@ -201,3 +201,56 @@ def test_provider_cannot_start_order_without_accepted_quote(client, db_session, 
     authenticate_as(provider_user)
     response = client.post(f"/api/v1/orders/{order.id}/start")
     assert response.status_code == 409
+
+
+def test_otp_request_verify_and_bearer_authentication(client, db_session, category):
+    requested = client.post("/api/v1/auth/otp/request", json={"phone": "+989120000010"})
+    assert requested.status_code == 200
+    code = requested.json()["debug_code"]
+    assert len(code) == 6
+
+    verified = client.post("/api/v1/auth/otp/verify", json={
+        "phone": "+989120000010",
+        "code": code,
+    })
+    assert verified.status_code == 200
+    token = verified.json()["access_token"]
+    assert verified.json()["token_type"] == "bearer"
+
+    created = client.post(
+        "/api/v1/orders",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"category_id": str(category.id), "title": "سرویس کولر"},
+    )
+    assert created.status_code == 201
+    assert created.json()["customer_id"] == str(
+        db_session.query(models.User).filter_by(phone="+989120000010").one().id
+    )
+
+
+def test_otp_cannot_be_reused(client):
+    phone = "+989120000011"
+    requested = client.post("/api/v1/auth/otp/request", json={"phone": phone})
+    code = requested.json()["debug_code"]
+    assert client.post("/api/v1/auth/otp/verify", json={"phone": phone, "code": code}).status_code == 200
+    assert client.post("/api/v1/auth/otp/verify", json={"phone": phone, "code": code}).status_code == 400
+
+
+def test_invalid_otp_increments_attempt_count(client, db_session):
+    phone = "+989120000012"
+    requested = client.post("/api/v1/auth/otp/request", json={"phone": phone})
+    assert requested.status_code == 200
+    invalid = client.post("/api/v1/auth/otp/verify", json={"phone": phone, "code": "000000"})
+    assert invalid.status_code == 400
+    challenge = db_session.query(models.OtpChallenge).filter_by(phone=phone).one()
+    assert challenge.attempts == 1
+
+
+def test_otp_request_rejects_non_e164_phone(client):
+    response = client.post("/api/v1/auth/otp/request", json={"phone": "09120000000"})
+    assert response.status_code == 422
+
+
+def test_protected_order_api_requires_bearer_token(client):
+    response = client.get("/api/v1/orders")
+    assert response.status_code == 401
