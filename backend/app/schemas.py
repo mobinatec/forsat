@@ -98,3 +98,8 @@ class ServiceRead(BaseModel):
     pricing_mode: str
     base_price_rial: int | None
     is_active: bool
+
+
+
+class ServiceStatusUpdate(BaseModel):
+    is_active: bool
