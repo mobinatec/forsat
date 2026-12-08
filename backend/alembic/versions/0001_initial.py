@@ -36,13 +36,13 @@ def upgrade() -> None:
         ON service_locations USING GIST(location)
     """)
     op.execute("""
-        INSERT INTO categories (title, slug, sort_order)
+        INSERT INTO categories (id, title, slug, sort_order)
         VALUES
-            ('خانه و تعمیرات', 'home-repair', 10),
-            ('نظافت و پذیرایی', 'cleaning', 20),
-            ('آموزش', 'education', 30),
-            ('حمل‌ونقل و اسباب‌کشی', 'moving', 40),
-            ('دیجیتال و فناوری', 'digital', 50)
+            (gen_random_uuid(), 'خانه و تعمیرات', 'home-repair', 10),
+            (gen_random_uuid(), 'نظافت و پذیرایی', 'cleaning', 20),
+            (gen_random_uuid(), 'آموزش', 'education', 30),
+            (gen_random_uuid(), 'حمل‌ونقل و اسباب‌کشی', 'moving', 40),
+            (gen_random_uuid(), 'دیجیتال و فناوری', 'digital', 50)
         ON CONFLICT (slug) DO NOTHING
     """)
 
