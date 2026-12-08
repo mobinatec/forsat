@@ -151,6 +151,14 @@ def test_provider_can_quote_and_customer_can_accept(client, db_session, customer
     assert accepted.json()["agreed_price_rial"] == 12500000
     assert db_session.get(models.Quote, UUID(quote["id"])).status == "accepted"
 
+    authenticate_as(provider_user)
+    started = client.post(f"/api/v1/orders/{order.id}/start")
+    assert started.status_code == 200
+    assert started.json()["status"] == "in_progress"
+    completed = client.post(f"/api/v1/orders/{order.id}/complete")
+    assert completed.status_code == 200
+    assert completed.json()["status"] == "completed"
+
 
 def test_provider_cannot_quote_twice(client, db_session, customer, provider, category):
     provider_user, _ = provider
@@ -172,3 +180,24 @@ def test_only_order_customer_can_accept_quote(client, db_session, customer, prov
     authenticate_as(customer)
     response = client.post(f"/api/v1/orders/{order.id}/quotes/{uuid4()}/accept")
     assert response.status_code == 403
+
+
+
+def test_customer_can_cancel_order_before_acceptance(client, db_session, customer, category):
+    order = models.Order(customer_id=customer.id, category_id=category.id, title="کار قابل لغو")
+    db_session.add(order)
+    db_session.commit()
+    authenticate_as(customer)
+    response = client.post(f"/api/v1/orders/{order.id}/cancel")
+    assert response.status_code == 200
+    assert response.json()["status"] == "cancelled"
+
+
+def test_provider_cannot_start_order_without_accepted_quote(client, db_session, customer, provider, category):
+    provider_user, _ = provider
+    order = models.Order(customer_id=customer.id, category_id=category.id, title="کار بدون پیشنهاد پذیرفته")
+    db_session.add(order)
+    db_session.commit()
+    authenticate_as(provider_user)
+    response = client.post(f"/api/v1/orders/{order.id}/start")
+    assert response.status_code == 409
