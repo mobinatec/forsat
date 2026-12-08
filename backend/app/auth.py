@@ -2,7 +2,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import settings
@@ -23,23 +23,14 @@ def request_otp(payload: OtpRequest, db: Session = Depends(get_db)):
             detail="SMS delivery is not configured. OTP delivery is unavailable.",
         )
 
-    recent_count = db.scalar(
-        select(OtpChallenge.id)
-        .where(
+    count = db.scalar(
+        select(func.count(OtpChallenge.id)).where(
             OtpChallenge.phone == payload.phone,
             OtpChallenge.created_at >= now - timedelta(seconds=settings.otp_window_seconds),
         )
-        .limit(settings.otp_max_requests)
-    )
-    if recent_count is not None:
-        count = len(db.scalars(
-            select(OtpChallenge.id).where(
-                OtpChallenge.phone == payload.phone,
-                OtpChallenge.created_at >= now - timedelta(seconds=settings.otp_window_seconds),
-            )
-        ).all())
-        if count >= settings.otp_max_requests:
-            raise HTTPException(status_code=429, detail="Too many OTP requests. Try again later.")
+    ) or 0
+    if count >= settings.otp_max_requests:
+        raise HTTPException(status_code=429, detail="Too many OTP requests. Try again later.")
 
     code = f"{secrets.randbelow(1_000_000):06d}"
     for previous in db.scalars(
