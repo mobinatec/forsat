@@ -110,4 +110,6 @@ class ProviderAvailabilityUpdate(BaseModel):
 
 
 class AdminProviderReviewUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     verification_status: str = Field(pattern=r"^(approved|rejected)$")
