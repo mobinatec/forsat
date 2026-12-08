@@ -67,7 +67,12 @@ def verify_otp(payload: OtpVerify, db: Session = Depends(get_db)):
         .order_by(OtpChallenge.created_at.desc())
         .with_for_update()
     )
-    if challenge is None or challenge.expires_at <= now:
+    if challenge is None:
+        raise HTTPException(status_code=400, detail="کد تأیید نامعتبر یا منقضی شده است.")
+    expires_at = challenge.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at <= now:
         raise HTTPException(status_code=400, detail="کد تأیید نامعتبر یا منقضی شده است.")
     if challenge.attempts >= settings.otp_max_attempts:
         raise HTTPException(status_code=429, detail="تعداد تلاش بیش از حد مجاز است.")
