@@ -32,7 +32,8 @@ def postgis_session() -> Generator[Session, None, None]:
 def test_postgis_location_write_and_nearby_search(postgis_session: Session):
     user = models.User(phone="+989199900001")
     category = models.Category(title="تست مکانی", slug="postgis-integration-test")
-    postgis_session.add_all([user, category])
+    outsider = models.User(phone="+989199900002")
+    postgis_session.add_all([user, outsider, category])
     postgis_session.flush()
     provider = models.ProviderProfile(user_id=user.id)
     postgis_session.add(provider)
@@ -66,6 +67,15 @@ def test_postgis_location_write_and_nearby_search(postgis_session: Session):
             assert created.status_code == 201, created.text
             assert created.json()["service_id"] == str(service.id)
 
+            # A different authenticated user must not be able to add a service location.
+            app.dependency_overrides[get_current_user] = lambda: outsider
+            forbidden = client.post(
+                f"/api/v1/services/{service.id}/locations",
+                params={"latitude": 35.7, "longitude": 51.4},
+            )
+            assert forbidden.status_code == 404
+
+            app.dependency_overrides[get_current_user] = lambda: user
             found = client.get(
                 "/api/v1/services/nearby",
                 params={
@@ -81,6 +91,18 @@ def test_postgis_location_write_and_nearby_search(postgis_session: Session):
             assert payload["items"][0]["service_id"] == str(service.id)
             assert payload["items"][0]["distance_meters"] > 0
             assert payload["items"][0]["distance_meters"] < 200
+
+            # Search radius cannot exceed the provider's configured 5 km coverage.
+            outside_coverage = client.get(
+                "/api/v1/services/nearby",
+                params={
+                    "latitude": 35.8000,
+                    "longitude": 51.4000,
+                    "radius_km": 100,
+                },
+            )
+            assert outside_coverage.status_code == 200
+            assert outside_coverage.json()["total"] == 0
     finally:
         app.dependency_overrides.pop(get_db, None)
         app.dependency_overrides.pop(get_current_user, None)
@@ -93,8 +115,8 @@ def test_postgis_location_write_and_nearby_search(postgis_session: Session):
             {"provider_id": provider.id},
         )
         postgis_session.execute(
-            text("DELETE FROM users WHERE id = :user_id"),
-            {"user_id": user.id},
+            text("DELETE FROM users WHERE id IN (:user_id, :outsider_id)"),
+            {"user_id": user.id, "outsider_id": outsider.id},
         )
         postgis_session.execute(
             text("DELETE FROM categories WHERE id = :category_id"),
