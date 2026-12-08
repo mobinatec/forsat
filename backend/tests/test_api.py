@@ -316,3 +316,36 @@ def test_quote_service_rejects_base_price(client, provider, category):
         "base_price_rial": 500000,
     })
     assert response.status_code == 422
+
+
+def test_nearby_services_requires_postgis_backend(client):
+    response = client.get(
+        "/api/v1/services/nearby",
+        params={"latitude": 35.7, "longitude": 51.4},
+    )
+    assert response.status_code == 503
+    assert "PostGIS" in response.json()["detail"]
+
+
+def test_nearby_services_validates_coordinates_and_radius(client):
+    invalid_coordinates = client.get(
+        "/api/v1/services/nearby",
+        params={"latitude": 95, "longitude": 51.4},
+    )
+    assert invalid_coordinates.status_code == 422
+
+    invalid_radius = client.get(
+        "/api/v1/services/nearby",
+        params={"latitude": 35.7, "longitude": 51.4, "radius_km": 101},
+    )
+    assert invalid_radius.status_code == 422
+
+
+def test_service_location_creation_requires_postgis(client, provider):
+    provider_user, _ = provider
+    authenticate_as(provider_user)
+    response = client.post(
+        f"/api/v1/services/{uuid4()}/locations",
+        params={"latitude": 35.7, "longitude": 51.4},
+    )
+    assert response.status_code == 503
