@@ -193,9 +193,6 @@ def cancel_order(
     if order.status not in {"open", "quoted"}:
         raise HTTPException(status_code=409, detail="This order can no longer be cancelled.")
     order.status = "cancelled"
-    db.scalars(
-        select(Quote).where(Quote.order_id == order.id, Quote.status == "pending")
-    ).all()
     for quote in db.scalars(
         select(Quote).where(Quote.order_id == order.id, Quote.status == "pending")
     ).all():
