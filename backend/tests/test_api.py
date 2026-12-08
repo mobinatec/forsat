@@ -349,3 +349,64 @@ def test_service_location_creation_requires_postgis(client, provider):
         params={"latitude": 35.7, "longitude": 51.4},
     )
     assert response.status_code == 503
+
+
+
+def test_provider_can_pause_and_reactivate_own_service(client, db_session, provider, category):
+    provider_user, profile = provider
+    service = models.Service(
+        provider_id=profile.id, category_id=category.id,
+        title="سرویس قابل توقف", pricing_mode="quote",
+    )
+    db_session.add(service)
+    db_session.commit()
+    authenticate_as(provider_user)
+
+    paused = client.patch(
+        f"/api/v1/services/{service.id}/status", json={"is_active": False}
+    )
+    assert paused.status_code == 200
+    assert paused.json()["is_active"] is False
+    assert client.get("/api/v1/services").json()["total"] == 0
+
+    resumed = client.patch(
+        f"/api/v1/services/{service.id}/status", json={"is_active": True}
+    )
+    assert resumed.status_code == 200
+    assert resumed.json()["is_active"] is True
+    assert client.get("/api/v1/services").json()["total"] == 1
+
+
+def test_provider_cannot_change_another_providers_service(client, db_session, provider, category):
+    _, owner_profile = provider
+    other_user = make_user(db_session, "+989120000099")
+    other_profile = models.ProviderProfile(user_id=other_user.id)
+    db_session.add(other_profile)
+    db_session.flush()
+    service = models.Service(
+        provider_id=owner_profile.id, category_id=category.id,
+        title="خدمت متعلق به مالک دیگر", pricing_mode="quote",
+    )
+    db_session.add(service)
+    db_session.commit()
+
+    authenticate_as(other_user)
+    response = client.patch(
+        f"/api/v1/services/{service.id}/status", json={"is_active": False}
+    )
+    assert response.status_code == 403
+    assert db_session.get(models.Service, service.id).is_active is True
+
+
+def test_service_status_update_requires_authentication(client, db_session, provider, category):
+    _, profile = provider
+    service = models.Service(
+        provider_id=profile.id, category_id=category.id,
+        title="خدمت محافظت‌شده", pricing_mode="quote",
+    )
+    db_session.add(service)
+    db_session.commit()
+    response = client.patch(
+        f"/api/v1/services/{service.id}/status", json={"is_active": False}
+    )
+    assert response.status_code == 401
