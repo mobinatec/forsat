@@ -28,6 +28,7 @@ def create_provider_profile(
         headline=payload.headline,
         bio=payload.bio,
     )
+    current_user.role = "provider"
     db.add(profile)
     db.commit()
     db.refresh(profile)
