@@ -1,0 +1,95 @@
+import os
+from collections.abc import Generator
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session, sessionmaker
+
+from app import models
+from app.db import get_db
+from app.main import app
+from app.security import get_current_user
+
+
+DATABASE_URL = os.getenv("TEST_DATABASE_URL")
+pytestmark = pytest.mark.skipif(not DATABASE_URL, reason="TEST_DATABASE_URL is not configured")
+
+
+@pytest.fixture
+def postgis_session() -> Generator[Session, None, None]:
+    engine = create_engine(DATABASE_URL, pool_pre_ping=True)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    session = factory()
+    try:
+        yield session
+    finally:
+        session.rollback()
+        session.close()
+        engine.dispose()
+
+
+def test_postgis_location_write_and_nearby_search(postgis_session: Session):
+    user = models.User(phone="+989199900001")
+    category = models.Category(title="تست مکانی", slug="postgis-integration-test")
+    postgis_session.add_all([user, category])
+    postgis_session.flush()
+    provider = models.ProviderProfile(user_id=user.id)
+    postgis_session.add(provider)
+    postgis_session.flush()
+    service = models.Service(
+        provider_id=provider.id,
+        category_id=category.id,
+        title="تعمیرکار نزدیک",
+        description="آزمون جست‌وجوی مکانی",
+        pricing_mode="quote",
+    )
+    postgis_session.add(service)
+    postgis_session.commit()
+
+    def override_db():
+        yield postgis_session
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: user
+    try:
+        with TestClient(app) as client:
+            created = client.post(
+                f"/api/v1/services/{service.id}/locations",
+                params={
+                    "latitude": 35.7000,
+                    "longitude": 51.4000,
+                    "label": "مرکز شهر",
+                    "radius_meters": 5000,
+                },
+            )
+            assert created.status_code == 201, created.text
+            assert created.json()["service_id"] == str(service.id)
+
+            found = client.get(
+                "/api/v1/services/nearby",
+                params={
+                    "latitude": 35.7010,
+                    "longitude": 51.4010,
+                    "radius_km": 2,
+                    "q": "نزدیک",
+                },
+            )
+            assert found.status_code == 200, found.text
+            payload = found.json()
+            assert payload["total"] == 1
+            assert payload["items"][0]["service_id"] == str(service.id)
+            assert payload["items"][0]["distance_meters"] > 0
+            assert payload["items"][0]["distance_meters"] < 200
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        app.dependency_overrides.pop(get_current_user, None)
+        postgis_session.execute(
+            text("DELETE FROM users WHERE id = :user_id"),
+            {"user_id": user.id},
+        )
+        postgis_session.execute(
+            text("DELETE FROM categories WHERE id = :category_id"),
+            {"category_id": category.id},
+        )
+        postgis_session.commit()
