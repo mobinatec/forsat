@@ -240,7 +240,8 @@ def test_invalid_otp_increments_attempt_count(client, db_session):
     phone = "+989120000012"
     requested = client.post("/api/v1/auth/otp/request", json={"phone": phone})
     assert requested.status_code == 200
-    wrong_code = "000000" if requested.json()["debug_code"] != "000000" else "111111"\n    invalid = client.post("/api/v1/auth/otp/verify", json={"phone": phone, "code": wrong_code})
+    wrong_code = "000000" if requested.json()["debug_code"] != "000000" else "111111"
+    invalid = client.post("/api/v1/auth/otp/verify", json={"phone": phone, "code": wrong_code})
     assert invalid.status_code == 400
     challenge = db_session.query(models.OtpChallenge).filter_by(phone=phone).one()
     assert challenge.attempts == 1
