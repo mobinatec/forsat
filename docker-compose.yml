@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: forsat
+      POSTGRES_USER: forsat
+      POSTGRES_PASSWORD: forsat_dev_only
+    ports:
+      - "55432:5432"
+    volumes:
+      - forsat_postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U forsat -d forsat"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "56379:6379"
+    volumes:
+      - forsat_redis_data:/data
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://forsat:forsat_dev_only@db:5432/forsat
+      ENVIRONMENT: development
+    ports:
+      - "58000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  forsat_postgres_data:
+  forsat_redis_data:
