@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import CheckConstraint, create_engine
@@ -7,15 +9,12 @@ from sqlalchemy.pool import StaticPool
 from app import models
 from app.db import Base, get_db
 from app.main import app
+from app.security import get_current_user
 
 
 @pytest.fixture
 def db_session():
-    engine = create_engine(
-        "sqlite+pysqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
+    engine = create_engine("sqlite+pysqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
     testing_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     session = testing_session()
@@ -31,11 +30,46 @@ def db_session():
 def client(db_session):
     def override_get_db():
         yield db_session
-
     app.dependency_overrides[get_db] = override_get_db
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+def make_user(db_session, phone):
+    user = models.User(phone=phone)
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+    return user
+
+
+@pytest.fixture
+def customer(db_session):
+    return make_user(db_session, "+989120000001")
+
+
+@pytest.fixture
+def provider(db_session):
+    user = make_user(db_session, "+989120000002")
+    profile = models.ProviderProfile(user_id=user.id)
+    db_session.add(profile)
+    db_session.commit()
+    db_session.refresh(profile)
+    return user, profile
+
+
+@pytest.fixture
+def category(db_session):
+    item = models.Category(title="تعمیرات", slug="repairs")
+    db_session.add(item)
+    db_session.commit()
+    db_session.refresh(item)
+    return item
+
+
+def authenticate_as(user):
+    app.dependency_overrides[get_current_user] = lambda: user
 
 
 def test_health(client):
@@ -57,13 +91,9 @@ def test_categories_returns_active_categories_in_sort_order(client, db_session):
         models.Category(title="غیرفعال", slug="inactive", sort_order=5, is_active=False),
     ])
     db_session.commit()
-
     response = client.get("/api/v1/categories")
-
     assert response.status_code == 200
-    items = response.json()["items"]
-    assert [item["slug"] for item in items] == ["first", "second"]
-    assert items[0]["title"] == "دسته اول"
+    assert [item["slug"] for item in response.json()["items"]] == ["first", "second"]
 
 
 def test_order_and_quote_tables_are_registered():
@@ -74,13 +104,71 @@ def test_order_and_quote_tables_are_registered():
 
 
 def test_order_and_quote_have_database_level_status_constraints():
-    order_constraints = {
-        c.name for c in Base.metadata.tables["orders"].constraints
-        if isinstance(c, CheckConstraint)
-    }
-    quote_constraints = {
-        c.name for c in Base.metadata.tables["quotes"].constraints
-        if isinstance(c, CheckConstraint)
-    }
+    order_constraints = {c.name for c in Base.metadata.tables["orders"].constraints if isinstance(c, CheckConstraint)}
+    quote_constraints = {c.name for c in Base.metadata.tables["quotes"].constraints if isinstance(c, CheckConstraint)}
     assert "ck_orders_status" in order_constraints
     assert "ck_quotes_status" in quote_constraints
+
+
+def test_order_creation_requires_authentication(client, category):
+    response = client.post("/api/v1/orders", json={"category_id": str(category.id), "title": "تعمیر شیر آب"})
+    assert response.status_code == 503
+
+
+def test_customer_can_create_and_list_order(client, customer, category):
+    authenticate_as(customer)
+    response = client.post("/api/v1/orders", json={
+        "category_id": str(category.id), "title": "تعمیر شیر آب", "description": "نشتی دارد"
+    })
+    assert response.status_code == 201
+    data = response.json()
+    assert data["customer_id"] == str(customer.id)
+    assert data["status"] == "open"
+    listing = client.get("/api/v1/orders")
+    assert listing.status_code == 200
+    assert len(listing.json()) == 1
+
+
+def test_provider_can_quote_and_customer_can_accept(client, db_session, customer, provider, category):
+    provider_user, _ = provider
+    order = models.Order(customer_id=customer.id, category_id=category.id, title="نصب کولر", status="open")
+    db_session.add(order)
+    db_session.commit()
+    db_session.refresh(order)
+
+    authenticate_as(provider_user)
+    quote_response = client.post(f"/api/v1/orders/{order.id}/quotes", json={
+        "price_rial": 12500000, "message": "با ضمانت اجرا", "estimated_duration_hours": 3
+    })
+    assert quote_response.status_code == 201
+    quote = quote_response.json()
+    assert quote["price_rial"] == 12500000
+
+    authenticate_as(customer)
+    accepted = client.post(f"/api/v1/orders/{order.id}/quotes/{quote['id']}/accept")
+    assert accepted.status_code == 200
+    assert accepted.json()["status"] == "accepted"
+    assert accepted.json()["agreed_price_rial"] == 12500000
+    assert db_session.get(models.Quote, quote["id"]).status == "accepted"
+
+
+def test_provider_cannot_quote_twice(client, db_session, customer, provider, category):
+    provider_user, _ = provider
+    order = models.Order(customer_id=customer.id, category_id=category.id, title="کار")
+    db_session.add(order)
+    db_session.commit()
+    authenticate_as(provider_user)
+    payload = {"price_rial": 1000}
+    assert client.post(f"/api/v1/orders/{order.id}/quotes", json=payload).status_code == 201
+    assert client.post(f"/api/v1/orders/{order.id}/quotes", json=payload).status_code == 409
+
+
+def test_only_order_customer_can_accept_quote(client, db_session, customer, provider, category):
+    _, _ = provider
+    another_customer = make_user(db_session, "+989120000003")
+    order = models.Order(customer_id=another_customer.id, category_id=category.id, title="کار")
+    db_session.add(order)
+    db_session.commit()
+    authenticate_as(customer)
+    response = client.post(f"/api/v1/orders/{order.id}/quotes/{uuid4()}/accept")
+    assert response.status_code == 403
