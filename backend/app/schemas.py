@@ -103,3 +103,8 @@ class ServiceRead(BaseModel):
 
 class ServiceStatusUpdate(BaseModel):
     is_active: bool
+
+
+
+class ProviderAvailabilityUpdate(BaseModel):
+    is_accepting_orders: bool
