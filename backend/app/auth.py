@@ -10,6 +10,7 @@ from app.db import get_db
 from app.models import OtpChallenge, User
 from app.schemas import OtpRequest, OtpVerify, TokenResponse
 from app.security import create_access_token, hash_otp
+from app.sms import SmsDeliveryError, send_otp
 
 router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
 
@@ -17,10 +18,18 @@ router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
 @router.post("/otp/request")
 def request_otp(payload: OtpRequest, db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
-    if settings.environment.lower() not in {"development", "test"}:
+    is_development = settings.environment.lower() in {"development", "test"}
+    debug_delivery = (
+        is_development
+        and settings.otp_debug_response
+        and not settings.kavenegar_api_key
+    )
+    if not debug_delivery and (
+        not settings.kavenegar_api_key or not settings.kavenegar_otp_template
+    ):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="SMS delivery is not configured. OTP delivery is unavailable.",
+            detail="SMS delivery is not configured.",
         )
 
     count = db.scalar(
@@ -49,8 +58,19 @@ def request_otp(payload: OtpRequest, db: Session = Depends(get_db)):
     db.add(challenge)
     db.commit()
 
-    response = {"message": "کد تأیید صادر شد.", "expires_in": settings.otp_ttl_seconds}
-    if settings.otp_debug_response:
+    if not debug_delivery:
+        try:
+            send_otp(payload.phone, code)
+        except SmsDeliveryError:
+            challenge.consumed_at = datetime.now(timezone.utc)
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="ارسال پیامک انجام نشد. کمی بعد دوباره تلاش کنید.",
+            )
+
+    response = {"message": "کد تأیید ارسال شد.", "expires_in": settings.otp_ttl_seconds}
+    if debug_delivery:
         response["debug_code"] = code
     return response
 
