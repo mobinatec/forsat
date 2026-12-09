@@ -203,7 +203,9 @@ def test_provider_cannot_start_order_without_accepted_quote(client, db_session, 
     assert response.status_code == 409
 
 
-def test_otp_request_verify_and_bearer_authentication(client, db_session, category):
+def test_otp_request_verify_and_bearer_authentication(client, db_session, category, monkeypatch):
+    from app.core import settings
+    monkeypatch.setattr(settings, "otp_debug_response", True)
     requested = client.post("/api/v1/auth/otp/request", json={"phone": "+989120000010"})
     assert requested.status_code == 200
     code = requested.json()["debug_code"]
@@ -263,7 +265,9 @@ def test_otp_request_deactivates_challenge_when_sms_fails(client, db_session, mo
     assert challenge.consumed_at is not None
 
 
-def test_otp_cannot_be_reused(client):
+def test_otp_cannot_be_reused(client, monkeypatch):
+    from app.core import settings
+    monkeypatch.setattr(settings, "otp_debug_response", True)
     phone = "+989120000011"
     requested = client.post("/api/v1/auth/otp/request", json={"phone": phone})
     code = requested.json()["debug_code"]
@@ -271,7 +275,9 @@ def test_otp_cannot_be_reused(client):
     assert client.post("/api/v1/auth/otp/verify", json={"phone": phone, "code": code}).status_code == 400
 
 
-def test_invalid_otp_increments_attempt_count(client, db_session):
+def test_invalid_otp_increments_attempt_count(client, db_session, monkeypatch):
+    from app.core import settings
+    monkeypatch.setattr(settings, "otp_debug_response", True)
     phone = "+989120000012"
     requested = client.post("/api/v1/auth/otp/request", json={"phone": phone})
     assert requested.status_code == 200
