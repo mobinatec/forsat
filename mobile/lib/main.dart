@@ -173,6 +173,12 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() { super.initState(); _load(); }
 
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.signedIn != widget.signedIn) _load();
+  }
+
   Future<void> _load() async {
     setState(() { loading = true; error = null; });
     try {
