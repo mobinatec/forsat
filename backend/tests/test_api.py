@@ -228,6 +228,41 @@ def test_otp_request_verify_and_bearer_authentication(client, db_session, catego
     )
 
 
+def test_otp_request_uses_kavenegar_without_exposing_code(client, monkeypatch):
+    from app import auth
+    from app.core import settings
+
+    sent = []
+    monkeypatch.setattr(settings, "kavenegar_api_key", "test-api-key")
+    monkeypatch.setattr(settings, "kavenegar_otp_template", "forsat_verify")
+    monkeypatch.setattr(auth, "send_otp", lambda phone, code: sent.append((phone, code)))
+    response = client.post("/api/v1/auth/otp/request", json={"phone": "+989120000020"})
+
+    assert response.status_code == 200
+    assert "debug_code" not in response.json()
+    assert len(sent) == 1
+    assert sent[0][0] == "+989120000020"
+    assert len(sent[0][1]) == 6
+
+
+def test_otp_request_deactivates_challenge_when_sms_fails(client, db_session, monkeypatch):
+    from app import auth
+    from app.core import settings
+    from app.sms import SmsDeliveryError
+
+    monkeypatch.setattr(settings, "kavenegar_api_key", "test-api-key")
+    monkeypatch.setattr(settings, "kavenegar_otp_template", "forsat_verify")
+    monkeypatch.setattr(
+        auth, "send_otp",
+        lambda phone, code: (_ for _ in ()).throw(SmsDeliveryError("provider unavailable")),
+    )
+    response = client.post("/api/v1/auth/otp/request", json={"phone": "+989120000021"})
+
+    assert response.status_code == 502
+    challenge = db_session.query(models.OtpChallenge).filter_by(phone="+989120000021").one()
+    assert challenge.consumed_at is not None
+
+
 def test_otp_cannot_be_reused(client):
     phone = "+989120000011"
     requested = client.post("/api/v1/auth/otp/request", json={"phone": phone})
