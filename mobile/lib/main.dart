@@ -308,6 +308,94 @@ class _HomeScreenState extends State<HomeScreen> {
             subtitle: Text('وضعیت: ${_status(order["status"]?.toString())}')));
         }).toList()));
 
+  Future<void> _openProviderPanel() async {
+    try {
+      await widget.api.providerProfile();
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) {
+        final headline = TextEditingController();
+        final bio = TextEditingController();
+        final created = await showModalBottomSheet<bool>(context: context, isScrollControlled: true,
+          builder: (context) => Directionality(textDirection: TextDirection.rtl,
+            child: Padding(padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('ساخت پروفایل متخصص', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 12),
+                TextField(controller: headline, decoration: const InputDecoration(labelText: 'عنوان تخصصی')),
+                const SizedBox(height: 10),
+                TextField(controller: bio, maxLines: 3, decoration: const InputDecoration(labelText: 'معرفی و سابقه')),
+                const SizedBox(height: 14),
+                FilledButton(onPressed: () => Navigator.pop(context, headline.text.trim().length >= 3),
+                  child: const Text('ایجاد پروفایل')),
+              ]),
+            )));
+        if (created == true) {
+          try {
+            await widget.api.createProviderProfile(headline: headline.text.trim(), bio: bio.text.trim());
+          } on ApiException catch (createError) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(createError.message)));
+            headline.dispose(); bio.dispose(); return;
+          }
+        }
+        headline.dispose(); bio.dispose();
+        if (created != true) return;
+      } else {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+        return;
+      }
+    }
+    if (!mounted) return;
+    final title = TextEditingController();
+    final description = TextEditingController();
+    final price = TextEditingController();
+    String? selectedCategory = categories.isEmpty ? null : (categories.first as Map)['id']?.toString();
+    String pricingMode = 'quote';
+    final saved = await showModalBottomSheet<bool>(context: context, isScrollControlled: true,
+      builder: (context) => StatefulBuilder(builder: (context, setSheetState) =>
+        Directionality(textDirection: TextDirection.rtl,
+          child: Padding(padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+            child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('ثبت خدمت جدید', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(value: selectedCategory, decoration: const InputDecoration(labelText: 'دسته‌بندی'),
+                items: categories.map((item) { final m = Map<String, dynamic>.from(item as Map); return DropdownMenuItem(value: m['id'].toString(), child: Text(m['title'].toString())); }).toList(),
+                onChanged: (v) => setSheetState(() => selectedCategory = v)),
+              const SizedBox(height: 10),
+              TextField(controller: title, decoration: const InputDecoration(labelText: 'عنوان خدمت')),
+              const SizedBox(height: 10),
+              TextField(controller: description, maxLines: 3, decoration: const InputDecoration(labelText: 'شرح خدمت')),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(value: pricingMode, decoration: const InputDecoration(labelText: 'روش قیمت‌گذاری'),
+                items: const [
+                  DropdownMenuItem(value: 'quote', child: Text('توافقی')),
+                  DropdownMenuItem(value: 'fixed', child: Text('قیمت ثابت')),
+                  DropdownMenuItem(value: 'hourly', child: Text('ساعتی')),
+                  DropdownMenuItem(value: 'project', child: Text('پروژه‌ای')),
+                ], onChanged: (v) => setSheetState(() => pricingMode = v ?? 'quote')),
+              if (pricingMode != 'quote') ...[
+                const SizedBox(height: 10),
+                TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت به تومان')),
+              ],
+              const SizedBox(height: 14),
+              FilledButton(onPressed: () => Navigator.pop(context, selectedCategory != null && title.text.trim().length >= 3 &&
+                (pricingMode == 'quote' || (int.tryParse(price.text.trim()) ?? 0) > 0)),
+                child: const Text('ثبت خدمت')),
+            ])),
+          )));
+    if (saved == true) {
+      try {
+        await widget.api.createService(categoryId: selectedCategory!, title: title.text.trim(),
+          description: description.text.trim(), pricingMode: pricingMode,
+          basePriceRial: pricingMode == 'quote' ? null : (int.parse(price.text.trim()) * 10));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('خدمت شما ثبت شد و پس از فعال بودن پروفایل نمایش داده می‌شود.')));
+        await _load();
+      } on ApiException catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+    title.dispose(); description.dispose(); price.dispose();
+  }
+
   Widget _profile() => ListView(padding: const EdgeInsets.all(20), children: [
     const CircleAvatar(radius: 38, child: Icon(Icons.person, size: 38)),
     const SizedBox(height: 12),
@@ -321,8 +409,11 @@ class _HomeScreenState extends State<HomeScreen> {
       FilledButton.icon(onPressed: widget.onSignUp, icon: const Icon(Icons.person_add_alt_1), label: const Text('ثبت‌نام')),
       const SizedBox(height: 10),
       OutlinedButton.icon(onPressed: widget.onRequireAuth, icon: const Icon(Icons.login), label: const Text('ورود به حساب')),
-    ] else
+    ] else ...[
+      FilledButton.icon(onPressed: _openProviderPanel, icon: const Icon(Icons.storefront_outlined), label: const Text('پنل متخصص و ثبت خدمت')),
+      const SizedBox(height: 10),
       OutlinedButton.icon(onPressed: widget.onSignOut, icon: const Icon(Icons.logout), label: const Text('خروج از حساب')),
+    ],
     const SizedBox(height: 20),
     const Text('فرصت؛ بستری برای پیدا کردن خدمات و تبدیل مهارت به فرصت.', textAlign: TextAlign.center,
       style: TextStyle(color: Colors.black45)),
