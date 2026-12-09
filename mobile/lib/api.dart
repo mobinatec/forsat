@@ -89,6 +89,25 @@ class ForsatApi {
     return result['data'] is List ? result['data'] as List : const [];
   }
 
+  Future<Map<String, dynamic>> createProviderProfile({required String headline, String? bio}) async =>
+      post('/api/v1/providers/me', authenticated: true, body: {
+        'headline': headline,
+        if (bio != null && bio.trim().isNotEmpty) 'bio': bio.trim(),
+      });
+
+  Future<Map<String, dynamic>> providerProfile() async =>
+      get('/api/v1/providers/me', authenticated: true);
+
+  Future<Map<String, dynamic>> createService({
+    required String categoryId, required String title, String? description,
+    String pricingMode = 'quote', int? basePriceRial,
+  }) async => post('/api/v1/services', authenticated: true, body: {
+    'category_id': categoryId, 'title': title,
+    if (description != null && description.trim().isNotEmpty) 'description': description.trim(),
+    'pricing_mode': pricingMode,
+    if (basePriceRial != null) 'base_price_rial': basePriceRial,
+  });
+
   Future<void> createOrder({
     required String categoryId, required String title,
     String? description, String? serviceId,
