@@ -195,7 +195,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _createOrder(Map<String, dynamic> service) async {
-    if (!widget.signedIn) { await widget.onRequireAuth(); return; }
+    if (!widget.signedIn) { final loggedIn = await widget.onRequireAuth(); if (!loggedIn) return; }
     final cat = service['category_id']?.toString();
     if (cat == null) return;
     final title = TextEditingController(text: 'درخواست ${service["title"] ?? "خدمت"}');
