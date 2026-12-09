@@ -13,7 +13,10 @@ class Settings(BaseSettings):
     otp_max_attempts: int = 5
     otp_window_seconds: int = 900
     otp_max_requests: int = 3
-    otp_debug_response: bool = True
+    otp_debug_response: bool = False
+    kavenegar_api_key: str = ""
+    kavenegar_otp_template: str = ""
+    kavenegar_timeout_seconds: float = 10.0
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
