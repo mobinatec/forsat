@@ -25,6 +25,9 @@ jobs:
       - name: Generate Android project
         working-directory: mobile
         run: flutter create --platforms android --org ir.mobinatec --project-name forsat_mobile .
+      - name: Add internet permission for release builds
+        working-directory: mobile
+        run: sed -i '/<application/i\\    <uses-permission android:name="android.permission.INTERNET" />' android/app/src/main/AndroidManifest.xml
       - name: Install dependencies
         working-directory: mobile
         run: flutter pub get
