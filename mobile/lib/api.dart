@@ -19,9 +19,29 @@ class ForsatApi {
   final String baseUrl;
   static const _storage = FlutterSecureStorage();
   static const _tokenKey = 'forsat_access_token';
-  Future<String?> get token => _storage.read(key: _tokenKey);
-  Future<void> saveToken(String value) => _storage.write(key: _tokenKey, value: value);
-  Future<void> clearToken() => _storage.delete(key: _tokenKey);
+  static const _demoToken = 'forsat-local-demo-session';
+  bool _demoMode = false;
+  final List<Map<String, dynamic>> _demoOrders = [];
+
+  bool get isDemoMode => _demoMode;
+  Future<String?> get token async {
+    final value = await _storage.read(key: _tokenKey);
+    if (value == _demoToken) _demoMode = true;
+    return value;
+  }
+  Future<void> enableDemoMode() async {
+    _demoMode = true;
+    await _storage.write(key: _tokenKey, value: _demoToken);
+  }
+  Future<void> saveToken(String value) async {
+    _demoMode = false;
+    await _storage.write(key: _tokenKey, value: value);
+  }
+  Future<void> clearToken() async {
+    _demoMode = false;
+    _demoOrders.clear();
+    await _storage.delete(key: _tokenKey);
+  }
 
   Uri _uri(String path, [Map<String, String>? query]) =>
       Uri.parse('$baseUrl$path').replace(queryParameters: query);
@@ -74,10 +94,33 @@ class ForsatApi {
     await saveToken(value);
   }
 
-  Future<List<dynamic>> categories() async =>
-      ((await get('/api/v1/categories'))['items'] as List?) ?? const [];
+  Future<List<dynamic>> categories() async {
+    if (_demoMode) {
+      return const [
+        {'id': 'demo-home', 'title': 'خدمات منزل'},
+        {'id': 'demo-tech', 'title': 'فنی و تأسیسات'},
+        {'id': 'demo-clean', 'title': 'نظافت'},
+      ];
+    }
+    return ((await get('/api/v1/categories'))['items'] as List?) ?? const [];
+  }
 
   Future<List<dynamic>> services({String? categoryId, String? query}) async {
+    if (_demoMode) {
+      final demo = <Map<String, dynamic>>[
+        {'id': 'demo-service-1', 'category_id': 'demo-home', 'title': 'نصب و تعمیر شیرآلات', 'description': 'نصب، تعویض و رفع نشتی شیرآلات منزل', 'base_price_rial': 850000},
+        {'id': 'demo-service-2', 'category_id': 'demo-tech', 'title': 'تعمیر کولر و پکیج', 'description': 'عیب‌یابی و سرویس تجهیزات سرمایشی و گرمایشی', 'base_price_rial': 1200000},
+        {'id': 'demo-service-3', 'category_id': 'demo-clean', 'title': 'نظافت منزل', 'description': 'نظافت دوره‌ای و نظافت پس از جابه‌جایی', 'base_price_rial': null},
+      ];
+      return demo.where((item) {
+        final categoryMatches = categoryId == null || item['category_id'] == categoryId;
+        final q = (query ?? '').trim();
+        final queryMatches = q.length < 2 ||
+            ('${item['title']} ${item['description']}')
+                .toLowerCase().contains(q.toLowerCase());
+        return categoryMatches && queryMatches;
+      }).toList();
+    }
     final params = <String, String>{};
     if (categoryId != null) params['category_id'] = categoryId;
     if (query != null && query.trim().length >= 2) params['q'] = query.trim();
@@ -85,6 +128,7 @@ class ForsatApi {
   }
 
   Future<List<dynamic>> orders() async {
+    if (_demoMode) return List<dynamic>.from(_demoOrders.reversed);
     final result = await get('/api/v1/orders', authenticated: true);
     return result['data'] is List ? result['data'] as List : const [];
   }
@@ -93,6 +137,17 @@ class ForsatApi {
     required String categoryId, required String title,
     String? description, String? serviceId,
   }) async {
+    if (_demoMode) {
+      _demoOrders.add({
+        'id': 'demo-order-${DateTime.now().microsecondsSinceEpoch}',
+        'category_id': categoryId,
+        'service_id': serviceId,
+        'title': title,
+        'description': description,
+        'status': 'open',
+      });
+      return;
+    }
     await post('/api/v1/orders', authenticated: true, body: {
       'category_id': categoryId, 'title': title,
       if (description != null && description.trim().isNotEmpty) 'description': description.trim(),
