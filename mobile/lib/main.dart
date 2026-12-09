@@ -114,8 +114,17 @@ class _LoginScreenState extends State<LoginScreen> {
             onPressed: busy ? null : () => setState(() { requested = false; code.clear(); }),
             child: const Text('اصلاح شماره موبایل')),
           const SizedBox(height: 10),
-          const Text('برای تست، backend باید در محیط development اجرا شود؛ درگاه پیامک هنوز به محیط عملیاتی متصل نیست.',
-            style: TextStyle(color: Colors.black45, fontSize: 12)),
+          OutlinedButton.icon(
+            onPressed: busy ? null : () async {
+              await widget.api.enableDemoMode();
+              widget.onSuccess();
+            },
+            icon: const Icon(Icons.science_outlined),
+            label: const Text('ورود آزمایشی بدون پیامک'),
+          ),
+          const SizedBox(height: 8),
+          const Text('حالت آزمایشی با اطلاعات نمونه روی همین گوشی اجرا می‌شود؛ سفارش‌ها به سرور ارسال نمی‌شوند.',
+            textAlign: TextAlign.center, style: TextStyle(color: Colors.black45, fontSize: 12)),
         ]),
       ),
     ))),
@@ -193,7 +202,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final pages = [_catalog(), _orders(), _profile()];
     return Scaffold(
-      appBar: AppBar(title: const Text('فرصت', style: TextStyle(fontWeight: FontWeight.bold)),
+      appBar: AppBar(title: Text(widget.api.isDemoMode ? 'فرصت · حالت آزمایشی' : 'فرصت',
+        style: const TextStyle(fontWeight: FontWeight.bold)),
         actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
       body: loading ? const Center(child: CircularProgressIndicator())
         : error != null ? Center(child: Padding(padding: const EdgeInsets.all(24),
