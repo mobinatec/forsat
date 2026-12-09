@@ -381,7 +381,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 (pricingMode == 'quote' || (int.tryParse(price.text.trim()) ?? 0) > 0)),
                 child: const Text('ثبت خدمت')),
             ])),
-          )));
+          ))));
     if (saved == true) {
       try {
         await widget.api.createService(categoryId: selectedCategory!, title: title.text.trim(),
