@@ -2,7 +2,7 @@ name: Forsat Android APK
 
 on:
   push:
-    branches: ["codex/android-release-build"]
+    branches: ["codex/android-release-build", "codex/guest-first-complete-app"]
     paths:
       - "mobile/**"
       - ".github/workflows/android-apk.yml"
