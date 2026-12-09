@@ -156,7 +156,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _createOrder(Map<String, dynamic> service) async {
     final cat = service['category_id']?.toString();
     if (cat == null) return;
-    final title = TextEditingController(text: 'درخواست \${service['title'] ?? 'خدمت'}');
+    final title = TextEditingController(text: 'درخواست ${service["title"] ?? "خدمت"}');
     final description = TextEditingController();
     final ok = await showModalBottomSheet<bool>(
       context: context, isScrollControlled: true,
@@ -236,7 +236,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ...services.map((item) {
       final service = Map<String, dynamic>.from(item as Map);
       final rawPrice = service['base_price_rial'];
-      final price = rawPrice == null ? 'توافقی' : '\${(int.tryParse(rawPrice.toString()) ?? 0) ~/ 10} تومان';
+      final price = rawPrice == null ? 'توافقی' : '${(int.tryParse(rawPrice.toString()) ?? 0) ~/ 10} تومان';
       return Card(margin: const EdgeInsets.only(bottom: 12), child: Padding(padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
@@ -263,7 +263,7 @@ class _HomeScreenState extends State<HomeScreen> {
           final order = Map<String, dynamic>.from(item as Map);
           return Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.assignment_outlined)),
             title: Text(order['title']?.toString() ?? 'درخواست'),
-            subtitle: Text('وضعیت: \${_status(order['status']?.toString())}')));
+            subtitle: Text('وضعیت: ${_status(order["status"]?.toString())}')));
         }).toList()));
 
   Widget _profile() => ListView(padding: const EdgeInsets.all(20), children: [
