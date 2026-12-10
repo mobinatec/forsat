@@ -113,3 +113,18 @@ class AdminProviderReviewUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     verification_status: str = Field(pattern=r"^(approved|rejected)$")
+
+
+class ProviderReviewCreate(BaseModel):
+    rating: int = Field(ge=1, le=5)
+    comment: str = Field(min_length=3, max_length=3000)
+
+
+class ProviderReviewRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    order_id: UUID
+    rating: int
+    comment: str
+    created_at: datetime
