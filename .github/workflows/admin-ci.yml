@@ -2,7 +2,7 @@ name: Forsat Admin CI
 
 on:
   push:
-    branches: ["main", "codex/**"]
+    branches: ["main", "codex/**", "cd"]
     paths:
       - "admin/**"
       - ".github/workflows/admin-ci.yml"
