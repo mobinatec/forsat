@@ -643,7 +643,7 @@ class _HomeScreenState extends State<HomeScreen> {
         await widget.api.createOrder(categoryId: cat, serviceId: service['id']?.toString(),
           title: title.text.trim(), description: description.text, scheduledAt: scheduledAt,
           requestMode: requestMode,
-          targetProviderId: requestMode == 'selected' ? providerId : null,
+          targetProviderId: (requestMode == 'selected' || requestMode == 'scheduled') ? providerId : null,
           latitude: requestPosition?.latitude, longitude: requestPosition?.longitude);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('درخواست شما ثبت شد. وضعیت آن را در بخش درخواست‌های من پیگیری کنید.')));
