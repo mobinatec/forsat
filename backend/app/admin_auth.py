@@ -31,8 +31,11 @@ class AdminLoginRequest(BaseModel):
         return value
 
 
-class TotpCodeRequest(BaseModel):
+class TempTokenRequest(BaseModel):
     token: str = Field(min_length=20, max_length=4096)
+
+
+class TotpCodeRequest(TempTokenRequest):
     code: str = Field(pattern=r"^\\d{6}$")
 
 
@@ -74,6 +77,31 @@ def _temporary_account(token: str, expected_type: str, db: Session) -> tuple[Use
     if user is None or not user.is_active or user.role != "admin" or account is None or not account.is_active:
         raise HTTPException(status_code=403, detail="حساب مدیر فعال نیست.")
     return user, account
+
+
+def _verify_code(account: AdminAccount, code: str, db: Session) -> bool:
+    now = datetime.now(timezone.utc)
+    throttle = db.scalar(select(AdminLoginAttempt).where(AdminLoginAttempt.email == account.email).with_for_update())
+    if throttle and throttle.locked_until and _aware(throttle.locked_until) > now:
+        raise HTTPException(status_code=429, detail="تلاش‌های MFA موقتاً مسدود شده‌اند.")
+    secret = _secret(account)
+    valid = pyotp.TOTP(secret).verify(code, valid_window=1)
+    if throttle is None:
+        throttle = AdminLoginAttempt(email=account.email, failed_attempts=0)
+        db.add(throttle)
+    if not valid:
+        throttle.failed_attempts += 1
+        throttle.updated_at = now
+        if throttle.failed_attempts >= settings.admin_login_max_attempts:
+            throttle.locked_until = now + timedelta(minutes=settings.admin_login_lockout_minutes)
+            throttle.failed_attempts = 0
+        db.commit()
+        return False
+    throttle.failed_attempts = 0
+    throttle.locked_until = None
+    throttle.updated_at = now
+    db.commit()
+    return True
 
 
 def _secret(account: AdminAccount) -> str:
@@ -142,7 +170,7 @@ def admin_login(payload: AdminLoginRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/mfa/setup")
-def setup_totp(payload: TotpCodeRequest, db: Session = Depends(get_db)):
+def setup_totp(payload: TempTokenRequest, db: Session = Depends(get_db)):
     user, account = _temporary_account(payload.token, "admin_mfa_setup", db)
     if account.totp_enabled:
         raise HTTPException(status_code=409, detail="ورود دومرحله‌ای قبلاً فعال شده است.")
@@ -156,8 +184,7 @@ def setup_totp(payload: TotpCodeRequest, db: Session = Depends(get_db)):
 @router.post("/mfa/setup/verify")
 def verify_totp_setup(payload: TotpCodeRequest, db: Session = Depends(get_db)):
     user, account = _temporary_account(payload.token, "admin_mfa_setup", db)
-    secret = _secret(account)
-    if not pyotp.TOTP(secret).verify(payload.code, valid_window=1):
+    if not _verify_code(account, payload.code, db):
         raise HTTPException(status_code=401, detail="کد تأییدکننده معتبر نیست.")
     account.totp_enabled = True
     db.commit()
@@ -169,7 +196,6 @@ def verify_totp_login(payload: TotpCodeRequest, db: Session = Depends(get_db)):
     user, account = _temporary_account(payload.token, "admin_mfa_challenge", db)
     if not account.totp_enabled:
         raise HTTPException(status_code=409, detail="ورود دومرحله‌ای برای این حساب فعال نیست.")
-    secret = _secret(account)
-    if not pyotp.TOTP(secret).verify(payload.code, valid_window=1):
+    if not _verify_code(account, payload.code, db):
         raise HTTPException(status_code=401, detail="کد تأییدکننده معتبر نیست.")
     return {"access_token": create_access_token(user), "expires_in": settings.access_token_minutes * 60}
