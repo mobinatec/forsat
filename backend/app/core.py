@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     kavenegar_api_key: str = ""
     kavenegar_otp_template: str = ""
     kavenegar_timeout_seconds: float = 10.0
+    ai_api_key: str = ""
+    ai_base_url: str = "https://api.openai.com/v1"
+    ai_model: str = "gpt-4o-mini"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
