@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api/v1/admin-auth", tags=["administrator authenticat
 
 
 class AdminLoginRequest(BaseModel):
-    email: str = Field(min_length=5, max_length=254, pattern=r"^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+    email: str = Field(min_length=5, max_length=254, pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
     password: str = Field(min_length=12, max_length=128)
 
     @field_validator("password")
@@ -36,7 +36,7 @@ class TempTokenRequest(BaseModel):
 
 
 class TotpCodeRequest(TempTokenRequest):
-    code: str = Field(pattern=r"^\\d{6}$")
+    code: str = Field(pattern=r"^\d{6}$")
 
 
 def _aware(value: datetime) -> datetime:
