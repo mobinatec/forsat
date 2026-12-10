@@ -84,6 +84,11 @@ class ForsatApi {
     return ((await get('/api/v1/services', query: params))['items'] as List?) ?? const [];
   }
 
+  Future<List<dynamic>> nearbyServices({required double latitude, required double longitude, double radiusKm = 10}) async {
+    final result = await get('/api/v1/services/nearby', query: {'latitude': latitude.toString(), 'longitude': longitude.toString(), 'radius_km': radiusKm.toString(), 'page_size': '30'});
+    return result['items'] is List ? result['items'] as List : const [];
+  }
+
   Future<List<dynamic>> orders() async {
     final result = await get('/api/v1/orders', authenticated: true);
     return result['data'] is List ? result['data'] as List : const [];
