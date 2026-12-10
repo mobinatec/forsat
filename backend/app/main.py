@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.admin_routes import router as admin_router
+from app.admin_auth import router as admin_auth_router
 from app.auth import router as auth_router
 from app.core import settings
 from app.db import get_db
@@ -16,6 +17,7 @@ from app.assistant_routes import router as assistant_router
 
 app = FastAPI(title="Forsat API", description="پلتفرم جامع سفارش و ارائه خدمات", version="0.1.0")
 app.include_router(auth_router)
+app.include_router(admin_auth_router)
 app.include_router(admin_router)
 app.include_router(provider_router)
 app.include_router(location_router)
