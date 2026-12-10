@@ -971,6 +971,37 @@ class _HomeScreenState extends State<HomeScreen> {
           ));
         }).toList()));
 
+  Future<void> _submitProviderQuote(Map<String, dynamic> order) async {
+    final price = TextEditingController();
+    final message = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (context) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: AlertDialog(
+        title: const Text('ارسال پیشنهاد قیمت'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت پیشنهادی به تومان')),
+          const SizedBox(height: 8),
+          TextField(controller: message, maxLines: 3, decoration: const InputDecoration(labelText: 'توضیح، زمان و شرایط اجرا')),
+          const SizedBox(height: 8),
+          const Text('قیمت پیشنهادی تا زمان تأیید مشتری قطعی نیست.', style: TextStyle(fontSize: 12)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('انصراف')),
+          FilledButton(onPressed: () => Navigator.pop(context, (int.tryParse(price.text.trim()) ?? 0) > 0), child: const Text('ارسال پیشنهاد')),
+        ],
+      ),
+    ));
+    if (ok == true) {
+      try {
+        await widget.api.submitOrderQuote(order['id'].toString(), priceRial: int.parse(price.text.trim()) * 10, message: message.text);
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('پیشنهاد قیمت برای مشتری ارسال شد.')));
+      } on ApiException catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+    price.dispose(); message.dispose();
+  }
+
   Future<void> _openIncomingRequests() async {
     try {
       final incoming = await widget.api.incomingProviderOrders();
@@ -985,9 +1016,9 @@ class _HomeScreenState extends State<HomeScreen> {
               child: SizedBox(
                 height: MediaQuery.of(context).size.height * .68,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text('درخواست‌های فوری ورودی', style: Theme.of(context).textTheme.titleLarge),
+                  Text('درخواست‌های ورودی', style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 8),
-                  const Text('درخواست‌های فوری آزاد و درخواست‌هایی که مستقیماً برای شما ثبت شده‌اند.'),
+                  const Text('درخواست‌های فوری، سفارش‌های بازار و درخواست‌های اختصاصی شما.'),
                   const SizedBox(height: 12),
                   Expanded(child: incoming.isEmpty
                     ? const Center(child: Text('در حال حاضر درخواست فوری بازی وجود ندارد.'))
@@ -999,20 +1030,27 @@ class _HomeScreenState extends State<HomeScreen> {
                             Text(order['title']?.toString() ?? 'درخواست خدمت', style: const TextStyle(fontWeight: FontWeight.w800)),
                             if ((order['description'] ?? '').toString().isNotEmpty) Text(order['description'].toString()),
                             const SizedBox(height: 8),
-                            FilledButton.icon(
-                              onPressed: () async {
-                                try {
-                                  await widget.api.acceptImmediateOrder(order['id'].toString());
-                                  incoming.removeWhere((x) => (x as Map)['id'].toString() == order['id'].toString());
-                                  refresh(() {});
-                                  if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: Text('درخواست به شما واگذار شد.')));
-                                } on ApiException catch (e) {
-                                  if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(content: Text(e.message)));
-                                }
-                              },
-                              icon: const Icon(Icons.check_circle_outline),
-                              label: const Text('پذیرش و قبول مسئولیت'),
-                            ),
+                            if (order['request_mode'] == 'immediate')
+                              FilledButton.icon(
+                                onPressed: () async {
+                                  try {
+                                    await widget.api.acceptImmediateOrder(order['id'].toString());
+                                    incoming.removeWhere((x) => (x as Map)['id'].toString() == order['id'].toString());
+                                    refresh(() {});
+                                    if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: Text('درخواست به شما واگذار شد.')));
+                                  } on ApiException catch (e) {
+                                    if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(content: Text(e.message)));
+                                  }
+                                },
+                                icon: const Icon(Icons.check_circle_outline),
+                                label: const Text('پذیرش فوری'),
+                              )
+                            else
+                              FilledButton.icon(
+                                onPressed: () => _submitProviderQuote(order),
+                                icon: const Icon(Icons.send_outlined),
+                                label: const Text('ارسال پیشنهاد قیمت'),
+                              ),
                           ]),
                         ));
                       }).toList())),
