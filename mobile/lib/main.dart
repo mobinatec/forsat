@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api.dart';
@@ -224,6 +225,117 @@ class _LoginScreenState extends State<LoginScreen> {
   );
 }
 
+
+class ProviderPortfolioScreen extends StatefulWidget {
+  const ProviderPortfolioScreen({super.key, required this.api});
+  final ForsatApi api;
+  @override
+  State<ProviderPortfolioScreen> createState() => _ProviderPortfolioScreenState();
+}
+
+class _ProviderPortfolioScreenState extends State<ProviderPortfolioScreen> {
+  late Future<List<dynamic>> items;
+  bool busy = false;
+  final picker = ImagePicker();
+  @override
+  void initState() { super.initState(); items = widget.api.myPortfolio(); }
+  void reload() => setState(() { items = widget.api.myPortfolio(); });
+
+  Future<void> addItem() async {
+    final title = TextEditingController();
+    final category = TextEditingController(text: 'سایر');
+    final description = TextEditingController();
+    XFile? selected;
+    String kind = 'image';
+    final data = await showModalBottomSheet<Map<String, String>>(
+      context: context, isScrollControlled: true,
+      builder: (context) => StatefulBuilder(builder: (context, setSheetState) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('افزودن نمونه‌کار', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            TextField(controller: title, decoration: const InputDecoration(labelText: 'عنوان پروژه')),
+            const SizedBox(height: 8),
+            TextField(controller: category, decoration: const InputDecoration(labelText: 'دسته‌بندی')),
+            const SizedBox(height: 8),
+            TextField(controller: description, maxLines: 3, decoration: const InputDecoration(labelText: 'توضیحات')),
+            const SizedBox(height: 12),
+            SegmentedButton<String>(
+              segments: const [ButtonSegment(value: 'image', label: Text('عکس'), icon: Icon(Icons.image)), ButtonSegment(value: 'video', label: Text('ویدئو'), icon: Icon(Icons.videocam))],
+              selected: {kind}, onSelectionChanged: (v) => setSheetState(() { kind = v.first; selected = null; }),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final file = kind == 'image'
+                  ? await picker.pickImage(source: ImageSource.gallery, imageQuality: 90)
+                  : await picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(minutes: 3));
+                if (file != null) setSheetState(() => selected = file);
+              },
+              icon: const Icon(Icons.photo_library_outlined),
+              label: Text(selected?.name ?? 'انتخاب فایل از گالری'),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: selected != null && title.text.trim().length >= 2 && category.text.trim().length >= 2
+                ? () => Navigator.pop(context, {'title': title.text.trim(), 'category': category.text.trim(), 'description': description.text.trim(), 'path': selected!.path})
+                : null,
+              child: const Text('بارگذاری نمونه‌کار'),
+            ),
+          ])),
+        ),
+      )),
+    );
+    title.dispose(); category.dispose(); description.dispose();
+    if (data == null) return;
+    setState(() => busy = true);
+    try {
+      await widget.api.uploadPortfolioItem(title: data['title']!, category: data['category']!, description: data['description'], filePath: data['path']!);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نمونه‌کار بارگذاری شد.')));
+      reload();
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('بارگذاری ناموفق بود؛ فرمت یا حجم فایل را بررسی کنید.')));
+    } finally { if (mounted) setState(() => busy = false); }
+  }
+
+  Future<void> deleteItem(Map<String, dynamic> item) async {
+    final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: const Text('حذف نمونه‌کار'), content: Text('«${item['title']}» حذف شود؟'),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('انصراف')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('حذف'))],
+    ));
+    if (ok != true) return;
+    try { await widget.api.deletePortfolioItem(item['id'].toString()); reload(); }
+    on ApiException catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message))); }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('مدیریت نمونه‌کارها')),
+    floatingActionButton: FloatingActionButton.extended(onPressed: busy ? null : addItem, icon: const Icon(Icons.add_photo_alternate_outlined), label: const Text('افزودن نمونه‌کار')),
+    body: busy ? const Center(child: CircularProgressIndicator()) : FutureBuilder<List<dynamic>>(
+      future: items, builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+        if (snapshot.hasError) return Center(child: TextButton(onPressed: reload, child: const Text('خطا در دریافت؛ تلاش دوباره')));
+        final rows = snapshot.data ?? const [];
+        if (rows.isEmpty) return const Center(child: Text('هنوز نمونه‌کاری ثبت نکرده‌اید.')) ;
+        return RefreshIndicator(onRefresh: () async => reload(), child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 100), children: rows.map((raw) {
+          final item = Map<String, dynamic>.from(raw as Map);
+          final isImage = item['media_type'] == 'image';
+          final url = widget.api.mediaUri(item['url'].toString());
+          return Card(margin: const EdgeInsets.only(bottom: 10), child: ListTile(
+            leading: isImage ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(url.toString(), width: 58, height: 58, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image))) : const Icon(Icons.play_circle_outline, size: 38),
+            title: Text(item['title']?.toString() ?? 'پروژه'), subtitle: Text('${item['category']} · ${isImage ? 'عکس' : 'ویدئو'}'),
+            trailing: IconButton(onPressed: () => deleteItem(item), icon: const Icon(Icons.delete_outline, color: Colors.redAccent)),
+          ));
+        }).toList()));
+      },
+    ),
+  );
+}
 
 class ProviderInquiryScreen extends StatefulWidget {
   const ProviderInquiryScreen({super.key, required this.api, required this.providerId});
@@ -925,6 +1037,16 @@ class _HomeScreenState extends State<HomeScreen> {
     title.dispose(); description.dispose(); price.dispose();
   }
 
+  Future<void> _openPortfolioPanel() async {
+    try {
+      await widget.api.providerProfile();
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => ProviderPortfolioScreen(api: widget.api)));
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.statusCode == 404 ? 'ابتدا پروفایل متخصص را ایجاد کنید.' : e.message)));
+    }
+  }
+
   Widget _profile() => ListView(padding: const EdgeInsets.all(20), children: [
     const CircleAvatar(radius: 38, child: Icon(Icons.person, size: 38)),
     const SizedBox(height: 12),
@@ -940,6 +1062,8 @@ class _HomeScreenState extends State<HomeScreen> {
       OutlinedButton.icon(onPressed: widget.onRequireAuth, icon: const Icon(Icons.login), label: const Text('ورود به حساب')),
     ] else ...[
       FilledButton.icon(onPressed: _openProviderPanel, icon: const Icon(Icons.storefront_outlined), label: const Text('پنل متخصص و ثبت خدمت')),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(onPressed: _openPortfolioPanel, icon: const Icon(Icons.collections_outlined), label: const Text('مدیریت نمونه‌کارهای من')),
       const SizedBox(height: 10),
       OutlinedButton.icon(onPressed: widget.onSignOut, icon: const Icon(Icons.logout), label: const Text('خروج از حساب')),
     ],
