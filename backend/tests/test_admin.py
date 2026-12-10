@@ -126,6 +126,10 @@ def test_admin_can_view_real_orders_and_customer_cannot():
             assert response.json()["items"][0]["title"] == "رفع نشتی"
             assert response.json()["items"][0]["request_mode"] == "immediate"
             assert response.json()["items"][0]["location_latitude"] == 35.7
+            overview = client.get("/api/v1/admin/overview")
+            assert overview.status_code == 200
+            assert overview.json()["orders_total"] == 1
+            assert overview.json()["orders_open"] == 1
     finally:
         app.dependency_overrides.clear()
         db.close()
