@@ -527,24 +527,10 @@ class _HomeScreenState extends State<HomeScreen> {
         widget.api.services(categoryId: categoryId, query: search),
         if (widget.signedIn) widget.api.orders() else Future.value(<dynamic>[]),
       ]);
-      final loadedCategories = (result[0] as List).isEmpty ? _demoCategories : result[0] as List;
-      var loadedServices = (result[1] as List).isEmpty ? _demoServices : result[1] as List;
-      if ((result[1] as List).isEmpty) {
-        if (categoryId != null) {
-          final selected = loadedCategories.where((v) => (v as Map)['id']?.toString() == categoryId).toList();
-          final parent = selected.isNotEmpty ? (selected.first as Map)['parent_id']?.toString() : null;
-          if (parent != null) {
-            loadedServices = loadedServices.where((v) => (v as Map)['category_id']?.toString() == categoryId).toList();
-          } else {
-            final childIds = loadedCategories.where((v) => (v as Map)['parent_id']?.toString() == categoryId).map((v) => (v as Map)['id'].toString()).toSet();
-            loadedServices = loadedServices.where((v) => childIds.contains((v as Map)['category_id']?.toString())).toList();
-          }
-        }
-        if (search.trim().isNotEmpty) {
-          final q = search.trim().toLowerCase();
-          loadedServices = loadedServices.where((v) => ['title','description','provider'].any((k) => ((v as Map)[k] ?? '').toString().toLowerCase().contains(q))).toList();
-        }
-      }
+      // Never substitute demo IDs for real database IDs. Orders created from demo
+      // cards are rejected by the UUID-backed API and appear to the customer as lost requests.
+      final loadedCategories = result[0] as List;
+      final loadedServices = result[1] as List;
       if (mounted) setState(() { categories = loadedCategories; services = loadedServices; orders = result[2]; });
     } on ApiException catch (e) {
       if (mounted) setState(() => error = e.message);
