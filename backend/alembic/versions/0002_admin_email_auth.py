@@ -2,8 +2,8 @@
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0002_admin_email_auth"
-down_revision = "0001_initial"
+revision = "0010_admin_email_auth"
+down_revision = "0009_order_customer_location"
 branch_labels = None
 depends_on = None
 
@@ -14,7 +14,7 @@ def upgrade() -> None:
         "admin_accounts",
         sa.Column("id", sa.Uuid(), primary_key=True, nullable=False),
         sa.Column("user_id", sa.Uuid(), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True),
-        sa.Column("email", sa.String(length=254), nullable=False, unique=True),
+        sa.Column("email", sa.String(length=254), nullable=False),
         sa.Column("password_hash", sa.String(length=100), nullable=False),
         sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column("last_login_at", sa.DateTime(timezone=True), nullable=True),
@@ -24,7 +24,7 @@ def upgrade() -> None:
     op.create_table(
         "admin_login_attempts",
         sa.Column("id", sa.Uuid(), primary_key=True, nullable=False),
-        sa.Column("email", sa.String(length=254), nullable=False, unique=True),
+        sa.Column("email", sa.String(length=254), nullable=False),
         sa.Column("failed_attempts", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("locked_until", sa.DateTime(timezone=True), nullable=True),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
