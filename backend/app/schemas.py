@@ -25,6 +25,8 @@ class OrderCreate(BaseModel):
     title: str = Field(min_length=4, max_length=180)
     description: str | None = Field(default=None, max_length=10000)
     scheduled_at: datetime | None = None
+    request_mode: str = Field(default="marketplace", pattern=r"^(marketplace|immediate|selected|scheduled)$")
+    target_provider_id: UUID | None = None
 
 
 class OrderRead(BaseModel):
@@ -34,7 +36,10 @@ class OrderRead(BaseModel):
     customer_id: UUID
     category_id: UUID
     service_id: UUID | None
-    title: str
+    request_mode: str
+    target_provider_id: UUID | None
+    assigned_provider_id: UUID | None
+    title:
     description: str | None
     status: str
     scheduled_at: datetime | None
