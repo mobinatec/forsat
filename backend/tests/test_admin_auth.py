@@ -8,7 +8,7 @@ from app import models
 from app.core import settings
 from app.db import Base, get_db
 from app.main import app
-from app.security import get_current_user, hash_otp
+from app.security import hash_otp
 
 
 def test_admin_email_password_login_and_customer_otp_route_is_separate(monkeypatch):
@@ -34,7 +34,7 @@ def test_admin_email_password_login_and_customer_otp_route_is_separate(monkeypat
         with TestClient(app) as client:
             bad = client.post("/api/v1/admin-auth/login", json={"email": "babaairport@yahoo.com", "password": "wrong-password"})
             assert bad.status_code == 401
-            good = client.post("/api/v1/admin-auth/login", json={"email": "BABAIRPORT@yahoo.com", "password": "Correct-Horse-Battery-42!"})
+            good = client.post("/api/v1/admin-auth/login", json={"email": "BABAAIRPORT@yahoo.com", "password": "Correct-Horse-Battery-42!"})
             assert good.status_code == 200, good.json()
             assert good.json()["access_token"]
             headers = {"Authorization": "Bearer " + good.json().get("access_token", "")}
