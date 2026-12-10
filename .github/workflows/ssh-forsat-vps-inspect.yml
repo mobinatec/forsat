@@ -20,11 +20,11 @@ jobs:
       - name: Configure SSH
         shell: bash
         env:
-          VPS_HOST: ${{ secrets.FORSAT_VPS_HOST }}
-          VPS_USER: ${{ secrets.FORSAT_VPS_USER }}
+          VPS_HOST: vm41107-62012.mobinhost.com
+          VPS_USER: mobina
           VPS_SSH_KEY: ${{ secrets.FORSAT_VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.FORSAT_VPS_KNOWN_HOSTS }}
-          VPS_PORT: ${{ secrets.FORSAT_VPS_PORT }}
+          VPS_PORT: "22"
         run: |
           set -euo pipefail
           install -m 700 -d ~/.ssh
