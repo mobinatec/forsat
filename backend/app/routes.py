@@ -33,6 +33,10 @@ def create_order(
         raise HTTPException(status_code=422, detail="A specialist must be selected for this request mode.")
     if payload.request_mode == "immediate" and payload.scheduled_at is not None:
         raise HTTPException(status_code=422, detail="Immediate requests cannot have a scheduled time.")
+    if (payload.location_latitude is None) != (payload.location_longitude is None):
+        raise HTTPException(status_code=422, detail="Both location coordinates must be supplied together.")
+    if payload.request_mode == "immediate" and payload.location_latitude is None:
+        raise HTTPException(status_code=422, detail="Immediate requests require the customer's location.")
     if payload.request_mode == "scheduled" and payload.scheduled_at is None:
         raise HTTPException(status_code=422, detail="A scheduled request requires a visit time.")
     order = Order(
@@ -41,6 +45,8 @@ def create_order(
         service_id=payload.service_id,
         request_mode=payload.request_mode,
         target_provider_id=payload.target_provider_id,
+        location_latitude=payload.location_latitude,
+        location_longitude=payload.location_longitude,
         title=payload.title,
         description=payload.description,
         scheduled_at=payload.scheduled_at,
