@@ -30,8 +30,11 @@ services:
       JWT_SECRET_KEY: local-compose-only-change-before-deploy
       OTP_PEPPER: local-compose-otp-pepper-change-before-deploy
       OTP_DEBUG_RESPONSE: "true"
+      MEDIA_ROOT: /app/media
     ports:
       - "58000:8000"
+    volumes:
+      - forsat_media_data:/app/media
     depends_on:
       db:
         condition: service_healthy
@@ -39,3 +42,4 @@ services:
 volumes:
   forsat_postgres_data:
   forsat_redis_data:
+  forsat_media_data:
