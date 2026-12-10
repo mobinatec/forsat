@@ -106,7 +106,8 @@ class ForsatApi {
   Future<Map<String, dynamic>> providerProfile() async =>
       get('/api/v1/providers/me', authenticated: true);
 
-  Future<Map<String, dynamic>> publicProviderProfile(String providerId) async =>\n      get('/api/v1/providers/$providerId/public');
+  Future<Map<String, dynamic>> publicProviderProfile(String providerId) async =>
+      get('/api/v1/providers/$providerId/public');
 
   Uri mediaUri(String path) => Uri.parse('$baseUrl$path');
 
