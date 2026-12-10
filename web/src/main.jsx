@@ -33,6 +33,10 @@ function App() {
   const [orders, setOrders] = useState([]);
   const [busy, setBusy] = useState(false);
   const [page, setPage] = useState("home");
+  const [provider, setProvider] = useState(null);
+  const [incoming, setIncoming] = useState([]);
+  const [providerHeadline, setProviderHeadline] = useState("");
+  const [providerBio, setProviderBio] = useState("");
 
   const refresh = async () => {
     try {
@@ -70,14 +74,33 @@ function App() {
     try { setOrders(await call("/api/v1/orders", { token })); setPage("orders"); }
     catch (error) { setNotice(error.message); }
   };
-  const logout = () => { sessionStorage.removeItem("forsat_token"); setToken(""); setPage("home"); setNotice("از حساب خارج شدید."); };
+  const logout = () => { sessionStorage.removeItem("forsat_token"); setToken(""); setProvider(null); setPage("home"); setNotice("از حساب خارج شدید."); };
+  const openProvider = async () => {
+    if (!token) { setAuthOpen(true); return; }
+    try { setProvider(await call("/api/v1/providers/me", {token})); setIncoming(await call("/api/v1/provider/orders/incoming", {token})); setPage("provider"); }
+    catch(error) { if (String(error.message).toLowerCase().includes("not found")) { setProvider(null); setPage("provider"); } else setNotice(error.message); }
+  };
+  const createProvider = async event => {
+    event.preventDefault();
+    try { const p=await call("/api/v1/providers/me",{method:"POST",token,body:{headline:providerHeadline,bio:providerBio}}); setProvider(p); setIncoming(await call("/api/v1/provider/orders/incoming",{token})); setNotice("پروفایل متخصص ایجاد شد و برای بررسی مدیر ثبت شد."); }
+    catch(error) { setNotice(error.message); }
+  };
+  const refreshIncoming = async () => { try { setIncoming(await call("/api/v1/provider/orders/incoming",{token})); } catch(error) { setNotice(error.message); } };
+  const setAvailability = async () => { try { setProvider(await call("/api/v1/providers/me/availability",{method:"PATCH",token,body:{is_accepting_orders:!provider.is_accepting_orders}})); } catch(error) { setNotice(error.message); } };
+  const submitQuote = async (event,item) => { event.preventDefault(); const data=new FormData(event.currentTarget); try { await call("/api/v1/orders/"+item.id+"/quotes",{method:"POST",token,body:{price_rial:Math.round(Number(data.get("price"))*10),message:data.get("message")||""}}); setNotice("پیشنهاد قیمت ثبت شد."); refreshIncoming(); } catch(error) { setNotice(error.message); } };
+  const providerAction = async (item,action) => { try { await call("/api/v1/orders/"+item.id+"/"+action,{method:"POST",token}); setNotice("وضعیت سفارش به‌روزرسانی شد."); refreshIncoming(); } catch(error) { setNotice(error.message); } };
 
   return <div className="app" dir="rtl">
     <header><a className="brand" onClick={() => setPage("home")}><span><Sparkles/></span><b>فرصت<small>خدمات، ساده‌تر از همیشه</small></b></a>
-      <nav><button onClick={() => setPage("home")}>صفحه اصلی</button><button onClick={() => document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth" })}>خدمات</button><button onClick={() => setNotice("پنل متخصصان در فاز بعدی توسعه به APIهای موجود متصل می‌شود.")}>متخصصان</button><button onClick={() => setNotice("پنل سازمانی در فاز بعدی همراه با مدل داده و API سازمانی پیاده‌سازی می‌شود.")}>سازمان‌ها</button></nav>
+      <nav><button onClick={() => setPage("home")}>صفحه اصلی</button><button onClick={() => document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth" })}>خدمات</button><button onClick={openProvider}>پنل متخصصان</button><button onClick={() => setNotice("پنل سازمانی در فاز بعدی همراه با مدل داده و API سازمانی پیاده‌سازی می‌شود.")}>سازمان‌ها</button></nav>
       {token ? <div className="actions"><button onClick={showOrders}><UserRound size={17}/> سفارش‌های من</button><button className="plain" onClick={logout}>خروج</button></div> : <button className="login" onClick={() => setAuthOpen(true)}><LogIn size={17}/> ورود / ثبت‌نام</button>}
     </header>
-    {page === "home" ? <>
+    {page === "provider" ? <main className="section provider-page"><label>فضای کاری متخصص</label><h1>پنل متخصصان</h1>
+      {!provider ? <form className="provider-form" onSubmit={createProvider}><p>پروفایل حرفه‌ای خود را بسازید؛ وضعیت احراز تخصص برای بررسی مدیر ارسال می‌شود.</p><input value={providerHeadline} onChange={e=>setProviderHeadline(e.target.value)} minLength="3" required placeholder="عنوان حرفه‌ای"/><textarea value={providerBio} onChange={e=>setProviderBio(e.target.value)} rows="4" placeholder="معرفی و سوابق کاری"/><button className="primary">ایجاد پروفایل متخصص</button></form> : <>
+      <div className="provider-summary"><div><b>{provider.headline}</b><small>وضعیت احراز: {provider.verification_status === "approved" ? "تأییدشده" : provider.verification_status === "rejected" ? "ردشده" : "در انتظار بررسی"}</small></div><button className="primary" onClick={setAvailability}>{provider.is_accepting_orders ? "توقف پذیرش سفارش" : "شروع پذیرش سفارش"}</button></div>
+      <div className="provider-toolbar"><h2>درخواست‌های ورودی</h2><button onClick={refreshIncoming}>به‌روزرسانی</button></div>
+      {incoming.length ? <div className="cards">{incoming.map(item=><article key={item.id}><h3>{item.title}</h3><p>{item.description || "بدون توضیحات"}</p><small>{item.status} · {item.request_mode}</small>{item.request_mode==="immediate" && item.assigned_provider_id==null && <button className="primary full" onClick={()=>providerAction(item,"accept")}>پذیرش درخواست فوری</button>}<form className="quote-form" onSubmit={e=>submitQuote(e,item)}><input name="price" type="number" min="0" required placeholder="قیمت پیشنهادی به تومان"/><textarea name="message" rows="2" placeholder="توضیحات پیشنهاد"/><button className="primary">ارسال پیشنهاد قیمت</button></form></article>)}</div> : <div className="empty">در حال حاضر درخواست جدیدی متناسب با خدمات شما وجود ندارد.</div>}</>}
+    </main> : page === "home" ? <>
       <main>
         <section className="hero"><div><label>بازارگاه خدمات فرصت</label><h1>کارها را به متخصصان بسپار،<br/><em>با خیال آسوده.</em></h1><p>خدمات موردنیازت را جست‌وجو کن، درخواست ثبت کن و پیشنهادها را در یک سامانه پیگیری کن.</p>
           <div className="search"><Search/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="چه خدمتی نیاز داری؟"/><button onClick={() => document.getElementById("catalog")?.scrollIntoView({behavior:"smooth"})}>جست‌وجو <ArrowLeft size={16}/></button></div>
