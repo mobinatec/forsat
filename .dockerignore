@@ -1,0 +1,12 @@
+.git
+.github
+backend
+mobile
+database
+docs
+**/node_modules
+**/.venv
+**/__pycache__
+.env
+.env.*
+!.env.example

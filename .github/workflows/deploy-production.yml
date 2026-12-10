@@ -176,8 +176,16 @@ jobs:
           getent ahostsv4 forsat.mobinatec.ir || true
           echo "=== LOCAL FORSAT WEB ==="
           curl -sS -o /dev/null -w 'HTTP %{http_code}\n' --max-time 8 http://127.0.0.1:58080/ || true
-          echo "=== PUBLIC FORSAT HTTPS ==="
-          curl -k -sS -o /dev/null -w 'HTTPS %{http_code}\n' --max-time 12 https://forsat.mobinatec.ir/ || true
+          echo "=== FORSAT WEB NETWORKS ==="
+          docker inspect --format='{{range $name, $value := .NetworkSettings.Networks}}{{$name}} {{end}}' forsat-prod-web-1 2>/dev/null || true
+          echo "=== PUBLIC FORSAT HTTP ==="
+          curl -sS -o /dev/null -w 'HTTP %{http_code}\n' --max-time 12 http://forsat.mobinatec.ir/ || true
+          echo "=== PUBLIC FORSAT HTTPS (TRUSTED TLS) ==="
+          curl -sS -o /dev/null -w 'HTTPS %{http_code}\n' --max-time 12 https://forsat.mobinatec.ir/ || true
+          echo "=== AVAILABLE TLS CERTIFICATES ==="
+          docker exec codesazan-edge-1 sh -lc 'for f in /etc/letsencrypt/live/*/fullchain.pem; do [ -f "$f" ] && openssl x509 -in "$f" -noout -subject -dates; done' 2>/dev/null || true
+          echo "=== ACTIVE NGINX TLS VHOSTS ==="
+          docker exec codesazan-edge-1 nginx -T 2>&1 | grep -E 'listen 443|server_name|ssl_certificate' || true
           REMOTE
 
       - name: Cleanup runner secrets
