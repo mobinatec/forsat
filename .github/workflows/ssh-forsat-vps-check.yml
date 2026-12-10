@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - codex/forsat-unified-platform-20261210
-    paths:
-      - .github/workflows/ssh-forsat-vps-check.yml
   workflow_dispatch:
 
 permissions:
