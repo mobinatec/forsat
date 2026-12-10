@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, BadgeCheck, Bell, BriefcaseBusiness, Check, ChevronLeft, Clock3, CreditCard, FileText, LayoutDashboard, LogOut, MapPin, Package, Plus, RefreshCw, Search, Settings, ShieldCheck, SlidersHorizontal, Sparkles, Users, Wallet, X } from "lucide-react";
 
-const API = (import.meta as any).env.VITE_API_BASE_URL || "https://forsat.mobinatec.ir";
+const API = (import.meta as any).env.VITE_API_BASE_URL || "";
 type Provider = { id: string; user_id: string; phone: string; headline?: string; bio?: string; verification_status: string; created_at: string };
 type Toast = { text: string; error?: boolean } | null;
 type AdminOrder = { id:string; customer_phone:string; title:string; description?:string; status:string; request_mode:string; scheduled_at?:string|null; agreed_price_rial?:number|null; location_latitude?:number|null; location_longitude?:number|null; created_at:string };

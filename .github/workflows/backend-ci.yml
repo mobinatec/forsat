@@ -45,3 +45,19 @@ jobs:
         run: alembic upgrade head
       - name: Run unit and PostGIS integration tests
         run: PYTHONPATH=. pytest -q
+
+  frontend-builds:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build public website
+        working-directory: web
+        run: npm install --no-audit --no-fund && npm run build
+      - name: Build administration panel
+        working-directory: admin
+        run: npm install --no-audit --no-fund && npm run build
+      - name: Validate production Compose configuration
+        run: docker compose -f docker-compose.production.yml config --quiet

@@ -82,7 +82,10 @@ services:
       options:
         max-size: "10m"
         max-file: "5"
-    networks: [forsat_prod]
+    networks:
+      forsat_prod: {}
+      autoparts_proxy:
+        aliases: [forsat-web]
 
 volumes:
   forsat_prod_postgres_data:
@@ -96,3 +99,5 @@ networks:
   forsat_prod:
     name: forsat_prod_network
     driver: bridge
+  autoparts_proxy:
+    external: true
