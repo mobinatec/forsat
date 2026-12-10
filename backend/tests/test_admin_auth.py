@@ -21,6 +21,9 @@ def test_admin_email_password_login_and_customer_otp_route_is_separate(monkeypat
     db.add(models.AdminAccount(user_id=admin.id, email="babaairport@yahoo.com",
         password_hash=bcrypt.hashpw(b"Correct-Horse-Battery-42!", bcrypt.gensalt()).decode()))
     db.commit()
+    stored_account = db.query(models.AdminAccount).one()
+    assert stored_account.is_active is True
+    assert bcrypt.checkpw(b"Correct-Horse-Battery-42!", stored_account.password_hash.encode("utf-8"))
 
     def override_db():
         yield db
@@ -32,7 +35,7 @@ def test_admin_email_password_login_and_customer_otp_route_is_separate(monkeypat
             bad = client.post("/api/v1/admin-auth/login", json={"email": "babaairport@yahoo.com", "password": "wrong-password"})
             assert bad.status_code == 401
             good = client.post("/api/v1/admin-auth/login", json={"email": "BABAIRPORT@yahoo.com", "password": "Correct-Horse-Battery-42!"})
-            assert good.status_code == 200
+            assert good.status_code == 200, good.json()
             assert good.json()["access_token"]
             headers = {"Authorization": "Bearer " + good.json().get("access_token", "")}
             assert client.get("/api/v1/admin/overview", headers=headers).status_code == 200
