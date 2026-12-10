@@ -139,6 +139,13 @@ def create_quote(
         raise HTTPException(status_code=404, detail="Order not found.")
     if order.customer_id == current_user.id:
         raise HTTPException(status_code=403, detail="Customers cannot quote on their own orders.")
+    matching_service = db.scalar(select(Service.id).where(
+        Service.provider_id == provider.id,
+        Service.category_id == order.category_id,
+        Service.is_active.is_(True),
+    ).limit(1))
+    if matching_service is None:
+        raise HTTPException(status_code=403, detail="You do not offer an active service in this category.")
     if order.status not in {"open", "quoted"} or order.request_mode == "immediate":
         raise HTTPException(status_code=409, detail="This order is not accepting quotes.")
     if order.target_provider_id is not None and order.target_provider_id != provider.id:
