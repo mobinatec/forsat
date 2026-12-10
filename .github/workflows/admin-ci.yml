@@ -2,7 +2,10 @@ name: Forsat Admin CI
 
 on:
   push:
-    branches: ["codex/android-release-build", "codex/real-request-flows-admin"]
+    branches:
+      - "codex/forsat-unified-platform-20261210"
+      - "codex/android-release-build"
+      - "codex/real-request-flows-admin"
     paths:
       - "admin/**"
       - ".github/workflows/admin-ci.yml"
