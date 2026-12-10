@@ -3,6 +3,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 import bcrypt
+import pyotp
+from cryptography.fernet import Fernet
 
 from app import models
 from app.core import settings
@@ -30,15 +32,27 @@ def test_admin_email_password_login_and_customer_otp_route_is_separate(monkeypat
 
     app.dependency_overrides[get_db] = override_db
     monkeypatch.setattr(settings, "admin_bootstrap_password", "")
+    monkeypatch.setattr(settings, "admin_totp_encryption_key", Fernet.generate_key().decode("ascii"))
     try:
         with TestClient(app) as client:
             bad = client.post("/api/v1/admin-auth/login", json={"email": "babaairport@yahoo.com", "password": "wrong-password"})
             assert bad.status_code == 401
             good = client.post("/api/v1/admin-auth/login", json={"email": "BABAAIRPORT@yahoo.com", "password": "Correct-Horse-Battery-42!"})
             assert good.status_code == 200, good.json()
-            assert good.json()["access_token"]
-            headers = {"Authorization": "Bearer " + good.json().get("access_token", "")}
+            assert good.json()["mfa_setup_required"] is True
+            setup = client.post("/api/v1/admin-auth/mfa/setup", json={"token": good.json()["setup_token"]})
+            assert setup.status_code == 200
+            secret = setup.json()["secret"]
+            activated = client.post("/api/v1/admin-auth/mfa/setup/verify", json={"token": good.json()["setup_token"], "code": pyotp.TOTP(secret).now()})
+            assert activated.status_code == 200
+            headers = {"Authorization": "Bearer " + activated.json()["access_token"]}
             assert client.get("/api/v1/admin/overview", headers=headers).status_code == 200
+            next_login = client.post("/api/v1/admin-auth/login", json={"email": "babaairport@yahoo.com", "password": "Correct-Horse-Battery-42!"})
+            assert next_login.status_code == 200 and next_login.json()["mfa_required"] is True
+            rejected = client.post("/api/v1/admin-auth/mfa/verify", json={"token": next_login.json()["challenge_token"], "code": "000000"})
+            assert rejected.status_code == 401
+            verified = client.post("/api/v1/admin-auth/mfa/verify", json={"token": next_login.json()["challenge_token"], "code": pyotp.TOTP(secret).now()})
+            assert verified.status_code == 200 and verified.json()["access_token"]
     finally:
         app.dependency_overrides.clear()
         db.close()
@@ -57,11 +71,17 @@ def test_bootstrap_admin_is_created_only_with_configured_secret(monkeypatch):
     app.dependency_overrides[get_db] = override_db
     monkeypatch.setattr(settings, "admin_login_email", "babaairport@yahoo.com")
     monkeypatch.setattr(settings, "admin_bootstrap_password", "A-Long-Secret-Password-2026!")
+    monkeypatch.setattr(settings, "admin_totp_encryption_key", Fernet.generate_key().decode("ascii"))
     try:
         with TestClient(app) as client:
             response = client.post("/api/v1/admin-auth/login", json={"email": "babaairport@yahoo.com", "password": "A-Long-Secret-Password-2026!"})
             assert response.status_code == 200
+            assert response.json()["mfa_setup_required"] is True
             assert db.query(models.AdminAccount).count() == 1
+            setup = client.post("/api/v1/admin-auth/mfa/setup", json={"token": response.json()["setup_token"]})
+            assert setup.status_code == 200
+            verified = client.post("/api/v1/admin-auth/mfa/setup/verify", json={"token": response.json()["setup_token"], "code": pyotp.TOTP(setup.json()["secret"]).now()})
+            assert verified.status_code == 200 and verified.json()["access_token"]
             user = db.query(models.User).one()
             assert user.phone is None and user.role == "admin"
     finally:
