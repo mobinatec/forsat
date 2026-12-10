@@ -90,6 +90,8 @@ def test_otp_cannot_authenticate_existing_admin():
     app.dependency_overrides[get_db] = override_db
     try:
         with TestClient(app) as client:
+            request_response = client.post("/api/v1/auth/otp/request", json={"phone": admin.phone})
+            assert request_response.status_code == 403
             response = client.post("/api/v1/auth/otp/verify", json={"phone": admin.phone, "code": "123456"})
             assert response.status_code == 403
     finally:
