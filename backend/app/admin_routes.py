@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -98,3 +98,16 @@ def list_all_orders(db: Session = Depends(get_db), _admin: User = Depends(requir
         "location_longitude": order.location_longitude,
         "created_at": order.created_at,
     } for order, phone in rows]}
+
+
+@router.get("/overview")
+def admin_overview(db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    return {
+        "orders_total": db.scalar(select(func.count(Order.id))) or 0,
+        "orders_open": db.scalar(select(func.count(Order.id)).where(Order.status.in_(["open", "quoted"]))) or 0,
+        "orders_in_progress": db.scalar(select(func.count(Order.id)).where(Order.status == "in_progress")) or 0,
+        "orders_completed": db.scalar(select(func.count(Order.id)).where(Order.status == "completed")) or 0,
+        "providers_total": db.scalar(select(func.count(ProviderProfile.id))) or 0,
+        "providers_pending": db.scalar(select(func.count(ProviderProfile.id)).where(ProviderProfile.verification_status == "pending")) or 0,
+        "customers_total": db.scalar(select(func.count(User.id)).where(User.role == "customer")) or 0,
+    }
