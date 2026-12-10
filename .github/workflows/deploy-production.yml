@@ -1,0 +1,124 @@
+name: Deploy Production
+
+on:
+  workflow_run:
+    workflows: ["Backend CI"]
+    types: [completed]
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forsat-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout tested revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Validate deployment configuration
+        shell: bash
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST || secrets.SSH_HOST || secrets.DEPLOY_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER || secrets.SSH_USER || secrets.DEPLOY_USER }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD || secrets.DB_PASSWORD }}
+          JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
+          OTP_PEPPER: ${{ secrets.OTP_PEPPER }}
+        run: |
+          set -euo pipefail
+          : "${SERVER_HOST:?Missing server host secret}"
+          : "${SERVER_USER:?Missing server user secret}"
+          : "${SERVER_SSH_KEY:?Missing SSH private key secret}"
+          : "${POSTGRES_PASSWORD:?Missing PostgreSQL password secret}"
+          : "${JWT_SECRET_KEY:?Missing JWT_SECRET_KEY secret}"
+          : "${OTP_PEPPER:?Missing OTP_PEPPER secret}"
+          if [[ ! "$POSTGRES_PASSWORD" =~ ^[A-Za-z0-9_-]{24,}$ ]]; then
+            echo "::error::POSTGRES_PASSWORD must be at least 24 URL-safe characters (letters, digits, _ or -)."
+            exit 1
+          fi
+
+      - name: Prepare SSH and production environment
+        shell: bash
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST || secrets.SSH_HOST || secrets.DEPLOY_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER || secrets.SSH_USER || secrets.DEPLOY_USER }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT || secrets.SSH_PORT || '22' }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD || secrets.DB_PASSWORD }}
+          JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
+          OTP_PEPPER: ${{ secrets.OTP_PEPPER }}
+          KAVENEGAR_API_KEY: ${{ secrets.KAVENEGAR_API_KEY }}
+          KAVENEGAR_OTP_TEMPLATE: ${{ secrets.KAVENEGAR_OTP_TEMPLATE }}
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$SERVER_SSH_KEY" > "$HOME/.ssh/forsat_deploy"
+          chmod 600 "$HOME/.ssh/forsat_deploy"
+          ssh-keyscan -p "$SERVER_PORT" -H "$SERVER_HOST" >> "$HOME/.ssh/known_hosts"
+          {
+            printf 'POSTGRES_PASSWORD=%s\n' "$POSTGRES_PASSWORD"
+            printf 'JWT_SECRET_KEY=%s\n' "$JWT_SECRET_KEY"
+            printf 'OTP_PEPPER=%s\n' "$OTP_PEPPER"
+            printf 'KAVENEGAR_API_KEY=%s\n' "$KAVENEGAR_API_KEY"
+            printf 'KAVENEGAR_OTP_TEMPLATE=%s\n' "$KAVENEGAR_OTP_TEMPLATE"
+            printf 'AI_API_KEY=%s\n' "$AI_API_KEY"
+            printf 'ENVIRONMENT=production\nOTP_DEBUG_RESPONSE=false\nMEDIA_ROOT=/app/media\n'
+          } > "$RUNNER_TEMP/forsat.env"
+          chmod 600 "$RUNNER_TEMP/forsat.env"
+          {
+            echo "SERVER_HOST=$SERVER_HOST"
+            echo "SERVER_USER=$SERVER_USER"
+            echo "SERVER_PORT=$SERVER_PORT"
+          } >> "$GITHUB_ENV"
+
+      - name: Transfer application and protected environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/forsat_deploy" -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" 'mkdir -p /opt/forsat'
+          tar --exclude=.git --exclude=node_modules --exclude=.venv -czf - . |
+            ssh -i "$HOME/.ssh/forsat_deploy" -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" 'tar -xzf - -C /opt/forsat'
+          scp -i "$HOME/.ssh/forsat_deploy" -P "$SERVER_PORT" "$RUNNER_TEMP/forsat.env" "$SERVER_USER@$SERVER_HOST:/opt/forsat/.env.production.tmp"
+
+      - name: Deploy isolated Forsat stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/forsat_deploy" -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" 'bash -se' <<'REMOTE'
+          set -euo pipefail
+          cd /opt/forsat
+          chmod 600 .env.production.tmp
+          mv .env.production.tmp .env.production
+          docker compose -p forsat-prod -f docker-compose.production.yml config --quiet
+          docker compose -p forsat-prod -f docker-compose.production.yml up -d --build
+          for attempt in $(seq 1 36); do
+            if curl --fail --silent http://127.0.0.1:58000/health >/dev/null; then
+              break
+            fi
+            if [ "$attempt" -eq 36 ]; then
+              docker compose -p forsat-prod -f docker-compose.production.yml ps
+              docker compose -p forsat-prod -f docker-compose.production.yml logs --tail=100 api
+              exit 1
+            fi
+            sleep 10
+          done
+          docker compose -p forsat-prod -f docker-compose.production.yml exec -T api python -m scripts.seed_catalog
+          curl --fail --silent http://127.0.0.1:58000/health
+          echo "Forsat production deployment healthy."
+          REMOTE
+
+      - name: Cleanup runner secrets
+        if: always()
+        run: |
+          rm -f "$HOME/.ssh/forsat_deploy" "$RUNNER_TEMP/forsat.env"
