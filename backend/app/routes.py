@@ -22,14 +22,25 @@ def create_order(
     category = db.get(Category, payload.category_id)
     if category is None or not category.is_active:
         raise HTTPException(status_code=404, detail="Category not found.")
+    service = None
     if payload.service_id is not None:
         service = db.get(Service, payload.service_id)
         if service is None or not service.is_active or service.category_id != payload.category_id:
             raise HTTPException(status_code=404, detail="Active service not found in this category.")
+    if payload.target_provider_id is not None and (service is None or service.provider_id != payload.target_provider_id):
+        raise HTTPException(status_code=422, detail="Selected specialist does not own this service.")
+    if payload.request_mode == "selected" and payload.target_provider_id is None:
+        raise HTTPException(status_code=422, detail="A specialist must be selected for this request mode.")
+    if payload.request_mode == "immediate" and payload.scheduled_at is not None:
+        raise HTTPException(status_code=422, detail="Immediate requests cannot have a scheduled time.")
+    if payload.request_mode == "scheduled" and payload.scheduled_at is None:
+        raise HTTPException(status_code=422, detail="A scheduled request requires a visit time.")
     order = Order(
         customer_id=current_user.id,
         category_id=payload.category_id,
         service_id=payload.service_id,
+        request_mode=payload.request_mode,
+        target_provider_id=payload.target_provider_id,
         title=payload.title,
         description=payload.description,
         scheduled_at=payload.scheduled_at,
@@ -53,6 +64,26 @@ def list_my_orders(
     ).all()
 
 
+@router.post("/orders/{order_id}/accept", response_model=OrderRead)
+def accept_immediate_order(order_id: UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Lock the order row so exactly one eligible specialist can win acceptance."""
+    provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if provider is None or not provider.is_accepting_orders:
+        raise HTTPException(status_code=403, detail="Provider must be online and accepting orders.")
+    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    if order.status != "open" or order.request_mode not in {"immediate", "selected"}:
+        raise HTTPException(status_code=409, detail="This request is no longer available for acceptance.")
+    if order.target_provider_id is not None and order.target_provider_id != provider.id:
+        raise HTTPException(status_code=403, detail="This request is addressed to another specialist.")
+    order.assigned_provider_id = provider.id
+    order.status = "accepted"
+    db.commit()
+    db.refresh(order)
+    return order
+
+
 @router.post(
     "/orders/{order_id}/quotes",
     response_model=QuoteRead,
@@ -74,8 +105,10 @@ def create_quote(
         raise HTTPException(status_code=404, detail="Order not found.")
     if order.customer_id == current_user.id:
         raise HTTPException(status_code=403, detail="Customers cannot quote on their own orders.")
-    if order.status not in {"open", "quoted"}:
+    if order.status not in {"open", "quoted"} or order.request_mode == "immediate":
         raise HTTPException(status_code=409, detail="This order is not accepting quotes.")
+    if order.target_provider_id is not None and order.target_provider_id != provider.id:
+        raise HTTPException(status_code=403, detail="This request is addressed to another specialist.")
     if payload.valid_until is not None and payload.valid_until.tzinfo is None:
         raise HTTPException(status_code=422, detail="valid_until must include a timezone.")
     existing = db.scalar(
@@ -147,6 +180,7 @@ def accept_quote(
     quote.status = "accepted"
     order.status = "accepted"
     order.agreed_price_rial = quote.price_rial
+    order.assigned_provider_id = quote.provider_id
     other_quotes = db.scalars(
         select(Quote).where(
             Quote.order_id == order.id,
