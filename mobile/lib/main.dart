@@ -628,10 +628,23 @@ class _HomeScreenState extends State<HomeScreen> {
         if (requestMode == 'scheduled' && scheduledAt == null) {
           throw ApiException('برای رزرو زمان مشخص، روز و ساعت مراجعه را انتخاب کن.');
         }
+        Position? requestPosition = currentPosition;
+        if (requestMode == 'immediate') {
+          if (!await Geolocator.isLocationServiceEnabled()) {
+            throw ApiException('برای درخواست فوری، مکان‌یابی گوشی را روشن کن.');
+          }
+          var permission = await Geolocator.checkPermission();
+          if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+          if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+            throw ApiException('برای اعزام متخصص نزدیک، مجوز موقعیت مکانی لازم است.');
+          }
+          requestPosition = await Geolocator.getCurrentPosition();
+        }
         await widget.api.createOrder(categoryId: cat, serviceId: service['id']?.toString(),
           title: title.text.trim(), description: description.text, scheduledAt: scheduledAt,
           requestMode: requestMode,
-          targetProviderId: requestMode == 'selected' ? providerId : null);
+          targetProviderId: requestMode == 'selected' ? providerId : null,
+          latitude: requestPosition?.latitude, longitude: requestPosition?.longitude);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('درخواست شما ثبت شد. وضعیت آن را در بخش درخواست‌های من پیگیری کنید.')));
           setState(() => tab = 1); await _load();
