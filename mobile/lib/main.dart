@@ -373,6 +373,19 @@ class _HomeScreenState extends State<HomeScreen> {
             ]),
           ]),
         ),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(child: OutlinedButton.icon(onPressed: locating ? null : _locateAndFindNearby,
+            icon: locating ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.my_location),
+            label: Text(locating ? 'در حال مکان‌یابی...' : 'متخصصان نزدیک من'))),
+          const SizedBox(width: 8),
+          Expanded(child: FilledButton.tonalIcon(onPressed: _openSmartAssistant, icon: const Icon(Icons.auto_awesome), label: const Text('دستیار هوشمند'))),
+        ]),
+        if (currentPosition != null) ...[
+          const SizedBox(height: 6),
+          Text('موقعیت ثبت شد: ${currentPosition!.latitude.toStringAsFixed(3)}, ${currentPosition!.longitude.toStringAsFixed(3)}', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+          ...nearbyServices.take(5).map((item) => ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: const Icon(Icons.place_outlined), title: Text(item['title']?.toString() ?? 'خدمت'), subtitle: Text('${((item['distance_meters'] as num?)?.toDouble() ?? 0).round()} متر فاصله'))),
+        ],
         const SizedBox(height: 22),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Text('دسته‌بندی خدمات', style: Theme.of(context).textTheme.titleLarge?.copyWith(
@@ -381,17 +394,19 @@ class _HomeScreenState extends State<HomeScreen> {
             child: const Text('مشاهده همه')),
         ]),
         const SizedBox(height: 10),
-        if (categories.isEmpty)
+        if (visibleCategories.isEmpty && categoryId != null)
+          const Text('زیرشاخه‌ای برای این دسته ثبت نشده است؛ خدمات این دسته را پایین‌تر ببینید.', style: TextStyle(color: Colors.black54))
+        else if (visibleCategories.isEmpty)
           const Text('دسته‌بندی‌ها پس از دریافت از سرور نمایش داده می‌شوند.',
             style: TextStyle(color: Colors.black54))
         else
           GridView.builder(
             shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-            itemCount: categories.length > 8 ? 8 : categories.length,
+            itemCount: visibleCategories.length > 12 ? 12 : visibleCategories.length,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 4, mainAxisSpacing: 12, crossAxisSpacing: 10, childAspectRatio: .92),
             itemBuilder: (context, index) {
-              final item = Map<String, dynamic>.from(categories[index] as Map);
+              final item = Map<String, dynamic>.from(visibleCategories[index] as Map);
               final id = item['id'].toString();
               final colors = const [Color(0xFFE4F5EF), Color(0xFFFFF0DC), Color(0xFFEAEAFF),
                 Color(0xFFFFE9E8), Color(0xFFE3F1FF), Color(0xFFF5E9FF), Color(0xFFE9F5D9), Color(0xFFFFF0F5)];
@@ -500,6 +515,18 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           }),
         const SizedBox(height: 8),
+        Container(padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: const Color(0xFFFFF3D9), borderRadius: BorderRadius.circular(20)),
+          child: Row(children: [
+            const Icon(Icons.emoji_events_outlined, color: Color(0xFFB87916), size: 28),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('باشگاه فرصت', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF81530E))),
+              Text('امتیاز آزمایشی شما: $funPoints · با تکمیل سفارش و ثبت بازخورد امتیاز بگیر.', style: const TextStyle(fontSize: 12, color: Color(0xFF81530E))),
+            ])),
+            TextButton(onPressed: () => setState(() => funPoints += 10), child: const Text('+۱۰ امتیاز')),
+          ])),
+        const SizedBox(height: 10),
         Container(padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(color: const Color(0xFFE8F3FF), borderRadius: BorderRadius.circular(20)),
           child: const Row(children: [
