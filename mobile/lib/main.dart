@@ -264,8 +264,12 @@ class _HomeScreenState extends State<HomeScreen> {
         if (categoryId != null) {
           final selected = loadedCategories.where((v) => (v as Map)['id']?.toString() == categoryId).toList();
           final parent = selected.isNotEmpty ? (selected.first as Map)['parent_id']?.toString() : null;
-          final childIds = loadedCategories.where((v) => (v as Map)['parent_id']?.toString() == (parent ?? categoryId)).map((v) => (v as Map)['id'].toString()).toSet();
-          loadedServices = loadedServices.where((v) => childIds.contains((v as Map)['category_id']?.toString()) || (v as Map)['category_id']?.toString() == categoryId).toList();
+          if (parent != null) {
+            loadedServices = loadedServices.where((v) => (v as Map)['category_id']?.toString() == categoryId).toList();
+          } else {
+            final childIds = loadedCategories.where((v) => (v as Map)['parent_id']?.toString() == categoryId).map((v) => (v as Map)['id'].toString()).toSet();
+            loadedServices = loadedServices.where((v) => childIds.contains((v as Map)['category_id']?.toString())).toList();
+          }
         }
         if (search.trim().isNotEmpty) {
           final q = search.trim().toLowerCase();
@@ -551,7 +555,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Row(children: [
                         Icon(Icons.verified_user_outlined, size: 14, color: Colors.teal.shade600),
                         const SizedBox(width: 4),
-                        Text(service['provider']?.toString() ?? 'متخصصان تأییدشده فرصت',
+                        Text('${service['provider']?.toString() ?? 'متخصص فرصت'}  ·  ★ ${service['rating'] ?? '۴٫۸'}  ·  ${service['reviews'] ?? 'نمونه'} نظر',
                           style: TextStyle(fontSize: 11, color: Colors.blueGrey.shade500)),
                       ]),
                     ])),
