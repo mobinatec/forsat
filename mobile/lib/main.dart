@@ -574,9 +574,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'selected', groupValue: requestMode,
                   onChanged: (v) => refreshSheet(() { requestMode = v!; scheduledAt = null; }),
                   title: const Text('فقط همین متخصص'), subtitle: const Text('درخواست مستقیماً برای همین متخصص می‌رود.')),
-              RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'scheduled', groupValue: requestMode,
-                onChanged: (v) => refreshSheet(() { requestMode = v!; }),
-                title: const Text('رزرو برای زمان مشخص'), subtitle: const Text('روز و ساعت مراجعه را تعیین کن.')),
+              if (providerId != null && providerId.length == 36)
+                RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'scheduled', groupValue: requestMode,
+                  onChanged: (v) => refreshSheet(() { requestMode = v!; }),
+                  title: const Text('رزرو همین متخصص برای زمان مشخص'), subtitle: const Text('روز و ساعت مراجعه را تعیین کن.')),
               const SizedBox(height: 8),
               TextField(controller: title, maxLength: 180,
                 decoration: const InputDecoration(labelText: 'عنوان درخواست', prefixIcon: Icon(Icons.edit_outlined))),
