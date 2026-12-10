@@ -544,3 +544,41 @@ def test_portfolio_rejects_unsupported_media_and_other_provider_cannot_delete(cl
     authenticate_as(other_user)
     denied = client.delete(f"/api/v1/providers/me/portfolio/{item_id}")
     assert denied.status_code == 403
+
+
+def test_customer_can_review_completed_order_once_and_public_profile_uses_verified_metrics(client, db_session, customer, provider, category):
+    _, profile = provider
+    order = models.Order(customer_id=customer.id, category_id=category.id, title='تعمیر تکمیل‌شده', status='completed')
+    db_session.add(order)
+    db_session.flush()
+    db_session.add(models.Quote(order_id=order.id, provider_id=profile.id, price_rial=5000, status='accepted'))
+    db_session.commit()
+    authenticate_as(customer)
+    payload = {'rating': 5, 'comment': 'کیفیت عالی و خوش‌قولی'}
+    created = client.post(f'/api/v1/orders/{order.id}/provider-review', json=payload)
+    assert created.status_code == 201
+    duplicate = client.post(f'/api/v1/orders/{order.id}/provider-review', json=payload)
+    assert duplicate.status_code == 409
+    public = client.get(f'/api/v1/providers/{profile.id}/public')
+    assert public.status_code == 200
+    assert public.json()['average_rating'] == 5.0
+    assert public.json()['customer_satisfaction_percent'] == 100
+    assert public.json()['review_count'] == 1
+
+
+def test_reviews_require_completed_order_and_order_ownership(client, db_session, customer, provider, category):
+    _, profile = provider
+    order = models.Order(customer_id=customer.id, category_id=category.id, title='درخواست باز', status='open')
+    db_session.add(order)
+    db_session.flush()
+    db_session.add(models.Quote(order_id=order.id, provider_id=profile.id, price_rial=3000, status='accepted'))
+    other = make_user(db_session, '+989120000088')
+    other_order = models.Order(customer_id=other.id, category_id=category.id, title='سفارش دیگر', status='completed')
+    db_session.add(other_order)
+    db_session.flush()
+    db_session.add(models.Quote(order_id=other_order.id, provider_id=profile.id, price_rial=3000, status='accepted'))
+    db_session.commit()
+    authenticate_as(customer)
+    payload = {'rating': 4, 'comment': 'خوب بود'}
+    assert client.post(f'/api/v1/orders/{order.id}/provider-review', json=payload).status_code == 409
+    assert client.post(f'/api/v1/orders/{other_order.id}/provider-review', json=payload).status_code == 403
