@@ -97,6 +97,15 @@ class ForsatApi {
     return result['data'] is List ? result['data'] as List : const [];
   }
 
+  Future<List<dynamic>> incomingProviderOrders() async {
+    final result = await get('/api/v1/provider/orders/incoming', authenticated: true);
+    return result['data'] is List ? result['data'] as List : const [];
+  }
+
+  Future<void> acceptImmediateOrder(String orderId) async {
+    await post('/api/v1/orders/$orderId/accept', authenticated: true);
+  }
+
   Future<Map<String, dynamic>> createProviderProfile({required String headline, String? bio}) async =>
       post('/api/v1/providers/me', authenticated: true, body: {
         'headline': headline,
