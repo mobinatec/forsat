@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api.dart';
 
@@ -189,6 +190,11 @@ class _HomeScreenState extends State<HomeScreen> {
   String? categoryId, error;
   String search = '';
   bool loading = true;
+  Position? currentPosition;
+  List<dynamic> nearbyServices = [];
+  bool locating = false;
+  int funPoints = 120;
+  List<dynamic> get visibleCategories => categories.where((item) => (item as Map)['parent_id']?.toString() == categoryId).toList();
   @override
   void initState() { super.initState(); _load(); }
 
@@ -211,6 +217,45 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) setState(() => error = e.message);
     } catch (_) { if (mounted) setState(() => error = 'دریافت اطلاعات با خطا مواجه شد.'); }
     finally { if (mounted) setState(() => loading = false); }
+  }
+
+  Future<void> _locateAndFindNearby() async {
+    setState(() => locating = true);
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) throw Exception('سرویس مکان‌یابی گوشی خاموش است.');
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) throw Exception('برای یافتن متخصصان نزدیک، مجوز مکان لازم است.');
+      final position = await Geolocator.getCurrentPosition();
+      final found = await widget.api.nearbyServices(latitude: position.latitude, longitude: position.longitude);
+      if (mounted) setState(() { currentPosition = position; nearbyServices = found; });
+    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', '')))); }
+    finally { if (mounted) setState(() => locating = false); }
+  }
+
+  List<String> _smartSuggestions(String text) {
+    final q = text.toLowerCase();
+    if (q.contains('آب') || q.contains('لوله') || q.contains('نشتی')) return ['لوله‌کشی و رفع نشتی', 'تعمیر شیرآلات', 'رفع گرفتگی فاضلاب'];
+    if (q.contains('برق') || q.contains('لامپ') || q.contains('فیوز')) return ['برق‌کاری ساختمان', 'نصب روشنایی', 'عیب‌یابی برق'];
+    if (q.contains('کولر') || q.contains('سرما') || q.contains('گرما')) return ['سرویس کولر', 'تعمیر سیستم سرمایش', 'نصب و سرویس پکیج'];
+    if (q.contains('تمیز') || q.contains('نظافت')) return ['نظافت منزل', 'شست‌وشوی مبل', 'نظافت راه‌پله'];
+    if (q.contains('کامپیوتر') || q.contains('لپ‌تاپ') || q.contains('شبکه')) return ['تعمیر کامپیوتر', 'تعمیر لپ‌تاپ', 'راه‌اندازی شبکه'];
+    return ['تعمیرات منزل', 'نظافت و شست‌وشو', 'خدمات دیجیتال'];
+  }
+
+  void _openSmartAssistant() {
+    final controller = TextEditingController();
+    showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (context) => StatefulBuilder(
+      builder: (context, refresh) => Padding(padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+        child: Directionality(textDirection: TextDirection.rtl, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('دستیار هوشمند فرصت', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19)),
+          const SizedBox(height: 8), const Text('مشکلت را با زبان خودت توضیح بده تا خدمات مرتبط پیشنهاد شود.'),
+          const SizedBox(height: 12), TextField(controller: controller, maxLines: 3, onChanged: (_) => refresh(() {}), decoration: const InputDecoration(hintText: 'مثلاً شیر آب آشپزخانه چکه می‌کند...')),
+          if (controller.text.trim().isNotEmpty) ..._smartSuggestions(controller.text).map((v) => ListTile(dense: true, leading: const Icon(Icons.lightbulb_outline), title: Text(v), onTap: () { search = v; Navigator.pop(context); _load(); })),
+          const Text('این نسخه پیشنهاددهی قاعده‌محور دارد؛ اتصال مدل مولد واقعی نیازمند سرویس امن سمت سرور است.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+        ])),
+      ),
+    ));
   }
 
   Future<void> _createOrder(Map<String, dynamic> service) async {
