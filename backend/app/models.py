@@ -113,6 +113,8 @@ class Order(Base):
     request_mode: Mapped[str] = mapped_column(String(24), default="marketplace", server_default="marketplace", nullable=False)
     target_provider_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("provider_profiles.id"), nullable=True, index=True)
     assigned_provider_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("provider_profiles.id"), nullable=True, index=True)
+    location_latitude: Mapped[float | None] = mapped_column(nullable=True)
+    location_longitude: Mapped[float | None] = mapped_column(nullable=True)
     title: Mapped[str] = mapped_column(String(180), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(24), default="open", nullable=False)
