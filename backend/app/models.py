@@ -150,3 +150,23 @@ class ProviderReview(Base):
     rating: Mapped[int] = mapped_column(Integer, nullable=False)
     comment: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+
+class PortfolioItem(Base):
+    __tablename__ = "provider_portfolio_items"
+    __table_args__ = (
+        CheckConstraint("media_type IN ('image', 'video')", name="ck_portfolio_media_type"),
+        CheckConstraint("file_size_bytes > 0", name="ck_portfolio_file_size_positive"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    provider_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("provider_profiles.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    category: Mapped[str] = mapped_column(String(80), nullable=False, default="سایر")
+    media_type: Mapped[str] = mapped_column(String(12), nullable=False)
+    file_name: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    file_size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
