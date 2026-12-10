@@ -648,7 +648,11 @@ def test_scheduled_request_requires_time(client, customer, category):
         "category_id": str(category.id), "title": "رزرو زمان‌دار", "request_mode": "scheduled"
     })
     assert response.status_code == 422
-
+    missing_provider = client.post("/api/v1/orders", json={
+        "category_id": str(category.id), "title": "رزرو بدون متخصص",
+        "request_mode": "scheduled", "scheduled_at": "2030-01-01T10:00:00Z",
+    })
+    assert missing_provider.status_code == 422
 
 
 def test_parent_category_browsing_includes_services_from_subcategories(client, db_session, provider, category):
