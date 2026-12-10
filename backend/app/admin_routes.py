@@ -94,5 +94,7 @@ def list_all_orders(db: Session = Depends(get_db), _admin: User = Depends(requir
         "agreed_price_rial": order.agreed_price_rial,
         "target_provider_id": str(order.target_provider_id) if order.target_provider_id else None,
         "assigned_provider_id": str(order.assigned_provider_id) if order.assigned_provider_id else None,
+        "location_latitude": order.location_latitude,
+        "location_longitude": order.location_longitude,
         "created_at": order.created_at,
     } for order, phone in rows]}
