@@ -3,6 +3,52 @@ import 'package:geolocator/geolocator.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api.dart';
 
+const _demoCategories = <Map<String, dynamic>>[
+ {'id':'d-home','title':'تعمیرات منزل','parent_id':null},{'id':'d-clean','title':'نظافت و شست‌وشو','parent_id':null},
+ {'id':'d-build','title':'ساختمان و بازسازی','parent_id':null},{'id':'d-move','title':'حمل‌ونقل','parent_id':null},
+ {'id':'d-tech','title':'دیجیتال و فناوری','parent_id':null},{'id':'d-edu','title':'آموزش','parent_id':null},
+ {'id':'d-beauty','title':'زیبایی و سبک زندگی','parent_id':null},{'id':'d-auto','title':'خدمات خودرو','parent_id':null},
+ {'id':'d-garden','title':'فضای سبز و حیوانات','parent_id':null},{'id':'d-event','title':'مراسم و رویداد','parent_id':null},
+ {'id':'d-plumb','title':'لوله‌کشی و رفع نشتی','parent_id':'d-home'},{'id':'d-electric','title':'برق‌کاری ساختمان','parent_id':'d-home'},
+ {'id':'d-appliance','title':'تعمیر لوازم خانگی','parent_id':'d-home'},{'id':'d-ac','title':'سرویس کولر و پکیج','parent_id':'d-home'},
+ {'id':'d-cleaning','title':'نظافت منزل','parent_id':'d-clean'},{'id':'d-sofa','title':'مبل‌شویی','parent_id':'d-clean'},
+ {'id':'d-window','title':'شیشه‌شویی','parent_id':'d-clean'},{'id':'d-carpet','title':'قالیشویی','parent_id':'d-clean'},
+ {'id':'d-paint','title':'نقاشی ساختمان','parent_id':'d-build'},{'id':'d-tile','title':'کاشی و سرامیک','parent_id':'d-build'},
+ {'id':'d-cabinet','title':'کابینت و نجاری','parent_id':'d-build'},{'id':'d-movehome','title':'اسباب‌کشی منزل','parent_id':'d-move'},
+ {'id':'d-pack','title':'بسته‌بندی اثاثیه','parent_id':'d-move'},{'id':'d-cargo','title':'حمل بار','parent_id':'d-move'},
+ {'id':'d-mobile','title':'تعمیر موبایل','parent_id':'d-tech'},{'id':'d-laptop','title':'تعمیر لپ‌تاپ','parent_id':'d-tech'},
+ {'id':'d-web','title':'طراحی سایت','parent_id':'d-tech'},{'id':'d-network','title':'شبکه و دوربین','parent_id':'d-tech'},
+ {'id':'d-language','title':'آموزش زبان','parent_id':'d-edu'},{'id':'d-math','title':'تدریس ریاضی','parent_id':'d-edu'},
+ {'id':'d-music','title':'آموزش موسیقی','parent_id':'d-edu'},{'id':'d-code','title':'آموزش برنامه‌نویسی','parent_id':'d-edu'},
+ {'id':'d-hair','title':'آرایش و پیرایش','parent_id':'d-beauty'},{'id':'d-skin','title':'مراقبت پوست','parent_id':'d-beauty'},
+ {'id':'d-fitness','title':'مربی خصوصی ورزش','parent_id':'d-beauty'},{'id':'d-mechanic','title':'مکانیکی سیار','parent_id':'d-auto'},
+ {'id':'d-battery','title':'باتری خودرو','parent_id':'d-auto'},{'id':'d-wash','title':'کارواش در محل','parent_id':'d-auto'},
+ {'id':'d-gardenwork','title':'باغبانی و هرس','parent_id':'d-garden'},{'id':'d-pet','title':'نگهداری حیوانات','parent_id':'d-garden'},
+ {'id':'d-photo','title':'عکاسی مراسم','parent_id':'d-event'},{'id':'d-catering','title':'پذیرایی مراسم','parent_id':'d-event'},
+];
+const _demoServices = <Map<String, dynamic>>[
+ {'id':'ds01','category_id':'d-plumb','title':'رفع نشتی و تعمیر شیرآلات','description':'عیب‌یابی و تعویض اتصالات','pricing_mode':'fixed','base_price_rial':6500000,'provider':'تأسیسات رضایی','rating':'۴٫۹','reviews':۱۲۸},
+ {'id':'ds02','category_id':'d-plumb','title':'لوله‌کشی و رفع گرفتگی','description':'بازدید و اعلام هزینه قبل از اجرا','pricing_mode':'quote','base_price_rial':null,'provider':'گروه فنی آبتین','rating':'۴٫۸','reviews':۹۴},
+ {'id':'ds03','category_id':'d-electric','title':'نصب لوستر و روشنایی','description':'نصب انواع چراغ و لوستر','pricing_mode':'fixed','base_price_rial':4500000,'provider':'برق‌کاران نوین','rating':'۴٫۹','reviews':۷۶},
+ {'id':'ds04','category_id':'d-electric','title':'عیب‌یابی برق ساختمان','description':'بررسی فیوز و سیم‌کشی','pricing_mode':'hourly','base_price_rial':3800000,'provider':'مهدی کریمی','rating':'۴٫۷','reviews':۶۲},
+ {'id':'ds05','category_id':'d-ac','title':'سرویس کامل کولر گازی','description':'شست‌وشو و تست عملکرد','pricing_mode':'fixed','base_price_rial':12500000,'provider':'تهویه مطبوع پارس','rating':'۴٫۹','reviews':۲۰۳},
+ {'id':'ds06','category_id':'d-appliance','title':'تعمیر ماشین لباسشویی','description':'عیب‌یابی و اعلام هزینه قطعات','pricing_mode':'quote','base_price_rial':null,'provider':'تعمیرکاران سپهر','rating':'۴٫۶','reviews':۸۱},
+ {'id':'ds07','category_id':'d-cleaning','title':'نظافت منزل تا ۹۰ متر','description':'نظافت عمومی با نیروی خدماتی','pricing_mode':'fixed','base_price_rial':18000000,'provider':'خانه‌پاک','rating':'۴٫۸','reviews':۳۴۱},
+ {'id':'ds08','category_id':'d-sofa','title':'مبل‌شویی هفت‌نفره','description':'شست‌وشوی تخصصی در محل','pricing_mode':'fixed','base_price_rial':9500000,'provider':'کلین‌هوم','rating':'۴٫۹','reviews':۱۵۷},
+ {'id':'ds09','category_id':'d-window','title':'شست‌وشوی شیشه و پنجره','description':'محاسبه بر اساس تعداد پنجره','pricing_mode':'quote','base_price_rial':null,'provider':'پاک‌نما','rating':'۴٫۷','reviews':۵۸},
+ {'id':'ds10','category_id':'d-paint','title':'نقاشی یک اتاق','description':'زیرسازی و اجرای دو دست رنگ','pricing_mode':'project','base_price_rial':42000000,'provider':'رنگین‌کار','rating':'۴٫۸','reviews':۱۰۱},
+ {'id':'ds11','category_id':'d-cabinet','title':'ساخت و نصب کابینت','description':'اندازه‌گیری و اجرای سفارشی','pricing_mode':'quote','base_price_rial':null,'provider':'چوب‌کاران آریا','rating':'۴٫۹','reviews':۸۸},
+ {'id':'ds12','category_id':'d-movehome','title':'اسباب‌کشی آپارتمان دوخوابه','description':'باربر و حمل با خودروی مسقف','pricing_mode':'quote','base_price_rial':null,'provider':'باربری همیار','rating':'۴٫۷','reviews':۱۹۰},
+ {'id':'ds13','category_id':'d-mobile','title':'تعویض باتری موبایل','description':'قطعه با ضمانت خدمات','pricing_mode':'fixed','base_price_rial':8500000,'provider':'موبایل‌سرویس','rating':'۴٫۸','reviews':۲۱۴},
+ {'id':'ds14','category_id':'d-laptop','title':'سرویس و ارتقای لپ‌تاپ','description':'ارتقای رم و سرویس فن','pricing_mode':'hourly','base_price_rial':6000000,'provider':'فناوران همراه','rating':'۴٫۹','reviews':۱۱۲},
+ {'id':'ds15','category_id':'d-web','title':'طراحی سایت شرکتی','description':'طراحی واکنش‌گرا و پنل مدیریت','pricing_mode':'project','base_price_rial':180000000,'provider':'استودیو وب‌نگار','rating':'۵٫۰','reviews':۴۳},
+ {'id':'ds16','category_id':'d-language','title':'کلاس خصوصی زبان انگلیسی','description':'جلسه آنلاین یا حضوری، ۶۰ دقیقه','pricing_mode':'hourly','base_price_rial':7500000,'provider':'آکادمی سخن','rating':'۴٫۹','reviews':۷۰},
+ {'id':'ds17','category_id':'d-mechanic','title':'کارشناسی و تعمیر سیار خودرو','description':'اعزام مکانیک و اعلام هزینه','pricing_mode':'quote','base_price_rial':null,'provider':'امداد خودرو پلاس','rating':'۴٫۸','reviews':۱۵۳},
+ {'id':'ds18','category_id':'d-wash','title':'کارواش کامل در محل','description':'شست‌وشوی بدنه و نظافت داخل','pricing_mode':'fixed','base_price_rial':7000000,'provider':'کارواشینو','rating':'۴٫۷','reviews':۹۸},
+ {'id':'ds19','category_id':'d-gardenwork','title':'هرس و رسیدگی باغچه','description':'اجرا بر اساس متراژ و حجم کار','pricing_mode':'project','base_price_rial':22000000,'provider':'سبزآرا','rating':'۴٫۸','reviews':۶۶},
+ {'id':'ds20','category_id':'d-photo','title':'عکاسی مراسم دو ساعته','description':'عکاسی و تحویل فایل ویرایش‌شده','pricing_mode':'project','base_price_rial':65000000,'provider':'قاب ماندگار','rating':'۵٫۰','reviews':۵۱},
+];
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const ForsatApp());
@@ -212,7 +258,21 @@ class _HomeScreenState extends State<HomeScreen> {
         widget.api.services(categoryId: categoryId, query: search),
         if (widget.signedIn) widget.api.orders() else Future.value(<dynamic>[]),
       ]);
-      if (mounted) setState(() { categories = result[0]; services = result[1]; orders = result[2]; });
+      final loadedCategories = (result[0] as List).isEmpty ? _demoCategories : result[0] as List;
+      var loadedServices = (result[1] as List).isEmpty ? _demoServices : result[1] as List;
+      if ((result[1] as List).isEmpty) {
+        if (categoryId != null) {
+          final selected = loadedCategories.where((v) => (v as Map)['id']?.toString() == categoryId).toList();
+          final parent = selected.isNotEmpty ? (selected.first as Map)['parent_id']?.toString() : null;
+          final childIds = loadedCategories.where((v) => (v as Map)['parent_id']?.toString() == (parent ?? categoryId)).map((v) => (v as Map)['id'].toString()).toSet();
+          loadedServices = loadedServices.where((v) => childIds.contains((v as Map)['category_id']?.toString()) || (v as Map)['category_id']?.toString() == categoryId).toList();
+        }
+        if (search.trim().isNotEmpty) {
+          final q = search.trim().toLowerCase();
+          loadedServices = loadedServices.where((v) => ['title','description','provider'].any((k) => ((v as Map)[k] ?? '').toString().toLowerCase().contains(q))).toList();
+        }
+      }
+      if (mounted) setState(() { categories = loadedCategories; services = loadedServices; orders = result[2]; });
     } on ApiException catch (e) {
       if (mounted) setState(() => error = e.message);
     } catch (_) { if (mounted) setState(() => error = 'دریافت اطلاعات با خطا مواجه شد.'); }
@@ -468,7 +528,9 @@ class _HomeScreenState extends State<HomeScreen> {
             final rawPrice = service['base_price_rial'];
             final price = rawPrice == null ? 'پس از بررسی' :
               '${(int.tryParse(rawPrice.toString()) ?? 0) ~/ 10} تومان';
-            final fixed = service['pricing_mode'] == 'fixed';
+            final mode = service['pricing_mode']?.toString() ?? 'quote';
+            final fixed = mode == 'fixed';
+            final modeLabel = {'fixed':'قیمت ثابت','hourly':'ساعتی','project':'پروژه‌ای','quote':'توافقی'}[mode] ?? 'توافقی';
             return Container(
               margin: const EdgeInsets.only(bottom: 12),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22),
@@ -489,14 +551,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       Row(children: [
                         Icon(Icons.verified_user_outlined, size: 14, color: Colors.teal.shade600),
                         const SizedBox(width: 4),
-                        Text('ارائه توسط متخصصان فرصت',
+                        Text(service['provider']?.toString() ?? 'متخصصان تأییدشده فرصت',
                           style: TextStyle(fontSize: 11, color: Colors.blueGrey.shade500)),
                       ]),
                     ])),
                     Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                       decoration: BoxDecoration(color: fixed ? const Color(0xFFE5F6EF) : const Color(0xFFFFF2DF),
                         borderRadius: BorderRadius.circular(12)),
-                      child: Text(fixed ? 'قیمت ثابت' : 'برآوردی',
+                      child: Text(modeLabel,
                         style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800,
                           color: fixed ? const Color(0xFF087F72) : const Color(0xFF9A641D)))),
                   ]),
