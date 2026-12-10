@@ -592,6 +592,8 @@ def test_immediate_order_can_be_claimed_once_and_completed(client, db_session, c
         "category_id": str(category.id),
         "title": "رفع فوری نشتی آب",
         "request_mode": "immediate",
+        "location_latitude": 35.6892,
+        "location_longitude": 51.3890,
     })
     assert created.status_code == 201
     order_id = created.json()["id"]
