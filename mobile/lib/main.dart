@@ -586,7 +586,7 @@ class _HomeScreenState extends State<HomeScreen> {
               FilledButton.icon(onPressed: title.text.trim().length >= 4 && selectedCategory != null ? () => Navigator.pop(sheetContext, true) : null,
                 icon: const Icon(Icons.send), label: const Text('ثبت درخواست')),
             ])),
-          )));
+          ))));
     if (ok == true && selectedCategory != null) {
       if (!widget.signedIn) {
         final loggedIn = await widget.onRequireAuth();
