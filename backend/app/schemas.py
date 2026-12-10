@@ -39,7 +39,7 @@ class OrderRead(BaseModel):
     request_mode: str
     target_provider_id: UUID | None
     assigned_provider_id: UUID | None
-    title:
+    title: str
     description: str | None
     status: str
     scheduled_at: datetime | None
