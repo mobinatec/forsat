@@ -116,6 +116,11 @@ class ForsatApi {
     if (basePriceRial != null) 'base_price_rial': basePriceRial,
   });
 
+  Future<void> createProviderReview({required String orderId, required int rating, required String comment}) async =>
+      post('/api/v1/orders/$orderId/provider-review', authenticated: true, body: {
+        'rating': rating, 'comment': comment,
+      });
+
   Future<void> createOrder({
     required String categoryId, required String title,
     String? description, String? serviceId, DateTime? scheduledAt,
