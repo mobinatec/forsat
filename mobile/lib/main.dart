@@ -224,6 +224,103 @@ class _LoginScreenState extends State<LoginScreen> {
   );
 }
 
+
+class ProviderInquiryScreen extends StatefulWidget {
+  const ProviderInquiryScreen({super.key, required this.api, required this.providerId});
+  final ForsatApi api;
+  final String providerId;
+  @override
+  State<ProviderInquiryScreen> createState() => _ProviderInquiryScreenState();
+}
+
+class _ProviderInquiryScreenState extends State<ProviderInquiryScreen> {
+  late Future<Map<String, dynamic>> profile;
+  @override
+  void initState() { super.initState(); profile = widget.api.publicProviderProfile(widget.providerId); }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('استعلام و سوابق متخصص')),
+    body: FutureBuilder<Map<String, dynamic>>(
+      future: profile,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+        if (snapshot.hasError || !snapshot.hasData) return Center(child: Padding(
+          padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.info_outline, size: 42), const SizedBox(height: 12),
+            const Text('اطلاعات عمومی این متخصص در دسترس نیست.'),
+            TextButton(onPressed: () => setState(() { profile = widget.api.publicProviderProfile(widget.providerId); }), child: const Text('تلاش دوباره')),
+          ]),
+        ));
+        final p = snapshot.data!;
+        final services = (p['services'] as List? ?? const []);
+        final reviews = (p['reviews'] as List? ?? const []);
+        final rating = p['average_rating'];
+        final satisfaction = p['customer_satisfaction_percent'];
+        final verified = p['is_verified'] == true;
+        return ListView(padding: const EdgeInsets.all(18), children: [
+          Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              CircleAvatar(radius: 28, child: Text((p['display_name'] ?? 'م').toString().characters.first)),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(p['display_name']?.toString() ?? 'متخصص فرصت', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+                Text(p['headline']?.toString() ?? 'عنوان تخصصی ثبت نشده', style: const TextStyle(color: Colors.black54)),
+              ])),
+              Icon(verified ? Icons.verified : Icons.pending_outlined, color: verified ? Colors.teal : Colors.orange),
+            ]),
+            const SizedBox(height: 12),
+            Text(verified ? 'هویت و مدارک توسط فرصت تأیید شده' : 'تأیید هویت/مدارک هنوز نهایی نشده', style: TextStyle(color: verified ? Colors.teal : Colors.orange, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 12),
+            Text(p['bio']?.toString().isNotEmpty == true ? p['bio'].toString() : 'متخصص هنوز بیوگرافی خود را تکمیل نکرده است.'),
+            const SizedBox(height: 12),
+            Text(p['is_accepting_orders'] == true ? 'وضعیت: پذیرش درخواست فعال' : 'وضعیت: فعلاً درخواست جدید نمی‌پذیرد'),
+          ]))),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: _metric('امتیاز', rating == null ? '—' : '★ $rating')),
+            const SizedBox(width: 8),
+            Expanded(child: _metric('رضایت مشتری', satisfaction == null ? '—' : '$satisfaction٪')),
+            const SizedBox(width: 8),
+            Expanded(child: _metric('سفارش تکمیل‌شده', '${p['completed_orders'] ?? 0}')),
+          ]),
+          const SizedBox(height: 8),
+          Text('نظر ثبت‌شده: ${p['review_count'] ?? 0}', style: const TextStyle(color: Colors.black54)),
+          const SizedBox(height: 18),
+          Text('خدمات فعال متخصص', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          if (services.isEmpty) const ListTile(title: Text('خدمتی برای نمایش ثبت نشده است.')),
+          ...services.map((raw) { final s = Map<String, dynamic>.from(raw as Map); return ListTile(
+            contentPadding: EdgeInsets.zero, leading: const Icon(Icons.handyman_outlined),
+            title: Text(s['title']?.toString() ?? 'خدمت'),
+            subtitle: Text({'fixed':'قیمت ثابت','hourly':'ساعتی','project':'پروژه‌ای','quote':'توافقی'}[s['pricing_mode']] ?? 'توافقی'),
+          ); }),
+          const SizedBox(height: 18),
+          Text('نظرهای مشتریان', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          if (reviews.isEmpty) const ListTile(title: Text('هنوز نظری برای این متخصص ثبت نشده است.')),
+          ...reviews.map((raw) { final r = Map<String, dynamic>.from(raw as Map); return Card(
+            margin: const EdgeInsets.only(top: 8), child: ListTile(
+              leading: const Icon(Icons.star, color: Colors.amber),
+              title: Text('${r['rating']} از ۵'),
+              subtitle: Text(r['comment']?.toString() ?? ''),
+            ),
+          ); }),
+          const SizedBox(height: 12),
+          const Text('آمار این صفحه فقط از سفارش‌ها و بازخوردهای ثبت‌شده در فرصت محاسبه می‌شود.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+        ]);
+      },
+    ),
+  );
+
+  Widget _metric(String label, String value) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+    decoration: BoxDecoration(color: const Color(0xFFEAF5F1), borderRadius: BorderRadius.circular(14)),
+    child: Column(children: [
+      Text(value, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: Color(0xFF087F72))),
+      const SizedBox(height: 4), Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11)),
+    ]),
+  );
+}
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.api, required this.onSignOut, required this.signedIn, required this.onRequireAuth, required this.onSignUp});
   final ForsatApi api; final VoidCallback onSignOut; final bool signedIn; final Future<bool> Function() onRequireAuth; final VoidCallback onSignUp;
@@ -609,6 +706,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 12),
                     Text(service['description'].toString(), maxLines: 2,
                       overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.blueGrey.shade600, height: 1.45)),
+                  ],
+                  if (service['provider_id'] != null && service['provider_id'].toString().length == 36) ...[
+                    Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(
+                        builder: (_) => ProviderInquiryScreen(api: widget.api, providerId: service['provider_id'].toString()),
+                      )),
+                      icon: const Icon(Icons.fact_check_outlined, size: 18),
+                      label: const Text('استعلام کامل متخصص'),
+                    )),
                   ],
                   const SizedBox(height: 14),
                   Row(children: [
