@@ -181,8 +181,6 @@ jobs:
           REMOTE
 
       - name: Cleanup runner secrets
-
-      - name: Cleanup runner secrets
         if: always()
         run: |
           rm -f "$HOME/.ssh/forsat_deploy" "$RUNNER_TEMP/forsat.env" "$RUNNER_TEMP"/forsat-images-*.tar.gz
