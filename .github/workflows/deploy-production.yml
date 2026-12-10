@@ -60,6 +60,7 @@ jobs:
           KAVENEGAR_API_KEY: ${{ secrets.KAVENEGAR_API_KEY }}
           KAVENEGAR_OTP_TEMPLATE: ${{ secrets.KAVENEGAR_OTP_TEMPLATE }}
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          FORSAT_ADMIN_PHONE: ${{ secrets.FORSAT_ADMIN_PHONE }}
         run: |
           set -euo pipefail
           install -m 700 -d "$HOME/.ssh"
@@ -73,6 +74,7 @@ jobs:
             printf 'KAVENEGAR_API_KEY=%s\n' "$KAVENEGAR_API_KEY"
             printf 'KAVENEGAR_OTP_TEMPLATE=%s\n' "$KAVENEGAR_OTP_TEMPLATE"
             printf 'AI_API_KEY=%s\n' "$AI_API_KEY"
+            printf 'FORSAT_ADMIN_PHONE=%s\n' "$FORSAT_ADMIN_PHONE"
             printf 'ENVIRONMENT=production\nOTP_DEBUG_RESPONSE=false\nMEDIA_ROOT=/app/media\n'
           } > "$RUNNER_TEMP/forsat.env"
           chmod 600 "$RUNNER_TEMP/forsat.env"
@@ -138,6 +140,11 @@ jobs:
             fi
             sleep 10
           done
+          if grep -q '^FORSAT_ADMIN_PHONE=.' .env.production; then
+            docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml exec -T api python -m scripts.bootstrap_admin
+          else
+            echo "FORSAT_ADMIN_PHONE is not configured; secure admin account bootstrap skipped."
+          fi
           docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml exec -T api python -m scripts.seed_catalog
           curl --fail --silent http://127.0.0.1:58000/health
           for attempt in $(seq 1 24); do
@@ -162,6 +169,9 @@ jobs:
           set -euo pipefail
           ssh -i "$HOME/.ssh/forsat_deploy" -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" 'bash -se' <<'REMOTE'
           set +e
+          echo "=== ADMIN LOGIN CONFIGURATION ==="
+          if grep -q '^FORSAT_ADMIN_PHONE=.' /opt/forsat/.env.production 2>/dev/null; then echo "Admin phone: configured"; else echo "Admin phone: missing"; fi
+          if grep -q '^KAVENEGAR_API_KEY=.' /opt/forsat/.env.production 2>/dev/null; then echo "SMS gateway: configured"; else echo "SMS gateway: missing"; fi
           echo "=== RUNNING WEB / PROXY CONTAINERS ==="
           docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
           echo "=== DOCKER NETWORKS ==="
