@@ -261,7 +261,7 @@ class _ProviderInquiryScreenState extends State<ProviderInquiryScreen> {
         return ListView(padding: const EdgeInsets.all(18), children: [
           Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              CircleAvatar(radius: 28, child: Text((p['display_name'] ?? 'م').toString().characters.first)),
+              CircleAvatar(radius: 28, child: Text(((p['display_name'] ?? 'م').toString().isEmpty ? 'م' : (p['display_name'] ?? 'م').toString().substring(0, 1)))),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p['display_name']?.toString() ?? 'متخصص فرصت', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
