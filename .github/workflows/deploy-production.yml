@@ -100,20 +100,20 @@ jobs:
           cd /opt/forsat
           chmod 600 .env.production.tmp
           mv .env.production.tmp .env.production
-          docker compose -p forsat-prod -f docker-compose.production.yml config --quiet
-          docker compose -p forsat-prod -f docker-compose.production.yml up -d --build
+          docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml config --quiet
+          docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml up -d --build
           for attempt in $(seq 1 36); do
             if curl --fail --silent http://127.0.0.1:58000/health >/dev/null; then
               break
             fi
             if [ "$attempt" -eq 36 ]; then
-              docker compose -p forsat-prod -f docker-compose.production.yml ps
-              docker compose -p forsat-prod -f docker-compose.production.yml logs --tail=100 api
+              docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml ps
+              docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml logs --tail=100 api
               exit 1
             fi
             sleep 10
           done
-          docker compose -p forsat-prod -f docker-compose.production.yml exec -T api python -m scripts.seed_catalog
+          docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml exec -T api python -m scripts.seed_catalog
           curl --fail --silent http://127.0.0.1:58000/health
           echo "Forsat production deployment healthy."
           REMOTE
