@@ -1,0 +1,77 @@
+name: forsat-prod
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: forsat
+      POSTGRES_USER: forsat
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+    volumes:
+      - forsat_prod_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U forsat -d forsat"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks: [forsat_prod]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - forsat_prod_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks: [forsat_prod]
+
+  api:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      DATABASE_URL: postgresql+psycopg://forsat:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@db:5432/forsat
+      ENVIRONMENT: production
+      OTP_DEBUG_RESPONSE: "false"
+      MEDIA_ROOT: /app/media
+    ports:
+      - "127.0.0.1:58000:8000"
+    volumes:
+      - forsat_prod_media_data:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks: [forsat_prod]
+
+volumes:
+  forsat_prod_postgres_data:
+    name: forsat_prod_postgres_data
+  forsat_prod_redis_data:
+    name: forsat_prod_redis_data
+  forsat_prod_media_data:
+    name: forsat_prod_media_data
+
+networks:
+  forsat_prod:
+    name: forsat_prod_network
+    driver: bridge
