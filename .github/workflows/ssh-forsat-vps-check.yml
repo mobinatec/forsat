@@ -1,0 +1,74 @@
+name: Forsat VPS SSH Connection Check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forsat-vps-ssh-check
+  cancel-in-progress: false
+
+jobs:
+  ssh-check:
+    name: Test GitHub Actions to VPS SSH
+    if: github.ref == 'refs/heads/codex/forsat-unified-platform-20261210'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Validate SSH secrets
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.FORSAT_VPS_HOST }}
+          VPS_USER: ${{ secrets.FORSAT_VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.FORSAT_VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.FORSAT_VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          for name in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing required Actions secret: FORSAT_${name#VPS_}"
+              exit 1
+            fi
+          done
+
+      - name: Configure SSH
+        shell: bash
+        env:
+          VPS_SSH_KEY: ${{ secrets.FORSAT_VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.FORSAT_VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/forsat_check_key
+          chmod 600 ~/.ssh/forsat_check_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Test SSH login only (no deployment)
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.FORSAT_VPS_HOST }}
+          VPS_USER: ${{ secrets.FORSAT_VPS_USER }}
+          VPS_PORT: ${{ secrets.FORSAT_VPS_PORT }}
+        run: |
+          set -euo pipefail
+          port="${VPS_PORT:-22}"
+          if [[ ! "$port" =~ ^[0-9]+$ ]] || (( port < 1 || port > 65535 )); then
+            echo "::error::FORSAT_VPS_PORT must be a valid TCP port"
+            exit 1
+          fi
+          ssh -i ~/.ssh/forsat_check_key \
+            -p "$port" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=15 \
+            "$VPS_USER@$VPS_HOST" \
+            'printf "SSH_CONNECTION_OK\\n"; printf "REMOTE_USER="; whoami; printf "REMOTE_HOST="; hostname'
+
+      - name: Remove temporary SSH files
+        if: always()
+        shell: bash
+        run: rm -f ~/.ssh/forsat_check_key ~/.ssh/known_hosts
