@@ -244,7 +244,7 @@ class _PortfolioVideoPlayerState extends State<PortfolioVideoPlayer> {
   Widget build(BuildContext context) => controller.value.isInitialized
     ? AspectRatio(aspectRatio: controller.value.aspectRatio, child: Stack(alignment: Alignment.center, children: [
         VideoPlayer(controller),
-        IconButton.filled(onPressed: () { setState(() { controller.value.isPlaying ? controller.pause() : controller.play(); }); }, icon: Icon(controller.value.isPlaying ? Icons.pause : Icons.play_arrow), iconSize: 36),
+        IconButton.filled(onPressed: () { setState(() { if (controller.value.isPlaying) { controller.pause(); } else { controller.play(); } }); }, icon: Icon(controller.value.isPlaying ? Icons.pause : Icons.play_arrow), iconSize: 36),
       ]))
     : const SizedBox(height: 180, child: Center(child: CircularProgressIndicator()));
 }
