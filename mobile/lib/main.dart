@@ -520,36 +520,82 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _load() async {
-    setState(() { loading = true; error = null; });
+    if (mounted) setState(() { loading = true; error = null; });
+
+    // Load each section independently. A stale login token or an unavailable
+    // services endpoint must not prevent the public catalogue from opening.
+    List<dynamic> loadedCategories = _demoCategories;
+    List<dynamic> loadedServices = _demoServices;
+    List<dynamic> loadedOrders = <dynamic>[];
+    bool usedDemoServices = true;
+
     try {
-      final result = await Future.wait([
-        widget.api.categories(),
-        widget.api.services(categoryId: categoryId, query: search),
-        if (widget.signedIn) widget.api.orders() else Future.value(<dynamic>[]),
-      ]);
-      final loadedCategories = (result[0] as List).isEmpty ? _demoCategories : result[0] as List;
-      var loadedServices = (result[1] as List).isEmpty ? _demoServices : result[1] as List;
-      if ((result[1] as List).isEmpty) {
-        if (categoryId != null) {
-          final selected = loadedCategories.where((v) => (v as Map)['id']?.toString() == categoryId).toList();
-          final parent = selected.isNotEmpty ? (selected.first as Map)['parent_id']?.toString() : null;
-          if (parent != null) {
-            loadedServices = loadedServices.where((v) => (v as Map)['category_id']?.toString() == categoryId).toList();
-          } else {
-            final childIds = loadedCategories.where((v) => (v as Map)['parent_id']?.toString() == categoryId).map((v) => (v as Map)['id'].toString()).toSet();
-            loadedServices = loadedServices.where((v) => childIds.contains((v as Map)['category_id']?.toString())).toList();
-          }
-        }
-        if (search.trim().isNotEmpty) {
-          final q = search.trim().toLowerCase();
-          loadedServices = loadedServices.where((v) => ['title','description','provider'].any((k) => ((v as Map)[k] ?? '').toString().toLowerCase().contains(q))).toList();
+      final value = await widget.api.categories();
+      if (value.isNotEmpty) loadedCategories = value;
+    } catch (e, stack) {
+      debugPrint('Forsat categories load failed: $e\n$stack');
+    }
+
+    try {
+      final value = await widget.api.services(categoryId: categoryId, query: search);
+      if (value.isNotEmpty) {
+        loadedServices = value;
+        usedDemoServices = false;
+      }
+    } catch (e, stack) {
+      debugPrint('Forsat services load failed: $e\n$stack');
+    }
+
+    if (widget.signedIn) {
+      try {
+        loadedOrders = await widget.api.orders();
+      } catch (e, stack) {
+        // An expired access token should only affect the orders area.
+        debugPrint('Forsat orders load failed: $e\n$stack');
+      }
+    }
+
+    if (usedDemoServices) {
+      if (categoryId != null) {
+        final selected = loadedCategories
+            .where((v) => v is Map && v['id']?.toString() == categoryId)
+            .toList();
+        final parent = selected.isNotEmpty
+            ? selected.first['parent_id']?.toString()
+            : null;
+        if (parent != null) {
+          loadedServices = loadedServices
+              .where((v) => v is Map && v['category_id']?.toString() == categoryId)
+              .toList();
+        } else {
+          final childIds = loadedCategories
+              .where((v) => v is Map && v['parent_id']?.toString() == categoryId)
+              .map((v) => v['id'].toString())
+              .toSet();
+          loadedServices = loadedServices
+              .where((v) => v is Map && childIds.contains(v['category_id']?.toString()))
+              .toList();
         }
       }
-      if (mounted) setState(() { categories = loadedCategories; services = loadedServices; orders = result[2]; });
-    } on ApiException catch (e) {
-      if (mounted) setState(() => error = e.message);
-    } catch (_) { if (mounted) setState(() => error = 'دریافت اطلاعات با خطا مواجه شد.'); }
-    finally { if (mounted) setState(() => loading = false); }
+      if (search.trim().isNotEmpty) {
+        final q = search.trim().toLowerCase();
+        loadedServices = loadedServices.where((v) {
+          if (v is! Map) return false;
+          return ['title', 'description', 'provider'].any(
+            (k) => (v[k] ?? '').toString().toLowerCase().contains(q),
+          );
+        }).toList();
+      }
+    }
+
+    if (mounted) {
+      setState(() {
+        categories = loadedCategories;
+        services = loadedServices;
+        orders = loadedOrders;
+        loading = false;
+      });
+    }
   }
 
   Future<void> _locateAndFindNearby() async {
