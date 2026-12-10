@@ -91,6 +91,19 @@ jobs:
             ssh -i "$HOME/.ssh/forsat_deploy" -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" 'tar -xzf - -C /opt/forsat'
           scp -i "$HOME/.ssh/forsat_deploy" -P "$SERVER_PORT" "$RUNNER_TEMP/forsat.env" "$SERVER_USER@$SERVER_HOST:/opt/forsat/.env.production.tmp"
 
+      - name: Preload Docker images on server
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull postgis/postgis:16-3.4
+          docker pull redis:7-alpine
+          docker pull python:3.12-slim
+          docker pull node:22-alpine
+          docker pull nginx:1.27-alpine
+          docker save postgis/postgis:16-3.4 redis:7-alpine python:3.12-slim node:22-alpine nginx:1.27-alpine |
+            gzip -1 |
+            ssh -i "$HOME/.ssh/forsat_deploy" -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" 'gunzip | docker load'
+
       - name: Deploy isolated Forsat stack
         shell: bash
         run: |
@@ -101,7 +114,7 @@ jobs:
           chmod 600 .env.production.tmp
           mv .env.production.tmp .env.production
           docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml config --quiet
-          docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml up -d --build
+          docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml up --pull never -d --build
           for attempt in $(seq 1 36); do
             if curl --fail --silent http://127.0.0.1:58000/health >/dev/null; then
               break
