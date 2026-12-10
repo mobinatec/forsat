@@ -1178,7 +1178,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             if (order['location_latitude'] != null && order['location_longitude'] != null)
                               Text('موقعیت مشتری: ${order['location_latitude']}, ${order['location_longitude']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
                             const SizedBox(height: 8),
-                            if (order['request_mode'] == 'immediate')
+                            if (order['request_mode'] == 'immediate' && order['assigned_provider_id'] == null)
                               FilledButton.icon(
                                 onPressed: () async {
                                   try {
