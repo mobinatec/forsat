@@ -971,6 +971,62 @@ class _HomeScreenState extends State<HomeScreen> {
           ));
         }).toList()));
 
+  Future<void> _openIncomingRequests() async {
+    try {
+      final incoming = await widget.api.incomingProviderOrders();
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context, isScrollControlled: true,
+        builder: (sheetContext) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: StatefulBuilder(builder: (context, refresh) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: SizedBox(
+                height: MediaQuery.of(context).size.height * .68,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text('درخواست‌های فوری ورودی', style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 8),
+                  const Text('درخواست‌های فوری آزاد و درخواست‌هایی که مستقیماً برای شما ثبت شده‌اند.'),
+                  const SizedBox(height: 12),
+                  Expanded(child: incoming.isEmpty
+                    ? const Center(child: Text('در حال حاضر درخواست فوری بازی وجود ندارد.'))
+                    : ListView(children: incoming.map((raw) {
+                        final order = Map<String, dynamic>.from(raw as Map);
+                        return Card(margin: const EdgeInsets.only(bottom: 10), child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            Text(order['title']?.toString() ?? 'درخواست خدمت', style: const TextStyle(fontWeight: FontWeight.w800)),
+                            if ((order['description'] ?? '').toString().isNotEmpty) Text(order['description'].toString()),
+                            const SizedBox(height: 8),
+                            FilledButton.icon(
+                              onPressed: () async {
+                                try {
+                                  await widget.api.acceptImmediateOrder(order['id'].toString());
+                                  incoming.removeWhere((x) => (x as Map)['id'].toString() == order['id'].toString());
+                                  refresh(() {});
+                                  if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: Text('درخواست به شما واگذار شد.')));
+                                } on ApiException catch (e) {
+                                  if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(content: Text(e.message)));
+                                }
+                              },
+                              icon: const Icon(Icons.check_circle_outline),
+                              label: const Text('پذیرش و قبول مسئولیت'),
+                            ),
+                          ]),
+                        ));
+                      }).toList())),
+                ]),
+              ),
+            ),
+          )),
+        ),
+      );
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   Future<void> _openProviderPanel() async {
     try {
       await widget.api.providerProfile();
@@ -1084,6 +1140,8 @@ class _HomeScreenState extends State<HomeScreen> {
       OutlinedButton.icon(onPressed: widget.onRequireAuth, icon: const Icon(Icons.login), label: const Text('ورود به حساب')),
     ] else ...[
       FilledButton.icon(onPressed: _openProviderPanel, icon: const Icon(Icons.storefront_outlined), label: const Text('پنل متخصص و ثبت خدمت')),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(onPressed: _openIncomingRequests, icon: const Icon(Icons.bolt_outlined), label: const Text('درخواست‌های فوری ورودی')),
       const SizedBox(height: 10),
       OutlinedButton.icon(onPressed: _openPortfolioPanel, icon: const Icon(Icons.collections_outlined), label: const Text('مدیریت نمونه‌کارهای من')),
       const SizedBox(height: 10),
