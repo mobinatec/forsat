@@ -262,15 +262,15 @@ def _portfolio_payload(item: PortfolioItem) -> dict:
 
 def _detect_portfolio_media(data: bytes) -> tuple[str, str] | None:
     # Validate file signatures rather than trusting a browser-supplied MIME type.
-    if data.startswith(b"\\xff\\xd8\\xff"):
+    if data.startswith(bytes([255, 216, 255])):
         return ("image", "image/jpeg")
-    if data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    if data.startswith(bytes([137, 80, 78, 71, 13, 10, 26, 10])):
         return ("image", "image/png")
     if len(data) >= 12 and data.startswith(b"RIFF") and data[8:12] == b"WEBP":
         return ("image", "image/webp")
     if len(data) >= 12 and data[4:8] == b"ftyp":
         return ("video", "video/mp4")
-    if data.startswith(b"\\x1a\\x45\\xdf\\xa3"):
+    if data.startswith(bytes([26, 69, 223, 163])):
         return ("video", "video/webm")
     return None
 
