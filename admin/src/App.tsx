@@ -19,7 +19,9 @@ export default function App() {
   const headers = useMemo(() => ({ "Accept": "application/json", "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }), [token]);
 
   const request = async (path: string, init: RequestInit = {}) => {
-    const response = await fetch(API + path, { ...init, headers: { ...headers, ...(init.headers || {}) } });
+    const mergedHeaders = new Headers(headers);
+    new Headers(init.headers).forEach((value, key) => mergedHeaders.set(key, value));
+    const response = await fetch(API + path, { ...init, headers: mergedHeaders });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.detail || "درخواست با خطا مواجه شد.");
     return data;
