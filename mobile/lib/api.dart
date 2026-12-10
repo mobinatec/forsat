@@ -108,6 +108,49 @@ class ForsatApi {
 
   Future<Map<String, dynamic>> publicProviderProfile(String providerId) async =>\n      get('/api/v1/providers/$providerId/public');
 
+  Uri mediaUri(String path) => Uri.parse('$baseUrl$path');
+
+  Future<List<dynamic>> myPortfolio() async =>
+      ((await get('/api/v1/providers/me/portfolio', authenticated: true))['items'] as List?) ?? const [];
+
+  Future<Map<String, dynamic>> uploadPortfolioItem({
+    required String title, required String category, String? description, required String filePath,
+  }) async {
+    final request = http.MultipartRequest('POST', _uri('/api/v1/providers/me/portfolio'));
+    final value = await token;
+    if (value != null) request.headers['Authorization'] = 'Bearer $value';
+    request.fields['title'] = title;
+    request.fields['category'] = category;
+    if (description != null && description.trim().isNotEmpty) request.fields['description'] = description.trim();
+    request.files.add(await http.MultipartFile.fromPath('file', filePath));
+    final streamed = await request.send();
+    return _decode(await http.Response.fromStream(streamed));
+  }
+
+  Future<Map<String, dynamic>> updatePortfolioItem(String id, {String? title, String? category, String? description}) async =>
+      patch('/api/v1/providers/me/portfolio/$id', authenticated: true, body: {
+        if (title != null) 'title': title,
+        if (category != null) 'category': category,
+        if (description != null) 'description': description,
+      });
+
+  Future<void> deletePortfolioItem(String id) async {
+    final headers = <String, String>{'Accept': 'application/json'};
+    final value = await token;
+    if (value != null) headers['Authorization'] = 'Bearer $value';
+    final response = await http.delete(_uri('/api/v1/providers/me/portfolio/$id'), headers: headers);
+    if (response.statusCode != 204) _decode(response);
+  }
+
+  Future<Map<String, dynamic>> patch(String path, {Map<String, dynamic>? body, bool authenticated = false}) async {
+    final headers = <String, String>{'Accept': 'application/json', 'Content-Type': 'application/json'};
+    if (authenticated) {
+      final value = await token;
+      if (value != null) headers['Authorization'] = 'Bearer $value';
+    }
+    return _decode(await http.patch(_uri(path), headers: headers, body: jsonEncode(body ?? const {})));
+  }
+
   Future<Map<String, dynamic>> createService({
     required String categoryId, required String title, String? description,
     String pricingMode = 'quote', int? basePriceRial,
