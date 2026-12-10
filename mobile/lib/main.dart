@@ -549,6 +549,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final title = TextEditingController(text: 'درخواست ${service["title"] ?? "خدمت"}');
     final description = TextEditingController();
     DateTime? scheduledAt;
+    String requestMode = "marketplace";
+    final providerId = service["provider_id"]?.toString();
     final ok = await showModalBottomSheet<bool>(
       context: context, isScrollControlled: true,
       builder: (sheetContext) => StatefulBuilder(
@@ -560,7 +562,22 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 6),
               Text(service['title']?.toString() ?? 'خدمت انتخاب‌شده',
                 style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+              const Text('روش دریافت خدمت', style: TextStyle(fontWeight: FontWeight.w800)),
+              RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'immediate', groupValue: requestMode,
+                onChanged: (v) => refreshSheet(() { requestMode = v!; scheduledAt = null; }),
+                title: const Text('فوری و اعزام متخصص نزدیک'), subtitle: const Text('برای متخصصان آنلاین ارسال می‌شود.')),
+              RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'marketplace', groupValue: requestMode,
+                onChanged: (v) => refreshSheet(() { requestMode = v!; }),
+                title: const Text('دریافت پیشنهاد از متخصصان'), subtitle: const Text('پیشنهادها را مقایسه می‌کنی.')),
+              if (providerId != null && providerId.length == 36)
+                RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'selected', groupValue: requestMode,
+                  onChanged: (v) => refreshSheet(() { requestMode = v!; scheduledAt = null; }),
+                  title: const Text('فقط همین متخصص'), subtitle: const Text('درخواست مستقیماً برای همین متخصص می‌رود.')),
+              RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'scheduled', groupValue: requestMode,
+                onChanged: (v) => refreshSheet(() { requestMode = v!; }),
+                title: const Text('رزرو برای زمان مشخص'), subtitle: const Text('روز و ساعت مراجعه را تعیین کن.')),
+              const SizedBox(height: 8),
               TextField(controller: title, maxLength: 180,
                 decoration: const InputDecoration(labelText: 'عنوان درخواست', prefixIcon: Icon(Icons.edit_outlined))),
               const SizedBox(height: 8),
@@ -569,7 +586,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   hintText: 'محل دقیق مشکل، ابعاد یا تعداد، شرایط دسترسی و موارد مهم را بنویسید.',
                   prefixIcon: Icon(Icons.notes_rounded), alignLabelWithHint: true)),
               const SizedBox(height: 12),
-              OutlinedButton.icon(
+              if (requestMode == 'scheduled' || requestMode == 'marketplace') OutlinedButton.icon(
                 onPressed: () async {
                   final now = DateTime.now();
                   final date = await showDatePicker(context: context, initialDate: scheduledAt ?? now,
@@ -608,8 +625,13 @@ class _HomeScreenState extends State<HomeScreen> {
         if (!loggedIn) { title.dispose(); description.dispose(); return; }
       }
       try {
+        if (requestMode == 'scheduled' && scheduledAt == null) {
+          throw ApiException('برای رزرو زمان مشخص، روز و ساعت مراجعه را انتخاب کن.');
+        }
         await widget.api.createOrder(categoryId: cat, serviceId: service['id']?.toString(),
-          title: title.text.trim(), description: description.text, scheduledAt: scheduledAt);
+          title: title.text.trim(), description: description.text, scheduledAt: scheduledAt,
+          requestMode: requestMode,
+          targetProviderId: requestMode == 'selected' ? providerId : null);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('درخواست شما ثبت شد. وضعیت آن را در بخش درخواست‌های من پیگیری کنید.')));
           setState(() => tab = 1); await _load();
