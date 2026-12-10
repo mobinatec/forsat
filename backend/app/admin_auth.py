@@ -2,8 +2,8 @@ import hmac
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -18,7 +18,14 @@ router = APIRouter(prefix="/api/v1/admin-auth", tags=["administrator authenticat
 
 class AdminLoginRequest(BaseModel):
     email: str = Field(min_length=5, max_length=254, pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
-    password: str = Field(min_length=1, max_length=128)
+    password: str = Field(min_length=12, max_length=128)
+
+    @field_validator("password")
+    @classmethod
+    def validate_bcrypt_length(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password must be at most 72 UTF-8 bytes.")
+        return value
 
 
 def _aware(value: datetime) -> datetime:
@@ -26,7 +33,7 @@ def _aware(value: datetime) -> datetime:
 
 
 @router.post("/login", response_model=TokenResponse)
-def admin_login(payload: AdminLoginRequest, request: Request, db: Session = Depends(get_db)):
+def admin_login(payload: AdminLoginRequest, db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
     email = payload.email.strip().lower()
     throttle = db.scalar(select(AdminLoginAttempt).where(func.lower(AdminLoginAttempt.email) == email).with_for_update())
