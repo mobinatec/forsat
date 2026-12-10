@@ -75,9 +75,15 @@ def list_incoming_provider_orders(db: Session = Depends(get_db), current_user: U
     provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
     if provider is None:
         raise HTTPException(status_code=403, detail="A provider profile is required.")
+    eligible_service = select(Service.id).where(
+        Service.provider_id == provider.id,
+        Service.category_id == Order.category_id,
+        Service.is_active.is_(True),
+    ).exists()
     return db.scalars(
         select(Order).where(
             Order.status == "open",
+            eligible_service,
             ((Order.request_mode == "immediate") & (Order.target_provider_id.is_(None)))
             | ((Order.request_mode == "marketplace") & (Order.target_provider_id.is_(None)))
             | ((Order.request_mode.in_(["selected", "scheduled"])) & (Order.target_provider_id == provider.id))
@@ -98,6 +104,13 @@ def accept_immediate_order(order_id: UUID, db: Session = Depends(get_db), curren
         raise HTTPException(status_code=409, detail="This request is no longer available for acceptance.")
     if order.target_provider_id is not None and order.target_provider_id != provider.id:
         raise HTTPException(status_code=403, detail="This request is addressed to another specialist.")
+    has_matching_service = db.scalar(select(Service.id).where(
+        Service.provider_id == provider.id,
+        Service.category_id == order.category_id,
+        Service.is_active.is_(True),
+    ).limit(1))
+    if has_matching_service is None:
+        raise HTTPException(status_code=403, detail="You do not offer an active service in this category.")
     order.assigned_provider_id = provider.id
     order.status = "accepted"
     db.commit()
