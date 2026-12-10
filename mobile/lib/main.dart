@@ -949,6 +949,47 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _viewOrderQuotes(Map<String, dynamic> order) async {
+    try {
+      final quotes = await widget.api.orderQuotes(order['id'].toString());
+      if (!mounted) return;
+      await showModalBottomSheet<void>(context: context, isScrollControlled: true,
+        builder: (context) => Directionality(textDirection: TextDirection.rtl,
+          child: SafeArea(child: Padding(padding: const EdgeInsets.all(18),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('پیشنهادهای متخصصان', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 10),
+              if (quotes.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('هنوز پیشنهادی برای این درخواست ثبت نشده است.')),
+              ...quotes.map((raw) {
+                final quote = Map<String, dynamic>.from(raw as Map);
+                final priceRial = (quote['price_rial'] as num?)?.toInt() ?? 0;
+                return Card(margin: const EdgeInsets.only(bottom: 8), child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Text('${(priceRial ~/ 10).toString()} تومان', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+                    if ((quote['message'] ?? '').toString().isNotEmpty) Text(quote['message'].toString()),
+                    const SizedBox(height: 8),
+                    FilledButton(onPressed: quote['status'] != 'pending' ? null : () async {
+                      try {
+                        await widget.api.acceptOrderQuote(order['id'].toString(), quote['id'].toString());
+                        if (mounted) Navigator.pop(context);
+                        await _load();
+                        if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: Text('پیشنهاد انتخاب شد؛ قیمت مورد توافق ثبت شد.')));
+                      } on ApiException catch (e) {
+                        if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(content: Text(e.message)));
+                      }
+                    }, child: const Text('انتخاب این متخصص و تأیید قیمت')),
+                  ]),
+                ));
+              }),
+            ]),
+          )),
+        ));
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   Widget _orders() => !widget.signedIn ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.lock_outline, size: 42), const SizedBox(height: 12), const Text('برای مشاهده درخواست‌ها وارد حساب شو.'), const SizedBox(height: 12), FilledButton(onPressed: widget.onRequireAuth, child: const Text('ورود به حساب'))])) : RefreshIndicator(onRefresh: _load,
     child: orders.isEmpty
       ? ListView(children: const [SizedBox(height: 140), Center(child: Text('هنوز درخواستی ثبت نکرده‌ای.'))])
@@ -959,6 +1000,15 @@ class _HomeScreenState extends State<HomeScreen> {
               ListTile(leading: const CircleAvatar(child: Icon(Icons.assignment_outlined)),
                 title: Text(order['title']?.toString() ?? 'درخواست'),
                 subtitle: Text('وضعیت: ${_status(order["status"]?.toString())}')),
+              if (order['status'] == 'quoted')
+                Align(alignment: Alignment.centerRight, child: Padding(
+                  padding: const EdgeInsets.only(right: 16, bottom: 8),
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => _viewOrderQuotes(order),
+                    icon: const Icon(Icons.compare_arrows),
+                    label: const Text('مقایسه پیشنهادها و انتخاب متخصص'),
+                  ),
+                )),
               if (order['status'] == 'completed')
                 Align(alignment: Alignment.centerRight, child: Padding(
                   padding: const EdgeInsets.only(right: 16, bottom: 8),
