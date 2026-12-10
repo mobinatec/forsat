@@ -41,12 +41,23 @@ jobs:
         env:
           VPS_SSH_KEY: ${{ secrets.FORSAT_VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.FORSAT_VPS_KNOWN_HOSTS }}
+          VPS_HOST: ${{ secrets.FORSAT_VPS_HOST }}
+          VPS_PORT: ${{ secrets.FORSAT_VPS_PORT }}
         run: |
           set -euo pipefail
           install -m 700 -d ~/.ssh
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/forsat_check_key
           chmod 600 ~/.ssh/forsat_check_key
           printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          port="${VPS_PORT:-22}"
+          if [[ "$port" == "22" ]]; then
+            host_alias="$VPS_HOST"
+          else
+            host_alias="[$VPS_HOST]:$port"
+          fi
+          awk -v host="$host_alias" 'NF >= 3 && $1 !~ /^#/ && $1 !~ /^@/ { print host, $2, $3 }' ~/.ssh/known_hosts > ~/.ssh/known_hosts.aliases
+          cat ~/.ssh/known_hosts.aliases >> ~/.ssh/known_hosts
+          rm -f ~/.ssh/known_hosts.aliases
           chmod 600 ~/.ssh/known_hosts
 
       - name: Test SSH login only (no deployment)
