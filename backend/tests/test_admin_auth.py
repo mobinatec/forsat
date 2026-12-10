@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -51,7 +53,8 @@ def test_admin_email_password_login_and_customer_otp_route_is_separate(monkeypat
             assert next_login.status_code == 200 and next_login.json()["mfa_required"] is True
             rejected = client.post("/api/v1/admin-auth/mfa/verify", json={"token": next_login.json()["challenge_token"], "code": "000000"})
             assert rejected.status_code == 401
-            login_code = pyotp.TOTP(secret).now()
+            next_step = int(datetime.now(timezone.utc).timestamp() // 30) + 1
+            login_code = pyotp.TOTP(secret).at(next_step * 30)
             verified = client.post("/api/v1/admin-auth/mfa/verify", json={"token": next_login.json()["challenge_token"], "code": login_code})
             assert verified.status_code == 200 and verified.json()["access_token"]
             replayed = client.post("/api/v1/admin-auth/mfa/verify", json={"token": next_login.json()["challenge_token"], "code": login_code})
