@@ -199,6 +199,7 @@ class ForsatApi {
     required String categoryId, required String title,
     String? description, String? serviceId, DateTime? scheduledAt,
     String requestMode = "marketplace", String? targetProviderId,
+    double? latitude, double? longitude,
   }) async {
     await post('/api/v1/orders', authenticated: true, body: {
       'category_id': categoryId, 'title': title,
@@ -207,6 +208,8 @@ class ForsatApi {
       if (scheduledAt != null) 'scheduled_at': scheduledAt.toUtc().toIso8601String(),
       'request_mode': requestMode,
       if (targetProviderId != null) 'target_provider_id': targetProviderId,
+      if (latitude != null && longitude != null) 'location_latitude': latitude,
+      if (latitude != null && longitude != null) 'location_longitude': longitude,
     });
   }
 }
