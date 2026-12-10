@@ -39,6 +39,8 @@ def create_order(
         raise HTTPException(status_code=422, detail="Immediate requests require the customer's location.")
     if payload.request_mode == "scheduled" and payload.scheduled_at is None:
         raise HTTPException(status_code=422, detail="A scheduled request requires a visit time.")
+    if payload.request_mode == "scheduled" and payload.target_provider_id is None:
+        raise HTTPException(status_code=422, detail="A scheduled request must identify the selected specialist.")
     order = Order(
         customer_id=current_user.id,
         category_id=payload.category_id,
