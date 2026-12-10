@@ -1,0 +1,323 @@
+from datetime import datetime, timezone
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.models import Category, Order, ProviderProfile, Quote, Service, User
+from app.schemas import OrderCreate, OrderRead, QuoteCreate, QuoteRead
+from app.security import get_current_user
+
+router = APIRouter(prefix="/api/v1", tags=["orders"])
+
+
+@router.post("/orders", response_model=OrderRead, status_code=status.HTTP_201_CREATED)
+def create_order(
+    payload: OrderCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    category = db.get(Category, payload.category_id)
+    if category is None or not category.is_active:
+        raise HTTPException(status_code=404, detail="Category not found.")
+    service = None
+    if payload.service_id is not None:
+        service = db.get(Service, payload.service_id)
+        if service is None or not service.is_active or service.category_id != payload.category_id:
+            raise HTTPException(status_code=404, detail="Active service not found in this category.")
+    if payload.target_provider_id is not None and (service is None or service.provider_id != payload.target_provider_id):
+        raise HTTPException(status_code=422, detail="Selected specialist does not own this service.")
+    if payload.request_mode == "selected" and payload.target_provider_id is None:
+        raise HTTPException(status_code=422, detail="A specialist must be selected for this request mode.")
+    if payload.request_mode == "immediate" and payload.scheduled_at is not None:
+        raise HTTPException(status_code=422, detail="Immediate requests cannot have a scheduled time.")
+    if (payload.location_latitude is None) != (payload.location_longitude is None):
+        raise HTTPException(status_code=422, detail="Both location coordinates must be supplied together.")
+    if payload.request_mode == "immediate" and payload.location_latitude is None:
+        raise HTTPException(status_code=422, detail="Immediate requests require the customer's location.")
+    if payload.request_mode == "scheduled" and payload.scheduled_at is None:
+        raise HTTPException(status_code=422, detail="A scheduled request requires a visit time.")
+    if payload.request_mode == "scheduled" and payload.target_provider_id is None:
+        raise HTTPException(status_code=422, detail="A scheduled request must identify the selected specialist.")
+    order = Order(
+        customer_id=current_user.id,
+        category_id=payload.category_id,
+        service_id=payload.service_id,
+        request_mode=payload.request_mode,
+        target_provider_id=payload.target_provider_id,
+        location_latitude=payload.location_latitude,
+        location_longitude=payload.location_longitude,
+        title=payload.title,
+        description=payload.description,
+        scheduled_at=payload.scheduled_at,
+        status="open",
+    )
+    db.add(order)
+    db.commit()
+    db.refresh(order)
+    return order
+
+
+@router.get("/orders", response_model=list[OrderRead])
+def list_my_orders(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return db.scalars(
+        select(Order)
+        .where(Order.customer_id == current_user.id)
+        .order_by(Order.created_at.desc())
+    ).all()
+
+
+@router.get("/provider/orders/incoming")
+def list_incoming_provider_orders(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if provider is None:
+        raise HTTPException(status_code=403, detail="A provider profile is required.")
+    eligible_service = select(Service.id).where(
+        Service.provider_id == provider.id,
+        Service.category_id == Order.category_id,
+        Service.is_active.is_(True),
+    ).exists()
+    return db.scalars(
+        select(Order).where(
+            Order.status.in_(["open", "quoted"]),
+            eligible_service,
+            ~select(Quote.id).where(Quote.order_id == Order.id, Quote.provider_id == provider.id).exists(),
+            ((Order.request_mode == "immediate") & (Order.target_provider_id.is_(None)) & (
+                (Order.assigned_provider_id.is_(None)) | (Order.assigned_provider_id == provider.id)
+            ))
+            | ((Order.request_mode == "marketplace") & (Order.target_provider_id.is_(None)))
+            | ((Order.request_mode.in_(["selected", "scheduled"])) & (Order.target_provider_id == provider.id))
+        ).order_by(Order.created_at.asc()).limit(100)
+    ).all()
+
+
+@router.post("/orders/{order_id}/accept", response_model=OrderRead)
+def accept_immediate_order(order_id: UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Lock the order row so exactly one eligible specialist can win acceptance."""
+    provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if provider is None or not provider.is_accepting_orders:
+        raise HTTPException(status_code=403, detail="Provider must be online and accepting orders.")
+    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    if order.status != "open" or order.request_mode not in {"immediate", "selected"} or order.assigned_provider_id is not None:
+        raise HTTPException(status_code=409, detail="This request is no longer available for acceptance.")
+    if order.target_provider_id is not None and order.target_provider_id != provider.id:
+        raise HTTPException(status_code=403, detail="This request is addressed to another specialist.")
+    has_matching_service = db.scalar(select(Service.id).where(
+        Service.provider_id == provider.id,
+        Service.category_id == order.category_id,
+        Service.is_active.is_(True),
+    ).limit(1))
+    if has_matching_service is None:
+        raise HTTPException(status_code=403, detail="You do not offer an active service in this category.")
+    order.assigned_provider_id = provider.id
+    # The specialist is assigned, but the customer has not approved the final price yet.
+    # Keep the order open until the provider submits a quote and the customer accepts it.
+    db.commit()
+    db.refresh(order)
+    return order
+
+
+@router.post(
+    "/orders/{order_id}/quotes",
+    response_model=QuoteRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_quote(
+    order_id: UUID,
+    payload: QuoteCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    provider = db.scalar(
+        select(ProviderProfile).where(ProviderProfile.user_id == current_user.id)
+    )
+    if provider is None or not provider.is_accepting_orders:
+        raise HTTPException(status_code=403, detail="An active provider profile is required.")
+    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    if order.customer_id == current_user.id:
+        raise HTTPException(status_code=403, detail="Customers cannot quote on their own orders.")
+    matching_service = db.scalar(select(Service.id).where(
+        Service.provider_id == provider.id,
+        Service.category_id == order.category_id,
+        Service.is_active.is_(True),
+    ).limit(1))
+    if matching_service is None:
+        raise HTTPException(status_code=403, detail="You do not offer an active service in this category.")
+    if order.status not in {"open", "quoted"}:
+        raise HTTPException(status_code=409, detail="This order is not accepting quotes.")
+    if order.request_mode == "immediate" and order.assigned_provider_id != provider.id:
+        raise HTTPException(status_code=403, detail="Accept this immediate request before sending a final quote.")
+    if order.target_provider_id is not None and order.target_provider_id != provider.id:
+        raise HTTPException(status_code=403, detail="This request is addressed to another specialist.")
+    if payload.valid_until is not None and payload.valid_until.tzinfo is None:
+        raise HTTPException(status_code=422, detail="valid_until must include a timezone.")
+    existing = db.scalar(
+        select(Quote).where(Quote.order_id == order.id, Quote.provider_id == provider.id)
+    )
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="This provider has already quoted on this order.")
+    quote = Quote(
+        order_id=order.id,
+        provider_id=provider.id,
+        price_rial=payload.price_rial,
+        message=payload.message,
+        estimated_duration_hours=payload.estimated_duration_hours,
+        valid_until=payload.valid_until,
+        status="pending",
+    )
+    order.status = "quoted"
+    db.add(quote)
+    db.commit()
+    db.refresh(quote)
+    return quote
+
+
+@router.get("/orders/{order_id}/quotes", response_model=list[QuoteRead])
+def list_order_quotes(
+    order_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    order = db.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    if order.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Only the customer can view quotes.")
+    return db.scalars(
+        select(Quote)
+        .where(Quote.order_id == order.id)
+        .order_by(Quote.created_at.asc())
+    ).all()
+
+
+@router.post("/orders/{order_id}/quotes/{quote_id}/accept", response_model=OrderRead)
+def accept_quote(
+    order_id: UUID,
+    quote_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    if order.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Only the customer can accept a quote.")
+    if order.status not in {"open", "quoted"}:
+        raise HTTPException(status_code=409, detail="This order cannot accept a quote.")
+    quote = db.scalar(
+        select(Quote)
+        .where(Quote.id == quote_id, Quote.order_id == order.id)
+        .with_for_update()
+    )
+    if quote is None:
+        raise HTTPException(status_code=404, detail="Quote not found.")
+    if quote.status != "pending":
+        raise HTTPException(status_code=409, detail="This quote is no longer pending.")
+    if quote.valid_until is not None and quote.valid_until <= datetime.now(timezone.utc):
+        quote.status = "expired"
+        db.commit()
+        raise HTTPException(status_code=409, detail="This quote has expired.")
+    quote.status = "accepted"
+    order.status = "accepted"
+    order.agreed_price_rial = quote.price_rial
+    order.assigned_provider_id = quote.provider_id
+    other_quotes = db.scalars(
+        select(Quote).where(
+            Quote.order_id == order.id,
+            Quote.id != quote.id,
+            Quote.status == "pending",
+        )
+    ).all()
+    for other in other_quotes:
+        other.status = "rejected"
+    db.commit()
+    db.refresh(order)
+    return order
+
+
+def _require_assigned_provider(db: Session, order: Order, current_user: User) -> Quote:
+    provider = db.scalar(
+        select(ProviderProfile).where(ProviderProfile.user_id == current_user.id)
+    )
+    if provider is None:
+        raise HTTPException(status_code=403, detail="A provider profile is required.")
+    if order.assigned_provider_id == provider.id:
+        return None
+    accepted_quote = db.scalar(
+        select(Quote).where(
+            Quote.order_id == order.id,
+            Quote.provider_id == provider.id,
+            Quote.status == "accepted",
+        )
+    )
+    if accepted_quote is None:
+        raise HTTPException(status_code=403, detail="Only the assigned provider can update this order.")
+    return accepted_quote
+
+
+@router.post("/orders/{order_id}/cancel", response_model=OrderRead)
+def cancel_order(
+    order_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    if order.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Only the customer can cancel this order.")
+    if order.status not in {"open", "quoted"}:
+        raise HTTPException(status_code=409, detail="This order can no longer be cancelled.")
+    order.status = "cancelled"
+    for quote in db.scalars(
+        select(Quote).where(Quote.order_id == order.id, Quote.status == "pending")
+    ).all():
+        quote.status = "rejected"
+    db.commit()
+    db.refresh(order)
+    return order
+
+
+@router.post("/orders/{order_id}/start", response_model=OrderRead)
+def start_order(
+    order_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    if order.status != "accepted":
+        raise HTTPException(status_code=409, detail="Only accepted orders can be started.")
+    _require_assigned_provider(db, order, current_user)
+    order.status = "in_progress"
+    db.commit()
+    db.refresh(order)
+    return order
+
+
+@router.post("/orders/{order_id}/complete", response_model=OrderRead)
+def complete_order(
+    order_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    if order.status != "in_progress":
+        raise HTTPException(status_code=409, detail="Only in-progress orders can be completed.")
+    _require_assigned_provider(db, order, current_user)
+    order.status = "completed"
+    db.commit()
+    db.refresh(order)
+    return order

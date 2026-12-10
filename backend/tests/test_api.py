@@ -1,0 +1,706 @@
+from uuid import UUID, uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import CheckConstraint, create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app import models
+from app.db import Base, get_db
+from app.main import app
+from app.security import get_current_user
+
+
+@pytest.fixture
+def db_session():
+    engine = create_engine("sqlite+pysqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    testing_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    session = testing_session()
+    try:
+        yield session
+    finally:
+        session.close()
+        Base.metadata.drop_all(engine)
+        engine.dispose()
+
+
+@pytest.fixture
+def client(db_session):
+    def override_get_db():
+        yield db_session
+    app.dependency_overrides[get_db] = override_get_db
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
+
+
+def make_user(db_session, phone):
+    user = models.User(phone=phone)
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+    return user
+
+
+@pytest.fixture
+def customer(db_session):
+    return make_user(db_session, "+989120000001")
+
+
+@pytest.fixture
+def provider(db_session):
+    user = make_user(db_session, "+989120000002")
+    profile = models.ProviderProfile(user_id=user.id)
+    db_session.add(profile)
+    db_session.commit()
+    db_session.refresh(profile)
+    return user, profile
+
+
+@pytest.fixture
+def category(db_session):
+    item = models.Category(title="تعمیرات", slug="repairs")
+    db_session.add(item)
+    db_session.commit()
+    db_session.refresh(item)
+    return item
+
+
+def authenticate_as(user):
+    app.dependency_overrides[get_current_user] = lambda: user
+
+
+def test_health(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+def test_api_status(client):
+    response = client.get("/api/v1/status")
+    assert response.status_code == 200
+    assert response.json()["service"] == "forsat-api"
+
+
+def test_categories_returns_active_categories_in_sort_order(client, db_session):
+    db_session.add_all([
+        models.Category(title="دسته دوم", slug="second", sort_order=20),
+        models.Category(title="دسته اول", slug="first", sort_order=10),
+        models.Category(title="غیرفعال", slug="inactive", sort_order=5, is_active=False),
+    ])
+    db_session.commit()
+    response = client.get("/api/v1/categories")
+    assert response.status_code == 200
+    assert [item["slug"] for item in response.json()["items"]] == ["first", "second"]
+
+
+def test_order_and_quote_tables_are_registered():
+    assert "orders" in Base.metadata.tables
+    assert "quotes" in Base.metadata.tables
+    assert "customer_id" in Base.metadata.tables["orders"].columns
+    assert "price_rial" in Base.metadata.tables["quotes"].columns
+
+
+def test_order_and_quote_have_database_level_status_constraints():
+    order_constraints = {c.name for c in Base.metadata.tables["orders"].constraints if isinstance(c, CheckConstraint)}
+    quote_constraints = {c.name for c in Base.metadata.tables["quotes"].constraints if isinstance(c, CheckConstraint)}
+    assert "ck_orders_status" in order_constraints
+    assert "ck_quotes_status" in quote_constraints
+
+
+def test_order_creation_requires_authentication(client, category):
+    response = client.post("/api/v1/orders", json={"category_id": str(category.id), "title": "تعمیر شیر آب"})
+    assert response.status_code == 401
+
+
+def test_customer_can_create_and_list_order(client, customer, category):
+    authenticate_as(customer)
+    response = client.post("/api/v1/orders", json={
+        "category_id": str(category.id), "title": "تعمیر شیر آب", "description": "نشتی دارد"
+    })
+    assert response.status_code == 201
+    data = response.json()
+    assert data["customer_id"] == str(customer.id)
+    assert data["status"] == "open"
+    listing = client.get("/api/v1/orders")
+    assert listing.status_code == 200
+    assert len(listing.json()) == 1
+
+
+def test_provider_can_quote_and_customer_can_accept(client, db_session, customer, provider, category):
+    provider_user, provider_profile = provider
+    db_session.add(models.Service(provider_id=provider_profile.id, category_id=category.id, title="نصب کولر"))
+    order = models.Order(customer_id=customer.id, category_id=category.id, title="نصب کولر", status="open")
+    db_session.add(order)
+    db_session.commit()
+    db_session.refresh(order)
+
+    authenticate_as(provider_user)
+    quote_response = client.post(f"/api/v1/orders/{order.id}/quotes", json={
+        "price_rial": 12500000, "message": "با ضمانت اجرا", "estimated_duration_hours": 3
+    })
+    assert quote_response.status_code == 201
+    quote = quote_response.json()
+    assert quote["price_rial"] == 12500000
+
+    authenticate_as(customer)
+    accepted = client.post(f"/api/v1/orders/{order.id}/quotes/{quote['id']}/accept")
+    assert accepted.status_code == 200
+    assert accepted.json()["status"] == "accepted"
+    assert accepted.json()["agreed_price_rial"] == 12500000
+    assert db_session.get(models.Quote, UUID(quote["id"])).status == "accepted"
+
+    authenticate_as(provider_user)
+    started = client.post(f"/api/v1/orders/{order.id}/start")
+    assert started.status_code == 200
+    assert started.json()["status"] == "in_progress"
+    completed = client.post(f"/api/v1/orders/{order.id}/complete")
+    assert completed.status_code == 200
+    assert completed.json()["status"] == "completed"
+
+
+def test_provider_cannot_quote_twice(client, db_session, customer, provider, category):
+    provider_user, provider_profile = provider
+    db_session.add(models.Service(provider_id=provider_profile.id, category_id=category.id, title="خدمت"))
+    order = models.Order(customer_id=customer.id, category_id=category.id, title="کار")
+    db_session.add(order)
+    db_session.commit()
+    authenticate_as(provider_user)
+    payload = {"price_rial": 1000}
+    assert client.post(f"/api/v1/orders/{order.id}/quotes", json=payload).status_code == 201
+    assert client.post(f"/api/v1/orders/{order.id}/quotes", json=payload).status_code == 409
+
+
+def test_only_order_customer_can_accept_quote(client, db_session, customer, provider, category):
+    _, _ = provider
+    another_customer = make_user(db_session, "+989120000003")
+    order = models.Order(customer_id=another_customer.id, category_id=category.id, title="کار")
+    db_session.add(order)
+    db_session.commit()
+    authenticate_as(customer)
+    response = client.post(f"/api/v1/orders/{order.id}/quotes/{uuid4()}/accept")
+    assert response.status_code == 403
+
+
+
+def test_customer_can_cancel_order_before_acceptance(client, db_session, customer, category):
+    order = models.Order(customer_id=customer.id, category_id=category.id, title="کار قابل لغو")
+    db_session.add(order)
+    db_session.commit()
+    authenticate_as(customer)
+    response = client.post(f"/api/v1/orders/{order.id}/cancel")
+    assert response.status_code == 200
+    assert response.json()["status"] == "cancelled"
+
+
+def test_provider_cannot_start_order_without_accepted_quote(client, db_session, customer, provider, category):
+    provider_user, _ = provider
+    order = models.Order(customer_id=customer.id, category_id=category.id, title="کار بدون پیشنهاد پذیرفته")
+    db_session.add(order)
+    db_session.commit()
+    authenticate_as(provider_user)
+    response = client.post(f"/api/v1/orders/{order.id}/start")
+    assert response.status_code == 409
+
+
+def test_otp_request_verify_and_bearer_authentication(client, db_session, category, monkeypatch):
+    from app.core import settings
+    monkeypatch.setattr(settings, "otp_debug_response", True)
+    requested = client.post("/api/v1/auth/otp/request", json={"phone": "+989120000010"})
+    assert requested.status_code == 200
+    code = requested.json()["debug_code"]
+    assert len(code) == 6
+
+    verified = client.post("/api/v1/auth/otp/verify", json={
+        "phone": "+989120000010",
+        "code": code,
+    })
+    assert verified.status_code == 200
+    token = verified.json()["access_token"]
+    assert verified.json()["token_type"] == "bearer"
+
+    created = client.post(
+        "/api/v1/orders",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"category_id": str(category.id), "title": "سرویس کولر"},
+    )
+    assert created.status_code == 201
+    assert created.json()["customer_id"] == str(
+        db_session.query(models.User).filter_by(phone="+989120000010").one().id
+    )
+
+
+def test_otp_request_uses_kavenegar_without_exposing_code(client, monkeypatch):
+    from app import auth
+    from app.core import settings
+
+    sent = []
+    monkeypatch.setattr(settings, "kavenegar_api_key", "test-api-key")
+    monkeypatch.setattr(settings, "kavenegar_otp_template", "forsat_verify")
+    monkeypatch.setattr(auth, "send_otp", lambda phone, code: sent.append((phone, code)))
+    response = client.post("/api/v1/auth/otp/request", json={"phone": "+989120000020"})
+
+    assert response.status_code == 200
+    assert "debug_code" not in response.json()
+    assert len(sent) == 1
+    assert sent[0][0] == "+989120000020"
+    assert len(sent[0][1]) == 6
+
+
+def test_otp_request_deactivates_challenge_when_sms_fails(client, db_session, monkeypatch):
+    from app import auth
+    from app.core import settings
+    from app.sms import SmsDeliveryError
+
+    monkeypatch.setattr(settings, "kavenegar_api_key", "test-api-key")
+    monkeypatch.setattr(settings, "kavenegar_otp_template", "forsat_verify")
+    monkeypatch.setattr(
+        auth, "send_otp",
+        lambda phone, code: (_ for _ in ()).throw(SmsDeliveryError("provider unavailable")),
+    )
+    response = client.post("/api/v1/auth/otp/request", json={"phone": "+989120000021"})
+
+    assert response.status_code == 502
+    challenge = db_session.query(models.OtpChallenge).filter_by(phone="+989120000021").one()
+    assert challenge.consumed_at is not None
+
+
+def test_otp_cannot_be_reused(client, monkeypatch):
+    from app.core import settings
+    monkeypatch.setattr(settings, "otp_debug_response", True)
+    phone = "+989120000011"
+    requested = client.post("/api/v1/auth/otp/request", json={"phone": phone})
+    code = requested.json()["debug_code"]
+    assert client.post("/api/v1/auth/otp/verify", json={"phone": phone, "code": code}).status_code == 200
+    assert client.post("/api/v1/auth/otp/verify", json={"phone": phone, "code": code}).status_code == 400
+
+
+def test_invalid_otp_increments_attempt_count(client, db_session, monkeypatch):
+    from app.core import settings
+    monkeypatch.setattr(settings, "otp_debug_response", True)
+    phone = "+989120000012"
+    requested = client.post("/api/v1/auth/otp/request", json={"phone": phone})
+    assert requested.status_code == 200
+    wrong_code = "000000" if requested.json()["debug_code"] != "000000" else "111111"
+    invalid = client.post("/api/v1/auth/otp/verify", json={"phone": phone, "code": wrong_code})
+    assert invalid.status_code == 400
+    challenge = db_session.query(models.OtpChallenge).filter_by(phone=phone).one()
+    assert challenge.attempts == 1
+
+
+def test_otp_request_rejects_non_e164_phone(client):
+    response = client.post("/api/v1/auth/otp/request", json={"phone": "09120000000"})
+    assert response.status_code == 422
+
+
+def test_protected_order_api_requires_bearer_token(client):
+    response = client.get("/api/v1/orders")
+    assert response.status_code == 401
+
+
+def test_provider_can_create_profile_and_service(client, db_session, provider, category):
+    provider_user, _ = provider
+    authenticate_as(provider_user)
+    profile = client.get("/api/v1/providers/me")
+    assert profile.status_code == 200
+    created = client.post("/api/v1/services", json={
+        "category_id": str(category.id),
+        "title": "تعمیر پکیج",
+        "pricing_mode": "quote",
+    })
+    assert created.status_code == 201
+    assert created.json()["provider_id"] == str(db_session.query(models.ProviderProfile).one().id)
+
+
+def test_user_can_onboard_as_provider(client, customer):
+    authenticate_as(customer)
+    response = client.post("/api/v1/providers/me", json={
+        "headline": "تعمیرکار تأسیسات",
+        "bio": "دارای سابقه کاری",
+    })
+    assert response.status_code == 201
+    assert response.json()["user_id"] == str(customer.id)
+    duplicate = client.post("/api/v1/providers/me", json={"headline": "تکراری"})
+    assert duplicate.status_code == 409
+
+
+def test_service_catalog_filters_and_paginates(client, db_session, provider, category):
+    provider_user, profile = provider
+    db_session.add_all([
+        models.Service(
+            provider_id=profile.id, category_id=category.id,
+            title="تعمیر کولر", pricing_mode="quote",
+        ),
+        models.Service(
+            provider_id=profile.id, category_id=category.id,
+            title="سرویس پکیج", pricing_mode="fixed", base_price_rial=2500000,
+        ),
+        models.Service(
+            provider_id=profile.id, category_id=category.id,
+            title="غیرفعال", pricing_mode="quote", is_active=False,
+        ),
+    ])
+    db_session.commit()
+    response = client.get("/api/v1/services", params={"q": "تعمیر", "page": 1, "page_size": 5})
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
+    assert response.json()["items"][0]["title"] == "تعمیر کولر"
+
+
+def test_quote_service_rejects_base_price(client, provider, category):
+    provider_user, _ = provider
+    authenticate_as(provider_user)
+    response = client.post("/api/v1/services", json={
+        "category_id": str(category.id),
+        "title": "خدمت توافقی",
+        "pricing_mode": "quote",
+        "base_price_rial": 500000,
+    })
+    assert response.status_code == 422
+
+
+def test_nearby_services_requires_postgis_backend(client):
+    response = client.get(
+        "/api/v1/services/nearby",
+        params={"latitude": 35.7, "longitude": 51.4},
+    )
+    assert response.status_code == 503
+    assert "PostGIS" in response.json()["detail"]
+
+
+def test_nearby_services_validates_coordinates_and_radius(client):
+    invalid_coordinates = client.get(
+        "/api/v1/services/nearby",
+        params={"latitude": 95, "longitude": 51.4},
+    )
+    assert invalid_coordinates.status_code == 422
+
+    invalid_radius = client.get(
+        "/api/v1/services/nearby",
+        params={"latitude": 35.7, "longitude": 51.4, "radius_km": 101},
+    )
+    assert invalid_radius.status_code == 422
+
+
+def test_service_location_creation_requires_postgis(client, provider):
+    provider_user, _ = provider
+    authenticate_as(provider_user)
+    response = client.post(
+        f"/api/v1/services/{uuid4()}/locations",
+        params={"latitude": 35.7, "longitude": 51.4},
+    )
+    assert response.status_code == 503
+
+
+
+def test_provider_can_pause_and_reactivate_own_service(client, db_session, provider, category):
+    provider_user, profile = provider
+    service = models.Service(
+        provider_id=profile.id, category_id=category.id,
+        title="سرویس قابل توقف", pricing_mode="quote",
+    )
+    db_session.add(service)
+    db_session.commit()
+    authenticate_as(provider_user)
+
+    paused = client.patch(
+        f"/api/v1/services/{service.id}/status", json={"is_active": False}
+    )
+    assert paused.status_code == 200
+    assert paused.json()["is_active"] is False
+    assert client.get("/api/v1/services").json()["total"] == 0
+
+    resumed = client.patch(
+        f"/api/v1/services/{service.id}/status", json={"is_active": True}
+    )
+    assert resumed.status_code == 200
+    assert resumed.json()["is_active"] is True
+    assert client.get("/api/v1/services").json()["total"] == 1
+
+
+def test_provider_cannot_change_another_providers_service(client, db_session, provider, category):
+    _, owner_profile = provider
+    other_user = make_user(db_session, "+989120000099")
+    other_profile = models.ProviderProfile(user_id=other_user.id)
+    db_session.add(other_profile)
+    db_session.flush()
+    service = models.Service(
+        provider_id=owner_profile.id, category_id=category.id,
+        title="خدمت متعلق به مالک دیگر", pricing_mode="quote",
+    )
+    db_session.add(service)
+    db_session.commit()
+
+    authenticate_as(other_user)
+    response = client.patch(
+        f"/api/v1/services/{service.id}/status", json={"is_active": False}
+    )
+    assert response.status_code == 403
+    assert db_session.get(models.Service, service.id).is_active is True
+
+
+def test_service_status_update_requires_authentication(client, db_session, provider, category):
+    _, profile = provider
+    service = models.Service(
+        provider_id=profile.id, category_id=category.id,
+        title="خدمت محافظت‌شده", pricing_mode="quote",
+    )
+    db_session.add(service)
+    db_session.commit()
+    response = client.patch(
+        f"/api/v1/services/{service.id}/status", json={"is_active": False}
+    )
+    assert response.status_code == 401
+
+
+
+def test_provider_can_pause_and_resume_accepting_new_orders(client, db_session, provider, category):
+    provider_user, profile = provider
+    service = models.Service(
+        provider_id=profile.id, category_id=category.id,
+        title="خدمت متخصص", pricing_mode="quote",
+    )
+    db_session.add(service)
+    db_session.commit()
+    authenticate_as(provider_user)
+
+    paused = client.patch(
+        "/api/v1/providers/me/availability",
+        json={"is_accepting_orders": False},
+    )
+    assert paused.status_code == 200
+    assert paused.json()["is_accepting_orders"] is False
+    assert client.get("/api/v1/services").json()["total"] == 0
+
+    resumed = client.patch(
+        "/api/v1/providers/me/availability",
+        json={"is_accepting_orders": True},
+    )
+    assert resumed.status_code == 200
+    assert resumed.json()["is_accepting_orders"] is True
+    assert client.get("/api/v1/services").json()["total"] == 1
+
+
+def test_provider_availability_update_requires_authentication(client, provider):
+    response = client.patch(
+        "/api/v1/providers/me/availability",
+        json={"is_accepting_orders": False},
+    )
+    assert response.status_code == 401
+
+
+def test_non_provider_cannot_update_provider_availability(client, customer):
+    authenticate_as(customer)
+    response = client.patch(
+        "/api/v1/providers/me/availability",
+        json={"is_accepting_orders": False},
+    )
+    assert response.status_code == 404
+
+
+def test_provider_can_upload_list_and_delete_own_portfolio_item(client, db_session, provider):
+    provider_user, profile = provider
+    authenticate_as(provider_user)
+    response = client.post(
+        "/api/v1/providers/me/portfolio",
+        data={"title": "نمونه تعمیر", "category": "تعمیرات", "description": "شرح پروژه"},
+        files={"file": ("sample.jpg", bytes([255, 216, 255]) + b"demo-image-data", "image/jpeg")},
+    )
+    assert response.status_code == 201
+    item = response.json()
+    assert item["media_type"] == "image"
+    assert item["category"] == "تعمیرات"
+    assert item["url"].startswith("/media/")
+    listing = client.get("/api/v1/providers/me/portfolio")
+    assert listing.status_code == 200
+    assert len(listing.json()["items"]) == 1
+    public = client.get(f"/api/v1/providers/{profile.id}/public")
+    assert public.status_code == 200
+    assert len(public.json()["portfolio"]) == 1
+    deleted = client.delete(f"/api/v1/providers/me/portfolio/{item['id']}")
+    assert deleted.status_code == 204
+    assert client.get("/api/v1/providers/me/portfolio").json()["items"] == []
+
+
+def test_portfolio_rejects_unsupported_media_and_other_provider_cannot_delete(client, db_session, provider):
+    provider_user, _ = provider
+    authenticate_as(provider_user)
+    invalid = client.post(
+        "/api/v1/providers/me/portfolio",
+        data={"title": "فایل نامعتبر", "category": "سایر"},
+        files={"file": ("bad.txt", b"not-an-image", "text/plain")},
+    )
+    assert invalid.status_code == 415
+    valid = client.post(
+        "/api/v1/providers/me/portfolio",
+        data={"title": "پروژه تصویری", "category": "سایر"},
+        files={"file": ("sample.jpg", bytes([255, 216, 255]) + b"valid-data", "image/jpeg")},
+    )
+    item_id = valid.json()["id"]
+    other_user = make_user(db_session, "+989120000099")
+    other_profile = models.ProviderProfile(user_id=other_user.id)
+    db_session.add(other_profile)
+    db_session.commit()
+    authenticate_as(other_user)
+    denied = client.delete(f"/api/v1/providers/me/portfolio/{item_id}")
+    assert denied.status_code == 403
+
+
+def test_customer_can_review_completed_order_once_and_public_profile_uses_verified_metrics(client, db_session, customer, provider, category):
+    _, profile = provider
+    order = models.Order(customer_id=customer.id, category_id=category.id, title='تعمیر تکمیل‌شده', status='completed')
+    db_session.add(order)
+    db_session.flush()
+    db_session.add(models.Quote(order_id=order.id, provider_id=profile.id, price_rial=5000, status='accepted'))
+    db_session.commit()
+    authenticate_as(customer)
+    payload = {'rating': 5, 'comment': 'کیفیت عالی و خوش‌قولی'}
+    created = client.post(f'/api/v1/orders/{order.id}/provider-review', json=payload)
+    assert created.status_code == 201
+    duplicate = client.post(f'/api/v1/orders/{order.id}/provider-review', json=payload)
+    assert duplicate.status_code == 409
+    public = client.get(f'/api/v1/providers/{profile.id}/public')
+    assert public.status_code == 200
+    assert public.json()['average_rating'] == 5.0
+    assert public.json()['customer_satisfaction_percent'] == 100
+    assert public.json()['review_count'] == 1
+
+
+def test_reviews_require_completed_order_and_order_ownership(client, db_session, customer, provider, category):
+    _, profile = provider
+    order = models.Order(customer_id=customer.id, category_id=category.id, title='درخواست باز', status='open')
+    db_session.add(order)
+    db_session.flush()
+    db_session.add(models.Quote(order_id=order.id, provider_id=profile.id, price_rial=3000, status='accepted'))
+    other = make_user(db_session, '+989120000088')
+    other_order = models.Order(customer_id=other.id, category_id=category.id, title='سفارش دیگر', status='completed')
+    db_session.add(other_order)
+    db_session.flush()
+    db_session.add(models.Quote(order_id=other_order.id, provider_id=profile.id, price_rial=3000, status='accepted'))
+    db_session.commit()
+    authenticate_as(customer)
+    payload = {'rating': 4, 'comment': 'خوب بود'}
+    assert client.post(f'/api/v1/orders/{order.id}/provider-review', json=payload).status_code == 409
+    assert client.post(f'/api/v1/orders/{other_order.id}/provider-review', json=payload).status_code == 403
+
+
+
+def test_immediate_order_can_be_claimed_once_and_completed(client, db_session, customer, provider, category):
+    provider_user, profile = provider
+    db_session.add(models.Service(provider_id=profile.id, category_id=category.id, title="خدمت فوری"))
+    db_session.commit()
+    authenticate_as(customer)
+    created = client.post("/api/v1/orders", json={
+        "category_id": str(category.id),
+        "title": "رفع فوری نشتی آب",
+        "request_mode": "immediate",
+        "location_latitude": 35.6892,
+        "location_longitude": 51.3890,
+    })
+    assert created.status_code == 201
+    order_id = created.json()["id"]
+
+    authenticate_as(provider_user)
+    inbox = client.get("/api/v1/provider/orders/incoming")
+    assert inbox.status_code == 200
+    assert any(item["id"] == order_id for item in inbox.json())
+    assigned = client.post(f"/api/v1/orders/{order_id}/accept")
+    assert assigned.status_code == 200
+    assert assigned.json()["status"] == "open"
+    assert assigned.json()["assigned_provider_id"] == str(profile.id)
+    assert client.post(f"/api/v1/orders/{order_id}/accept").status_code == 409
+    assert client.post(f"/api/v1/orders/{order_id}/start").status_code == 409
+    quote = client.post(f"/api/v1/orders/{order_id}/quotes", json={
+        "price_rial": 950000, "message": "پس از بررسی نهایی، قیمت قطعی اعلام شد."
+    })
+    assert quote.status_code == 201
+
+    authenticate_as(customer)
+    approved = client.post(f"/api/v1/orders/{order_id}/quotes/{quote.json()['id']}/accept")
+    assert approved.status_code == 200
+    assert approved.json()["status"] == "accepted"
+    assert approved.json()["agreed_price_rial"] == 950000
+
+    authenticate_as(provider_user)
+    assert client.post(f"/api/v1/orders/{order_id}/start").status_code == 200
+    assert client.post(f"/api/v1/orders/{order_id}/complete").status_code == 200
+
+
+def test_selected_specialist_order_is_private_to_that_provider(client, db_session, customer, provider, category):
+    provider_user, profile = provider
+    other_user = make_user(db_session, "+989120000099")
+    other_profile = models.ProviderProfile(user_id=other_user.id)
+    service = models.Service(provider_id=profile.id, category_id=category.id, title="سرویس اختصاصی")
+    db_session.add_all([other_profile, service])
+    db_session.commit()
+
+    authenticate_as(customer)
+    created = client.post("/api/v1/orders", json={
+        "category_id": str(category.id),
+        "service_id": str(service.id),
+        "target_provider_id": str(profile.id),
+        "request_mode": "selected",
+        "title": "درخواست از متخصص منتخب",
+    })
+    assert created.status_code == 201
+
+    authenticate_as(other_user)
+    assert client.post(f"/api/v1/orders/{created.json()['id']}/accept").status_code == 403
+    assert client.get("/api/v1/provider/orders/incoming").json() == []
+
+    authenticate_as(provider_user)
+    assert any(x["id"] == created.json()["id"] for x in client.get("/api/v1/provider/orders/incoming").json())
+    assert client.post(f"/api/v1/orders/{created.json()['id']}/accept").status_code == 200
+
+
+def test_scheduled_request_requires_time(client, customer, category):
+    authenticate_as(customer)
+    response = client.post("/api/v1/orders", json={
+        "category_id": str(category.id), "title": "رزرو زمان‌دار", "request_mode": "scheduled"
+    })
+    assert response.status_code == 422
+    missing_provider = client.post("/api/v1/orders", json={
+        "category_id": str(category.id), "title": "رزرو بدون متخصص",
+        "request_mode": "scheduled", "scheduled_at": "2030-01-01T10:00:00Z",
+    })
+    assert missing_provider.status_code == 422
+
+
+def test_parent_category_browsing_includes_services_from_subcategories(client, db_session, provider, category):
+    provider_user, profile = provider
+    child = models.Category(title="لوله‌کشی", slug="plumbing", parent_id=category.id)
+    db_session.add(child)
+    db_session.flush()
+    db_session.add(models.Service(provider_id=profile.id, category_id=child.id, title="رفع نشتی"))
+    db_session.commit()
+    response = client.get("/api/v1/services", params={"category_id": str(category.id)})
+    assert response.status_code == 200
+    assert [item["title"] for item in response.json()["items"]] == ["رفع نشتی"]
+
+
+
+def test_marketplace_order_stays_open_for_multiple_provider_quotes(client, db_session, customer, provider, category):
+    first_user, first_profile = provider
+    second_user = make_user(db_session, "+989120000088")
+    second_profile = models.ProviderProfile(user_id=second_user.id)
+    db_session.add_all([
+        second_profile,
+        models.Service(provider_id=first_profile.id, category_id=category.id, title="خدمت اول"),
+    ])
+    db_session.flush()
+    db_session.add(models.Service(provider_id=second_profile.id, category_id=category.id, title="خدمت دوم"))
+    order = models.Order(customer_id=customer.id, category_id=category.id, title="درخواست مقایسه متخصصان")
+    db_session.add(order)
+    db_session.commit()
+
+    authenticate_as(first_user)
+    first_quote = client.post(f"/api/v1/orders/{order.id}/quotes", json={"price_rial": 100000})
+    assert first_quote.status_code == 201
+
+    authenticate_as(second_user)
+    inbox = client.get("/api/v1/provider/orders/incoming")
+    assert any(item["id"] == str(order.id) for item in inbox.json())
+    second_quote = client.post(f"/api/v1/orders/{order.id}/quotes", json={"price_rial": 120000})
+    assert second_quote.status_code == 201
