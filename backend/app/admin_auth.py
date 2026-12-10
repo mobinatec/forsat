@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import bcrypt
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core import settings
@@ -36,11 +36,11 @@ def _aware(value: datetime) -> datetime:
 def admin_login(payload: AdminLoginRequest, db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
     email = payload.email.strip().lower()
-    throttle = db.scalar(select(AdminLoginAttempt).where(func.lower(AdminLoginAttempt.email) == email).with_for_update())
+    throttle = db.scalar(select(AdminLoginAttempt).where(AdminLoginAttempt.email == email).with_for_update())
     if throttle and throttle.locked_until and _aware(throttle.locked_until) > now:
         raise HTTPException(status_code=429, detail="ورود موقتاً مسدود شده است؛ بعداً دوباره تلاش کنید.")
 
-    account = db.scalar(select(AdminAccount).where(func.lower(AdminAccount.email) == email).with_for_update())
+    account = db.scalar(select(AdminAccount).where(AdminAccount.email == email).with_for_update())
     valid = False
     if account is not None and account.is_active:
         try:
