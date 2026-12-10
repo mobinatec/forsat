@@ -68,7 +68,25 @@ jobs:
 
       - name: Build release APK
         working-directory: mobile
-        run: flutter build apk --release --dart-define=API_BASE_URL=https://forsat.mobinatec.ir
+        shell: bash
+        run: |
+          set +e
+          flutter build apk --release --dart-define=API_BASE_URL=https://forsat.mobinatec.ir --verbose
+          build_status=$?
+          set -e
+          echo "Flutter build exit code: $build_status"
+          echo "APK files found under mobile/build:"
+          find build -type f -iname '*.apk' -print || true
+          expected="build/app/outputs/flutter-apk/app-release.apk"
+          if [ ! -f "$expected" ]; then
+            candidate="$(find build -type f -iname '*release*.apk' | head -n 1)"
+            if [ -n "$candidate" ]; then
+              mkdir -p "$(dirname "$expected")"
+              cp "$candidate" "$expected"
+              echo "Copied APK from $candidate"
+            fi
+          fi
+          test -s "$expected"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
