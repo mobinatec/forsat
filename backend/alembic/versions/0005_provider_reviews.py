@@ -1,4 +1,4 @@
-"""Create verified customer reviews for completed provider orders."""
+"""Create verified customer reviews when not already created by the baseline schema."""
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
@@ -10,6 +10,9 @@ depends_on = None
 
 
 def upgrade() -> None:
+    bind = op.get_bind()
+    if sa.inspect(bind).has_table("provider_reviews"):
+        return
     op.create_table(
         "provider_reviews",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
@@ -28,7 +31,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index("ix_provider_reviews_customer_id", table_name="provider_reviews")
-    op.drop_index("ix_provider_reviews_provider_id", table_name="provider_reviews")
-    op.drop_index("ix_provider_reviews_order_id", table_name="provider_reviews")
-    op.drop_table("provider_reviews")
+    if sa.inspect(op.get_bind()).has_table("provider_reviews"):
+        op.drop_table("provider_reviews")
