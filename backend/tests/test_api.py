@@ -504,7 +504,7 @@ def test_provider_can_upload_list_and_delete_own_portfolio_item(client, db_sessi
     response = client.post(
         "/api/v1/providers/me/portfolio",
         data={"title": "نمونه تعمیر", "category": "تعمیرات", "description": "شرح پروژه"},
-        files={"file": ("sample.jpg", b"\\xff\\xd8\\xff" + b"demo-image-data", "image/jpeg")},
+        files={"file": ("sample.jpg", bytes([255, 216, 255]) + b"demo-image-data", "image/jpeg")},
     )
     assert response.status_code == 201
     item = response.json()
@@ -534,7 +534,7 @@ def test_portfolio_rejects_unsupported_media_and_other_provider_cannot_delete(cl
     valid = client.post(
         "/api/v1/providers/me/portfolio",
         data={"title": "پروژه تصویری", "category": "سایر"},
-        files={"file": ("sample.jpg", b"\\xff\\xd8\\xff" + b"valid-data", "image/jpeg")},
+        files={"file": ("sample.jpg", bytes([255, 216, 255]) + b"valid-data", "image/jpeg")},
     )
     item_id = valid.json()["id"]
     other_user = make_user(db_session, "+989120000099")
