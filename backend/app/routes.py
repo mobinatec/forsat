@@ -87,7 +87,9 @@ def list_incoming_provider_orders(db: Session = Depends(get_db), current_user: U
             Order.status.in_(["open", "quoted"]),
             eligible_service,
             ~select(Quote.id).where(Quote.order_id == Order.id, Quote.provider_id == provider.id).exists(),
-            ((Order.request_mode == "immediate") & (Order.target_provider_id.is_(None)))
+            ((Order.request_mode == "immediate") & (Order.target_provider_id.is_(None)) & (
+                (Order.assigned_provider_id.is_(None)) | (Order.assigned_provider_id == provider.id)
+            ))
             | ((Order.request_mode == "marketplace") & (Order.target_provider_id.is_(None)))
             | ((Order.request_mode.in_(["selected", "scheduled"])) & (Order.target_provider_id == provider.id))
         ).order_by(Order.created_at.asc()).limit(100)
@@ -103,7 +105,7 @@ def accept_immediate_order(order_id: UUID, db: Session = Depends(get_db), curren
     order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found.")
-    if order.status != "open" or order.request_mode not in {"immediate", "selected"}:
+    if order.status != "open" or order.request_mode not in {"immediate", "selected"} or order.assigned_provider_id is not None:
         raise HTTPException(status_code=409, detail="This request is no longer available for acceptance.")
     if order.target_provider_id is not None and order.target_provider_id != provider.id:
         raise HTTPException(status_code=403, detail="This request is addressed to another specialist.")
@@ -115,7 +117,8 @@ def accept_immediate_order(order_id: UUID, db: Session = Depends(get_db), curren
     if has_matching_service is None:
         raise HTTPException(status_code=403, detail="You do not offer an active service in this category.")
     order.assigned_provider_id = provider.id
-    order.status = "accepted"
+    # The specialist is assigned, but the customer has not approved the final price yet.
+    # Keep the order open until the provider submits a quote and the customer accepts it.
     db.commit()
     db.refresh(order)
     return order
@@ -149,8 +152,10 @@ def create_quote(
     ).limit(1))
     if matching_service is None:
         raise HTTPException(status_code=403, detail="You do not offer an active service in this category.")
-    if order.status not in {"open", "quoted"} or order.request_mode == "immediate":
+    if order.status not in {"open", "quoted"}:
         raise HTTPException(status_code=409, detail="This order is not accepting quotes.")
+    if order.request_mode == "immediate" and order.assigned_provider_id != provider.id:
+        raise HTTPException(status_code=403, detail="Accept this immediate request before sending a final quote.")
     if order.target_provider_id is not None and order.target_provider_id != provider.id:
         raise HTTPException(status_code=403, detail="This request is addressed to another specialist.")
     if payload.valid_until is not None and payload.valid_until.tzinfo is None:
