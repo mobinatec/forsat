@@ -85,7 +85,13 @@ def _verify_code(account: AdminAccount, code: str, db: Session) -> bool:
     if throttle and throttle.locked_until and _aware(throttle.locked_until) > now:
         raise HTTPException(status_code=429, detail="تلاش‌های MFA موقتاً مسدود شده‌اند.")
     secret = _secret(account)
-    valid = pyotp.TOTP(secret).verify(code, valid_window=1)
+    totp = pyotp.TOTP(secret)
+    current_step = int(now.timestamp() // totp.interval)
+    matched_step = next((step for step in (current_step - 1, current_step, current_step + 1)
+                         if hmac.compare_digest(totp.at(step * totp.interval), code)), None)
+    valid = matched_step is not None and (
+        account.totp_last_used_step is None or matched_step > account.totp_last_used_step
+    )
     if throttle is None:
         throttle = AdminLoginAttempt(email=account.email, failed_attempts=0)
         db.add(throttle)
@@ -100,6 +106,7 @@ def _verify_code(account: AdminAccount, code: str, db: Session) -> bool:
     throttle.failed_attempts = 0
     throttle.locked_until = None
     throttle.updated_at = now
+    account.totp_last_used_step = matched_step
     db.commit()
     return True
 
