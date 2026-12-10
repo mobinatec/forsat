@@ -27,6 +27,8 @@ class OrderCreate(BaseModel):
     scheduled_at: datetime | None = None
     request_mode: str = Field(default="marketplace", pattern=r"^(marketplace|immediate|selected|scheduled)$")
     target_provider_id: UUID | None = None
+    location_latitude: float | None = Field(default=None, ge=-90, le=90)
+    location_longitude: float | None = Field(default=None, ge=-180, le=180)
 
 
 class OrderRead(BaseModel):
@@ -39,6 +41,8 @@ class OrderRead(BaseModel):
     request_mode: str
     target_provider_id: UUID | None
     assigned_provider_id: UUID | None
+    location_latitude: float | None
+    location_longitude: float | None
     title: str
     description: str | None
     status: str
