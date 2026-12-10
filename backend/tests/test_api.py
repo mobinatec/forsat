@@ -648,3 +648,16 @@ def test_scheduled_request_requires_time(client, customer, category):
         "category_id": str(category.id), "title": "رزرو زمان‌دار", "request_mode": "scheduled"
     })
     assert response.status_code == 422
+
+
+
+def test_parent_category_browsing_includes_services_from_subcategories(client, db_session, provider, category):
+    provider_user, profile = provider
+    child = models.Category(title="لوله‌کشی", slug="plumbing", parent_id=category.id)
+    db_session.add(child)
+    db_session.flush()
+    db_session.add(models.Service(provider_id=profile.id, category_id=child.id, title="رفع نشتی"))
+    db_session.commit()
+    response = client.get("/api/v1/services", params={"category_id": str(category.id)})
+    assert response.status_code == 200
+    assert [item["title"] for item in response.json()["items"]] == ["رفع نشتی"]
