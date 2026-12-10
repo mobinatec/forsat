@@ -6,7 +6,7 @@ All generated phone numbers are synthetic +989990000xxx values.
 import os
 import random
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.db import SessionLocal
 from app.models import Category, Order, ProviderProfile, Service, User
@@ -35,6 +35,7 @@ provider_names = [
     "نازنین شریفی", "مهدی عباسی", "مهسا یوسفی", "عرفان کاظمی", "ترانه امینی",
 ]
 cities = ["تهران", "کرج", "اصفهان", "شیراز", "مشهد", "تبریز", "رشت", "قم"]
+city_coordinates = [(51.3890, 35.6892), (50.9916, 35.8400), (51.6680, 32.6546), (52.5311, 29.5926), (59.6168, 36.2605), (46.2919, 38.0962), (49.5891, 37.2808), (50.8764, 34.6399)]
 descriptions = [
     "ارائه خدمات تخصصی با ابزار کامل و رعایت اصول ایمنی.",
     "بازدید، اعلام هزینه شفاف و هماهنگی پیش از شروع کار.",
@@ -110,6 +111,16 @@ with SessionLocal() as db:
             db.add(service)
             db.flush()
         services.append(service)
+        if db.bind.dialect.name == "postgresql":
+            lon, lat = city_coordinates[i % len(city_coordinates)]
+            db.execute(text("""
+                INSERT INTO service_locations (service_id, label, location, radius_meters)
+                SELECT :service_id, :label,
+                       ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, 15000
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM service_locations WHERE service_id = :service_id
+                )
+            """), {"service_id": service.id, "label": cities[i % len(cities)], "lon": lon, "lat": lat})
 
     statuses = ["open", "quoted", "accepted", "in_progress", "completed"]
     for i in range(60):
