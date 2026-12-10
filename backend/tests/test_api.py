@@ -587,6 +587,8 @@ def test_reviews_require_completed_order_and_order_ownership(client, db_session,
 
 def test_immediate_order_can_be_claimed_once_and_completed(client, db_session, customer, provider, category):
     provider_user, profile = provider
+    db_session.add(models.Service(provider_id=profile.id, category_id=category.id, title="خدمت فوری"))
+    db_session.commit()
     authenticate_as(customer)
     created = client.post("/api/v1/orders", json={
         "category_id": str(category.id),
