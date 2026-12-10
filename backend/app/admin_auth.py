@@ -52,14 +52,16 @@ def admin_login(payload: AdminLoginRequest, db: Session = Depends(get_db)):
         valid = hmac.compare_digest(payload.password, settings.admin_bootstrap_password)
 
     if not valid:
-        if throttle is None:
-            throttle = AdminLoginAttempt(email=email, failed_attempts=0)
-            db.add(throttle)
-        throttle.failed_attempts += 1
-        throttle.updated_at = now
-        if throttle.failed_attempts >= settings.admin_login_max_attempts:
-            throttle.locked_until = now + timedelta(minutes=settings.admin_login_lockout_minutes)
-            throttle.failed_attempts = 0
+        should_track = account is not None or email == settings.admin_login_email.strip().lower()
+        if should_track:
+            if throttle is None:
+                throttle = AdminLoginAttempt(email=email, failed_attempts=0)
+                db.add(throttle)
+            throttle.failed_attempts += 1
+            throttle.updated_at = now
+            if throttle.failed_attempts >= settings.admin_login_max_attempts:
+                throttle.locked_until = now + timedelta(minutes=settings.admin_login_lockout_minutes)
+                throttle.failed_attempts = 0
         db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="ایمیل یا رمز عبور نامعتبر است.")
 
