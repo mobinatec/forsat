@@ -1091,11 +1091,14 @@ class _HomeScreenState extends State<HomeScreen> {
       ? ListView(children: const [SizedBox(height: 140), Center(child: Text('هنوز درخواستی ثبت نکرده‌ای.'))])
       : ListView(padding: const EdgeInsets.all(16), children: orders.map((item) {
           final order = Map<String, dynamic>.from(item as Map);
+          final orderStatus = order['status'] == 'open' && order['assigned_provider_id'] != null
+              ? 'متخصص درخواست را پذیرفته؛ منتظر پیشنهاد قیمت نهایی'
+              : 'وضعیت: ${_status(order["status"]?.toString())}';
           return Card(child: Padding(padding: const EdgeInsets.symmetric(vertical: 6),
             child: Column(children: [
               ListTile(leading: const CircleAvatar(child: Icon(Icons.assignment_outlined)),
                 title: Text(order['title']?.toString() ?? 'درخواست'),
-                subtitle: Text('وضعیت: ${_status(order["status"]?.toString())}')),
+                subtitle: Text(orderStatus)),
               if (order['status'] == 'quoted')
                 Align(alignment: Alignment.centerRight, child: Padding(
                   padding: const EdgeInsets.only(right: 16, bottom: 8),
