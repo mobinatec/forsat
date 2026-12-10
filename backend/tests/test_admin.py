@@ -91,3 +91,47 @@ def test_admin_review_rejects_invalid_decisions():
         db.close()
         Base.metadata.drop_all(engine)
         engine.dispose()
+
+
+
+def test_admin_can_view_real_orders_and_customer_cannot():
+    engine = create_engine("sqlite+pysqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+    admin = models.User(phone="+989120000201", role="admin")
+    customer = models.User(phone="+989120000202")
+    db.add_all([admin, customer])
+    db.flush()
+    category = models.Category(title="تعمیرات", slug="admin-orders")
+    db.add(category)
+    db.flush()
+    order = models.Order(
+        customer_id=customer.id, category_id=category.id, title="رفع نشتی",
+        request_mode="immediate", location_latitude=35.7, location_longitude=51.4,
+    )
+    db.add(order)
+    db.commit()
+
+    def override_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_db
+    try:
+        with TestClient(app) as client:
+            app.dependency_overrides[get_current_user] = lambda: customer
+            assert client.get("/api/v1/admin/orders").status_code == 403
+            app.dependency_overrides[get_current_user] = lambda: admin
+            response = client.get("/api/v1/admin/orders")
+            assert response.status_code == 200
+            assert response.json()["items"][0]["title"] == "رفع نشتی"
+            assert response.json()["items"][0]["request_mode"] == "immediate"
+            assert response.json()["items"][0]["location_latitude"] == 35.7
+            overview = client.get("/api/v1/admin/overview")
+            assert overview.status_code == 200
+            assert overview.json()["orders_total"] == 1
+            assert overview.json()["orders_open"] == 1
+    finally:
+        app.dependency_overrides.clear()
+        db.close()
+        Base.metadata.drop_all(engine)
+        engine.dispose()

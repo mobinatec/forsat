@@ -5,52 +5,6 @@ import 'package:geolocator/geolocator.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api.dart';
 
-const _demoCategories = <Map<String, dynamic>>[
- {'id':'d-home','title':'تعمیرات منزل','parent_id':null},{'id':'d-clean','title':'نظافت و شست‌وشو','parent_id':null},
- {'id':'d-build','title':'ساختمان و بازسازی','parent_id':null},{'id':'d-move','title':'حمل‌ونقل','parent_id':null},
- {'id':'d-tech','title':'دیجیتال و فناوری','parent_id':null},{'id':'d-edu','title':'آموزش','parent_id':null},
- {'id':'d-beauty','title':'زیبایی و سبک زندگی','parent_id':null},{'id':'d-auto','title':'خدمات خودرو','parent_id':null},
- {'id':'d-garden','title':'فضای سبز و حیوانات','parent_id':null},{'id':'d-event','title':'مراسم و رویداد','parent_id':null},
- {'id':'d-plumb','title':'لوله‌کشی و رفع نشتی','parent_id':'d-home'},{'id':'d-electric','title':'برق‌کاری ساختمان','parent_id':'d-home'},
- {'id':'d-appliance','title':'تعمیر لوازم خانگی','parent_id':'d-home'},{'id':'d-ac','title':'سرویس کولر و پکیج','parent_id':'d-home'},
- {'id':'d-cleaning','title':'نظافت منزل','parent_id':'d-clean'},{'id':'d-sofa','title':'مبل‌شویی','parent_id':'d-clean'},
- {'id':'d-window','title':'شیشه‌شویی','parent_id':'d-clean'},{'id':'d-carpet','title':'قالیشویی','parent_id':'d-clean'},
- {'id':'d-paint','title':'نقاشی ساختمان','parent_id':'d-build'},{'id':'d-tile','title':'کاشی و سرامیک','parent_id':'d-build'},
- {'id':'d-cabinet','title':'کابینت و نجاری','parent_id':'d-build'},{'id':'d-movehome','title':'اسباب‌کشی منزل','parent_id':'d-move'},
- {'id':'d-pack','title':'بسته‌بندی اثاثیه','parent_id':'d-move'},{'id':'d-cargo','title':'حمل بار','parent_id':'d-move'},
- {'id':'d-mobile','title':'تعمیر موبایل','parent_id':'d-tech'},{'id':'d-laptop','title':'تعمیر لپ‌تاپ','parent_id':'d-tech'},
- {'id':'d-web','title':'طراحی سایت','parent_id':'d-tech'},{'id':'d-network','title':'شبکه و دوربین','parent_id':'d-tech'},
- {'id':'d-language','title':'آموزش زبان','parent_id':'d-edu'},{'id':'d-math','title':'تدریس ریاضی','parent_id':'d-edu'},
- {'id':'d-music','title':'آموزش موسیقی','parent_id':'d-edu'},{'id':'d-code','title':'آموزش برنامه‌نویسی','parent_id':'d-edu'},
- {'id':'d-hair','title':'آرایش و پیرایش','parent_id':'d-beauty'},{'id':'d-skin','title':'مراقبت پوست','parent_id':'d-beauty'},
- {'id':'d-fitness','title':'مربی خصوصی ورزش','parent_id':'d-beauty'},{'id':'d-mechanic','title':'مکانیکی سیار','parent_id':'d-auto'},
- {'id':'d-battery','title':'باتری خودرو','parent_id':'d-auto'},{'id':'d-wash','title':'کارواش در محل','parent_id':'d-auto'},
- {'id':'d-gardenwork','title':'باغبانی و هرس','parent_id':'d-garden'},{'id':'d-pet','title':'نگهداری حیوانات','parent_id':'d-garden'},
- {'id':'d-photo','title':'عکاسی مراسم','parent_id':'d-event'},{'id':'d-catering','title':'پذیرایی مراسم','parent_id':'d-event'},
-];
-const _demoServices = <Map<String, dynamic>>[
- {'id':'ds01','category_id':'d-plumb','title':'رفع نشتی و تعمیر شیرآلات','description':'عیب‌یابی و تعویض اتصالات','pricing_mode':'fixed','base_price_rial':6500000,'provider':'تأسیسات رضایی','rating':'۴٫۹','reviews':128},
- {'id':'ds02','category_id':'d-plumb','title':'لوله‌کشی و رفع گرفتگی','description':'بازدید و اعلام هزینه قبل از اجرا','pricing_mode':'quote','base_price_rial':null,'provider':'گروه فنی آبتین','rating':'۴٫۸','reviews':94},
- {'id':'ds03','category_id':'d-electric','title':'نصب لوستر و روشنایی','description':'نصب انواع چراغ و لوستر','pricing_mode':'fixed','base_price_rial':4500000,'provider':'برق‌کاران نوین','rating':'۴٫۹','reviews':76},
- {'id':'ds04','category_id':'d-electric','title':'عیب‌یابی برق ساختمان','description':'بررسی فیوز و سیم‌کشی','pricing_mode':'hourly','base_price_rial':3800000,'provider':'مهدی کریمی','rating':'۴٫۷','reviews':62},
- {'id':'ds05','category_id':'d-ac','title':'سرویس کامل کولر گازی','description':'شست‌وشو و تست عملکرد','pricing_mode':'fixed','base_price_rial':12500000,'provider':'تهویه مطبوع پارس','rating':'۴٫۹','reviews':203},
- {'id':'ds06','category_id':'d-appliance','title':'تعمیر ماشین لباسشویی','description':'عیب‌یابی و اعلام هزینه قطعات','pricing_mode':'quote','base_price_rial':null,'provider':'تعمیرکاران سپهر','rating':'۴٫۶','reviews':81},
- {'id':'ds07','category_id':'d-cleaning','title':'نظافت منزل تا ۹۰ متر','description':'نظافت عمومی با نیروی خدماتی','pricing_mode':'fixed','base_price_rial':18000000,'provider':'خانه‌پاک','rating':'۴٫۸','reviews':341},
- {'id':'ds08','category_id':'d-sofa','title':'مبل‌شویی هفت‌نفره','description':'شست‌وشوی تخصصی در محل','pricing_mode':'fixed','base_price_rial':9500000,'provider':'کلین‌هوم','rating':'۴٫۹','reviews':157},
- {'id':'ds09','category_id':'d-window','title':'شست‌وشوی شیشه و پنجره','description':'محاسبه بر اساس تعداد پنجره','pricing_mode':'quote','base_price_rial':null,'provider':'پاک‌نما','rating':'۴٫۷','reviews':58},
- {'id':'ds10','category_id':'d-paint','title':'نقاشی یک اتاق','description':'زیرسازی و اجرای دو دست رنگ','pricing_mode':'project','base_price_rial':42000000,'provider':'رنگین‌کار','rating':'۴٫۸','reviews':101},
- {'id':'ds11','category_id':'d-cabinet','title':'ساخت و نصب کابینت','description':'اندازه‌گیری و اجرای سفارشی','pricing_mode':'quote','base_price_rial':null,'provider':'چوب‌کاران آریا','rating':'۴٫۹','reviews':88},
- {'id':'ds12','category_id':'d-movehome','title':'اسباب‌کشی آپارتمان دوخوابه','description':'باربر و حمل با خودروی مسقف','pricing_mode':'quote','base_price_rial':null,'provider':'باربری همیار','rating':'۴٫۷','reviews':190},
- {'id':'ds13','category_id':'d-mobile','title':'تعویض باتری موبایل','description':'قطعه با ضمانت خدمات','pricing_mode':'fixed','base_price_rial':8500000,'provider':'موبایل‌سرویس','rating':'۴٫۸','reviews':214},
- {'id':'ds14','category_id':'d-laptop','title':'سرویس و ارتقای لپ‌تاپ','description':'ارتقای رم و سرویس فن','pricing_mode':'hourly','base_price_rial':6000000,'provider':'فناوران همراه','rating':'۴٫۹','reviews':112},
- {'id':'ds15','category_id':'d-web','title':'طراحی سایت شرکتی','description':'طراحی واکنش‌گرا و پنل مدیریت','pricing_mode':'project','base_price_rial':180000000,'provider':'استودیو وب‌نگار','rating':'۵٫۰','reviews':43},
- {'id':'ds16','category_id':'d-language','title':'کلاس خصوصی زبان انگلیسی','description':'جلسه آنلاین یا حضوری، ۶۰ دقیقه','pricing_mode':'hourly','base_price_rial':7500000,'provider':'آکادمی سخن','rating':'۴٫۹','reviews':70},
- {'id':'ds17','category_id':'d-mechanic','title':'کارشناسی و تعمیر سیار خودرو','description':'اعزام مکانیک و اعلام هزینه','pricing_mode':'quote','base_price_rial':null,'provider':'امداد خودرو پلاس','rating':'۴٫۸','reviews':153},
- {'id':'ds18','category_id':'d-wash','title':'کارواش کامل در محل','description':'شست‌وشوی بدنه و نظافت داخل','pricing_mode':'fixed','base_price_rial':7000000,'provider':'کارواشینو','rating':'۴٫۷','reviews':98},
- {'id':'ds19','category_id':'d-gardenwork','title':'هرس و رسیدگی باغچه','description':'اجرا بر اساس متراژ و حجم کار','pricing_mode':'project','base_price_rial':22000000,'provider':'سبزآرا','rating':'۴٫۸','reviews':66},
- {'id':'ds20','category_id':'d-photo','title':'عکاسی مراسم دو ساعته','description':'عکاسی و تحویل فایل ویرایش‌شده','pricing_mode':'project','base_price_rial':65000000,'provider':'قاب ماندگار','rating':'۵٫۰','reviews':51},
-];
-
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const ForsatApp());
@@ -527,24 +481,10 @@ class _HomeScreenState extends State<HomeScreen> {
         widget.api.services(categoryId: categoryId, query: search),
         if (widget.signedIn) widget.api.orders() else Future.value(<dynamic>[]),
       ]);
-      final loadedCategories = (result[0] as List).isEmpty ? _demoCategories : result[0] as List;
-      var loadedServices = (result[1] as List).isEmpty ? _demoServices : result[1] as List;
-      if ((result[1] as List).isEmpty) {
-        if (categoryId != null) {
-          final selected = loadedCategories.where((v) => (v as Map)['id']?.toString() == categoryId).toList();
-          final parent = selected.isNotEmpty ? (selected.first as Map)['parent_id']?.toString() : null;
-          if (parent != null) {
-            loadedServices = loadedServices.where((v) => (v as Map)['category_id']?.toString() == categoryId).toList();
-          } else {
-            final childIds = loadedCategories.where((v) => (v as Map)['parent_id']?.toString() == categoryId).map((v) => (v as Map)['id'].toString()).toSet();
-            loadedServices = loadedServices.where((v) => childIds.contains((v as Map)['category_id']?.toString())).toList();
-          }
-        }
-        if (search.trim().isNotEmpty) {
-          final q = search.trim().toLowerCase();
-          loadedServices = loadedServices.where((v) => ['title','description','provider'].any((k) => ((v as Map)[k] ?? '').toString().toLowerCase().contains(q))).toList();
-        }
-      }
+      // Never substitute demo IDs for real database IDs. Orders created from demo
+      // cards are rejected by the UUID-backed API and appear to the customer as lost requests.
+      final loadedCategories = result[0] as List;
+      final loadedServices = result[1] as List;
       if (mounted) setState(() { categories = loadedCategories; services = loadedServices; orders = result[2]; });
     } on ApiException catch (e) {
       if (mounted) setState(() => error = e.message);
@@ -603,12 +543,91 @@ class _HomeScreenState extends State<HomeScreen> {
     ));
   }
 
+  Future<void> _createGeneralOrder() async {
+    final candidates = categories.where((raw) {
+      final item = Map<String, dynamic>.from(raw as Map);
+      if (item['parent_id'] == null) return false;
+      return categoryId == null ||
+          item['id'].toString() == categoryId ||
+          item['parent_id']?.toString() == categoryId;
+    }).toList();
+    if (candidates.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('برای این بخش هنوز زیرشاخه خدمات تعریف نشده است.')));
+      return;
+    }
+    final title = TextEditingController();
+    final description = TextEditingController();
+    String? selectedCategory = (candidates.first as Map)['id']?.toString();
+    String mode = 'marketplace';
+    final ok = await showModalBottomSheet<bool>(context: context, isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(builder: (context, refresh) =>
+        Directionality(textDirection: TextDirection.rtl,
+          child: Padding(padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+            child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('ثبت درخواست آزاد', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              const Text('حتی اگر خدمت آماده‌ای در فهرست نیست، می‌توانی نیازت را ثبت کنی تا متخصصان همان دسته پیشنهاد بدهند.'),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: selectedCategory,
+                decoration: const InputDecoration(labelText: 'نوع خدمت موردنیاز'),
+                items: candidates.map((raw) { final item = Map<String, dynamic>.from(raw as Map); return DropdownMenuItem(value: item['id'].toString(), child: Text(item['title'].toString())); }).toList(),
+                onChanged: (v) => refresh(() => selectedCategory = v),
+              ),
+              const SizedBox(height: 10),
+              TextField(controller: title, maxLength: 180, decoration: const InputDecoration(labelText: 'عنوان درخواست')),
+              const SizedBox(height: 10),
+              TextField(controller: description, maxLines: 4, maxLength: 10000, decoration: const InputDecoration(labelText: 'شرح کار و جزئیات')),
+              const SizedBox(height: 8),
+              RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'marketplace', groupValue: mode,
+                onChanged: (v) => refresh(() => mode = v!), title: const Text('دریافت پیشنهاد و مقایسه متخصصان')),
+              RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'immediate', groupValue: mode,
+                onChanged: (v) => refresh(() => mode = v!), title: const Text('درخواست فوری با موقعیت مکانی')),
+              FilledButton.icon(onPressed: title.text.trim().length >= 4 && selectedCategory != null ? () => Navigator.pop(sheetContext, true) : null,
+                icon: const Icon(Icons.send), label: const Text('ثبت درخواست')),
+            ])),
+          ))));
+    if (ok == true && selectedCategory != null) {
+      if (!widget.signedIn) {
+        final loggedIn = await widget.onRequireAuth();
+        if (!loggedIn) { title.dispose(); description.dispose(); return; }
+      }
+      try {
+        Position? position;
+        if (mode == 'immediate') {
+          if (!await Geolocator.isLocationServiceEnabled()) throw ApiException('برای درخواست فوری، مکان‌یابی گوشی را روشن کن.');
+          var permission = await Geolocator.checkPermission();
+          if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+          if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+            throw ApiException('برای اعزام متخصص نزدیک، مجوز موقعیت مکانی لازم است.');
+          }
+          position = await Geolocator.getCurrentPosition();
+        }
+        await widget.api.createOrder(categoryId: selectedCategory!, title: title.text.trim(),
+          description: description.text, requestMode: mode,
+          latitude: position?.latitude, longitude: position?.longitude);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('درخواست آزاد ثبت شد؛ پیشنهادها را در درخواست‌های من پیگیری کن.')));
+          setState(() => tab = 1);
+          await _load();
+        }
+      } on ApiException catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      } catch (_) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ثبت درخواست انجام نشد؛ اتصال اینترنت را بررسی کن.')));
+      }
+    }
+    title.dispose(); description.dispose();
+  }
+
   Future<void> _createOrder(Map<String, dynamic> service) async {
     final cat = service['category_id']?.toString();
     if (cat == null) return;
     final title = TextEditingController(text: 'درخواست ${service["title"] ?? "خدمت"}');
     final description = TextEditingController();
     DateTime? scheduledAt;
+    String requestMode = "marketplace";
+    final providerId = service["provider_id"]?.toString();
     final ok = await showModalBottomSheet<bool>(
       context: context, isScrollControlled: true,
       builder: (sheetContext) => StatefulBuilder(
@@ -620,7 +639,23 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 6),
               Text(service['title']?.toString() ?? 'خدمت انتخاب‌شده',
                 style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+              const Text('روش دریافت خدمت', style: TextStyle(fontWeight: FontWeight.w800)),
+              RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'immediate', groupValue: requestMode,
+                onChanged: (v) => refreshSheet(() { requestMode = v!; scheduledAt = null; }),
+                title: const Text('فوری و اعزام متخصص نزدیک'), subtitle: const Text('برای متخصصان آنلاین ارسال می‌شود.')),
+              RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'marketplace', groupValue: requestMode,
+                onChanged: (v) => refreshSheet(() { requestMode = v!; }),
+                title: const Text('دریافت پیشنهاد از متخصصان'), subtitle: const Text('پیشنهادها را مقایسه می‌کنی.')),
+              if (providerId != null && providerId.length == 36)
+                RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'selected', groupValue: requestMode,
+                  onChanged: (v) => refreshSheet(() { requestMode = v!; scheduledAt = null; }),
+                  title: const Text('فقط همین متخصص'), subtitle: const Text('درخواست مستقیماً برای همین متخصص می‌رود.')),
+              if (providerId != null && providerId.length == 36)
+                RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'scheduled', groupValue: requestMode,
+                  onChanged: (v) => refreshSheet(() { requestMode = v!; }),
+                  title: const Text('رزرو همین متخصص برای زمان مشخص'), subtitle: const Text('روز و ساعت مراجعه را تعیین کن.')),
+              const SizedBox(height: 8),
               TextField(controller: title, maxLength: 180,
                 decoration: const InputDecoration(labelText: 'عنوان درخواست', prefixIcon: Icon(Icons.edit_outlined))),
               const SizedBox(height: 8),
@@ -629,7 +664,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   hintText: 'محل دقیق مشکل، ابعاد یا تعداد، شرایط دسترسی و موارد مهم را بنویسید.',
                   prefixIcon: Icon(Icons.notes_rounded), alignLabelWithHint: true)),
               const SizedBox(height: 12),
-              OutlinedButton.icon(
+              if (requestMode == 'scheduled' || requestMode == 'marketplace') OutlinedButton.icon(
                 onPressed: () async {
                   final now = DateTime.now();
                   final date = await showDatePicker(context: context, initialDate: scheduledAt ?? now,
@@ -668,8 +703,26 @@ class _HomeScreenState extends State<HomeScreen> {
         if (!loggedIn) { title.dispose(); description.dispose(); return; }
       }
       try {
+        if (requestMode == 'scheduled' && scheduledAt == null) {
+          throw ApiException('برای رزرو زمان مشخص، روز و ساعت مراجعه را انتخاب کن.');
+        }
+        Position? requestPosition = currentPosition;
+        if (requestMode == 'immediate') {
+          if (!await Geolocator.isLocationServiceEnabled()) {
+            throw ApiException('برای درخواست فوری، مکان‌یابی گوشی را روشن کن.');
+          }
+          var permission = await Geolocator.checkPermission();
+          if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+          if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+            throw ApiException('برای اعزام متخصص نزدیک، مجوز موقعیت مکانی لازم است.');
+          }
+          requestPosition = await Geolocator.getCurrentPosition();
+        }
         await widget.api.createOrder(categoryId: cat, serviceId: service['id']?.toString(),
-          title: title.text.trim(), description: description.text, scheduledAt: scheduledAt);
+          title: title.text.trim(), description: description.text, scheduledAt: scheduledAt,
+          requestMode: requestMode,
+          targetProviderId: (requestMode == 'selected' || requestMode == 'scheduled') ? providerId : null,
+          latitude: requestPosition?.latitude, longitude: requestPosition?.longitude);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('درخواست شما ثبت شد. وضعیت آن را در بخش درخواست‌های من پیگیری کنید.')));
           setState(() => tab = 1); await _load();
@@ -830,9 +883,14 @@ class _HomeScreenState extends State<HomeScreen> {
         if (services.isEmpty)
           Container(padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-            child: const Column(children: [
-              Icon(Icons.search_off_rounded, size: 38, color: Color(0xFF8BA29B)),
-              SizedBox(height: 8), Text('فعلاً خدمتی برای نمایش وجود ندارد.'),
+            child: Column(children: [
+              const Icon(Icons.search_off_rounded, size: 38, color: Color(0xFF8BA29B)),
+              const SizedBox(height: 8),
+              const Text('فعلاً خدمت آماده‌ای برای نمایش وجود ندارد.'),
+              const SizedBox(height: 10),
+              const Text('می‌توانی درخواست آزاد ثبت کنی تا متخصصان برایت پیشنهاد بفرستند.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
+              const SizedBox(height: 12),
+              FilledButton.icon(onPressed: _createGeneralOrder, icon: const Icon(Icons.add_task), label: const Text('ثبت درخواست آزاد')),
             ]))
         else
           ...services.map((item) {
@@ -987,16 +1045,69 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _viewOrderQuotes(Map<String, dynamic> order) async {
+    try {
+      final quotes = await widget.api.orderQuotes(order['id'].toString());
+      if (!mounted) return;
+      await showModalBottomSheet<void>(context: context, isScrollControlled: true,
+        builder: (context) => Directionality(textDirection: TextDirection.rtl,
+          child: SafeArea(child: Padding(padding: const EdgeInsets.all(18),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('پیشنهادهای متخصصان', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 10),
+              if (quotes.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('هنوز پیشنهادی برای این درخواست ثبت نشده است.')),
+              ...quotes.map((raw) {
+                final quote = Map<String, dynamic>.from(raw as Map);
+                final priceRial = (quote['price_rial'] as num?)?.toInt() ?? 0;
+                return Card(margin: const EdgeInsets.only(bottom: 8), child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Text('${(priceRial ~/ 10).toString()} تومان', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+                    if ((quote['message'] ?? '').toString().isNotEmpty) Text(quote['message'].toString()),
+                    const SizedBox(height: 8),
+                    FilledButton(onPressed: quote['status'] != 'pending' ? null : () async {
+                      try {
+                        await widget.api.acceptOrderQuote(order['id'].toString(), quote['id'].toString());
+                        if (mounted) Navigator.pop(context);
+                        await _load();
+                        if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: Text('پیشنهاد انتخاب شد؛ قیمت مورد توافق ثبت شد.')));
+                      } on ApiException catch (e) {
+                        if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(content: Text(e.message)));
+                      }
+                    }, child: const Text('انتخاب این متخصص و تأیید قیمت')),
+                  ]),
+                ));
+              }),
+            ]),
+          )),
+        ));
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   Widget _orders() => !widget.signedIn ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.lock_outline, size: 42), const SizedBox(height: 12), const Text('برای مشاهده درخواست‌ها وارد حساب شو.'), const SizedBox(height: 12), FilledButton(onPressed: widget.onRequireAuth, child: const Text('ورود به حساب'))])) : RefreshIndicator(onRefresh: _load,
     child: orders.isEmpty
       ? ListView(children: const [SizedBox(height: 140), Center(child: Text('هنوز درخواستی ثبت نکرده‌ای.'))])
       : ListView(padding: const EdgeInsets.all(16), children: orders.map((item) {
           final order = Map<String, dynamic>.from(item as Map);
+          final orderStatus = order['status'] == 'open' && order['assigned_provider_id'] != null
+              ? 'متخصص درخواست را پذیرفته؛ منتظر پیشنهاد قیمت نهایی'
+              : 'وضعیت: ${_status(order["status"]?.toString())}';
           return Card(child: Padding(padding: const EdgeInsets.symmetric(vertical: 6),
             child: Column(children: [
               ListTile(leading: const CircleAvatar(child: Icon(Icons.assignment_outlined)),
                 title: Text(order['title']?.toString() ?? 'درخواست'),
-                subtitle: Text('وضعیت: ${_status(order["status"]?.toString())}')),
+                subtitle: Text(orderStatus)),
+              if (order['status'] == 'quoted')
+                Align(alignment: Alignment.centerRight, child: Padding(
+                  padding: const EdgeInsets.only(right: 16, bottom: 8),
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => _viewOrderQuotes(order),
+                    icon: const Icon(Icons.compare_arrows),
+                    label: const Text('مقایسه پیشنهادها و انتخاب متخصص'),
+                  ),
+                )),
               if (order['status'] == 'completed')
                 Align(alignment: Alignment.centerRight, child: Padding(
                   padding: const EdgeInsets.only(right: 16, bottom: 8),
@@ -1008,6 +1119,115 @@ class _HomeScreenState extends State<HomeScreen> {
             ]),
           ));
         }).toList()));
+
+  Future<void> _submitProviderQuote(Map<String, dynamic> order) async {
+    final price = TextEditingController();
+    final message = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (context) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: AlertDialog(
+        title: const Text('ارسال پیشنهاد قیمت'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت پیشنهادی به تومان')),
+          const SizedBox(height: 8),
+          TextField(controller: message, maxLines: 3, decoration: const InputDecoration(labelText: 'توضیح، زمان و شرایط اجرا')),
+          const SizedBox(height: 8),
+          const Text('قیمت پیشنهادی تا زمان تأیید مشتری قطعی نیست.', style: TextStyle(fontSize: 12)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('انصراف')),
+          FilledButton(onPressed: () => Navigator.pop(context, (int.tryParse(price.text.trim()) ?? 0) > 0), child: const Text('ارسال پیشنهاد')),
+        ],
+      ),
+    ));
+    if (ok == true) {
+      try {
+        await widget.api.submitOrderQuote(order['id'].toString(), priceRial: int.parse(price.text.trim()) * 10, message: message.text);
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('پیشنهاد قیمت برای مشتری ارسال شد.')));
+      } on ApiException catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+    price.dispose(); message.dispose();
+  }
+
+  Future<void> _openIncomingRequests() async {
+    try {
+      final incoming = await widget.api.incomingProviderOrders();
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context, isScrollControlled: true,
+        builder: (sheetContext) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: StatefulBuilder(builder: (context, refresh) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: SizedBox(
+                height: MediaQuery.of(context).size.height * .68,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text('درخواست‌های ورودی', style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 8),
+                  const Text('درخواست‌های فوری، سفارش‌های بازار و درخواست‌های اختصاصی شما.'),
+                  const SizedBox(height: 12),
+                  Expanded(child: incoming.isEmpty
+                    ? const Center(child: Text('در حال حاضر درخواست فوری بازی وجود ندارد.'))
+                    : ListView(children: incoming.map((raw) {
+                        final order = Map<String, dynamic>.from(raw as Map);
+                        return Card(margin: const EdgeInsets.only(bottom: 10), child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            Text(order['title']?.toString() ?? 'درخواست خدمت', style: const TextStyle(fontWeight: FontWeight.w800)),
+                            if ((order['description'] ?? '').toString().isNotEmpty) Text(order['description'].toString()),
+                            if (order['location_latitude'] != null && order['location_longitude'] != null)
+                              Text('موقعیت مشتری: ${order['location_latitude']}, ${order['location_longitude']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                            const SizedBox(height: 8),
+                            if (order['request_mode'] == 'immediate' && order['assigned_provider_id'] == null)
+                              FilledButton.icon(
+                                onPressed: () async {
+                                  try {
+                                    await widget.api.acceptImmediateOrder(order['id'].toString());
+                                    incoming.removeWhere((x) => (x as Map)['id'].toString() == order['id'].toString());
+                                    refresh(() {});
+                                    if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: Text('درخواست به شما واگذار شد.')));
+                                  } on ApiException catch (e) {
+                                    if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(content: Text(e.message)));
+                                  }
+                                },
+                                icon: const Icon(Icons.check_circle_outline),
+                                label: const Text('پذیرش فوری'),
+                              )
+                            else
+                              FilledButton.icon(
+                                onPressed: () => _submitProviderQuote(order),
+                                icon: const Icon(Icons.send_outlined),
+                                label: const Text('ارسال پیشنهاد قیمت'),
+                              ),
+                          ]),
+                        ));
+                      }).toList())),
+                ]),
+              ),
+            ),
+          )),
+        ),
+      );
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _toggleProviderAvailability() async {
+    try {
+      final profile = await widget.api.providerProfile();
+      final next = profile['is_accepting_orders'] != true;
+      await widget.api.setProviderAvailability(next);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(next ? 'وضعیت شما آنلاین شد؛ سفارش‌های جدید را دریافت می‌کنید.' : 'وضعیت شما آفلاین شد؛ سفارش جدید برایتان ارسال نمی‌شود.'),
+      ));
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.statusCode == 404 ? 'ابتدا پروفایل متخصص خود را ایجاد کن.' : e.message)));
+    }
+  }
 
   Future<void> _openProviderPanel() async {
     try {
@@ -1122,6 +1342,10 @@ class _HomeScreenState extends State<HomeScreen> {
       OutlinedButton.icon(onPressed: widget.onRequireAuth, icon: const Icon(Icons.login), label: const Text('ورود به حساب')),
     ] else ...[
       FilledButton.icon(onPressed: _openProviderPanel, icon: const Icon(Icons.storefront_outlined), label: const Text('پنل متخصص و ثبت خدمت')),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(onPressed: _toggleProviderAvailability, icon: const Icon(Icons.wifi_tethering), label: const Text('تغییر وضعیت آنلاین / آفلاین')),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(onPressed: _openIncomingRequests, icon: const Icon(Icons.bolt_outlined), label: const Text('درخواست‌های فوری ورودی')),
       const SizedBox(height: 10),
       OutlinedButton.icon(onPressed: _openPortfolioPanel, icon: const Icon(Icons.collections_outlined), label: const Text('مدیریت نمونه‌کارهای من')),
       const SizedBox(height: 10),

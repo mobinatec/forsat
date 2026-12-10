@@ -97,6 +97,31 @@ class ForsatApi {
     return result['data'] is List ? result['data'] as List : const [];
   }
 
+  Future<List<dynamic>> incomingProviderOrders() async {
+    final result = await get('/api/v1/provider/orders/incoming', authenticated: true);
+    return result['data'] is List ? result['data'] as List : const [];
+  }
+
+  Future<void> acceptImmediateOrder(String orderId) async {
+    await post('/api/v1/orders/$orderId/accept', authenticated: true);
+  }
+
+  Future<void> submitOrderQuote(String orderId, {required int priceRial, String? message}) async {
+    await post('/api/v1/orders/$orderId/quotes', authenticated: true, body: {
+      'price_rial': priceRial,
+      if (message != null && message.trim().isNotEmpty) 'message': message.trim(),
+    });
+  }
+
+  Future<List<dynamic>> orderQuotes(String orderId) async {
+    final result = await get('/api/v1/orders/$orderId/quotes', authenticated: true);
+    return result['data'] is List ? result['data'] as List : const [];
+  }
+
+  Future<void> acceptOrderQuote(String orderId, String quoteId) async {
+    await post('/api/v1/orders/$orderId/quotes/$quoteId/accept', authenticated: true);
+  }
+
   Future<Map<String, dynamic>> createProviderProfile({required String headline, String? bio}) async =>
       post('/api/v1/providers/me', authenticated: true, body: {
         'headline': headline,
@@ -105,6 +130,9 @@ class ForsatApi {
 
   Future<Map<String, dynamic>> providerProfile() async =>
       get('/api/v1/providers/me', authenticated: true);
+
+  Future<Map<String, dynamic>> setProviderAvailability(bool online) async =>
+      patch('/api/v1/providers/me/availability', authenticated: true, body: {'is_accepting_orders': online});
 
   Future<Map<String, dynamic>> publicProviderProfile(String providerId) async =>
       get('/api/v1/providers/$providerId/public');
@@ -170,12 +198,18 @@ class ForsatApi {
   Future<void> createOrder({
     required String categoryId, required String title,
     String? description, String? serviceId, DateTime? scheduledAt,
+    String requestMode = "marketplace", String? targetProviderId,
+    double? latitude, double? longitude,
   }) async {
     await post('/api/v1/orders', authenticated: true, body: {
       'category_id': categoryId, 'title': title,
       if (description != null && description.trim().isNotEmpty) 'description': description.trim(),
       if (serviceId != null) 'service_id': serviceId,
       if (scheduledAt != null) 'scheduled_at': scheduledAt.toUtc().toIso8601String(),
+      'request_mode': requestMode,
+      if (targetProviderId != null) 'target_provider_id': targetProviderId,
+      if (latitude != null && longitude != null) 'location_latitude': latitude,
+      if (latitude != null && longitude != null) 'location_longitude': longitude,
     });
   }
 }

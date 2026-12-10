@@ -104,7 +104,16 @@ def list_services(
 ):
     filters = [Service.is_active.is_(True), ProviderProfile.is_accepting_orders.is_(True)]
     if category_id is not None:
-        filters.append(Service.category_id == category_id)
+        selected_category = db.get(Category, category_id)
+        if selected_category is None or not selected_category.is_active:
+            raise HTTPException(status_code=404, detail="Active category not found.")
+        if selected_category.parent_id is None:
+            child_ids = db.scalars(
+                select(Category.id).where(Category.parent_id == selected_category.id, Category.is_active.is_(True))
+            ).all()
+            filters.append(Service.category_id.in_([selected_category.id, *child_ids]))
+        else:
+            filters.append(Service.category_id == category_id)
     if pricing_mode is not None:
         filters.append(Service.pricing_mode == pricing_mode)
     if q is not None:

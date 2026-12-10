@@ -130,7 +130,8 @@ def test_customer_can_create_and_list_order(client, customer, category):
 
 
 def test_provider_can_quote_and_customer_can_accept(client, db_session, customer, provider, category):
-    provider_user, _ = provider
+    provider_user, provider_profile = provider
+    db_session.add(models.Service(provider_id=provider_profile.id, category_id=category.id, title="نصب کولر"))
     order = models.Order(customer_id=customer.id, category_id=category.id, title="نصب کولر", status="open")
     db_session.add(order)
     db_session.commit()
@@ -161,7 +162,8 @@ def test_provider_can_quote_and_customer_can_accept(client, db_session, customer
 
 
 def test_provider_cannot_quote_twice(client, db_session, customer, provider, category):
-    provider_user, _ = provider
+    provider_user, provider_profile = provider
+    db_session.add(models.Service(provider_id=provider_profile.id, category_id=category.id, title="خدمت"))
     order = models.Order(customer_id=customer.id, category_id=category.id, title="کار")
     db_session.add(order)
     db_session.commit()
@@ -582,3 +584,123 @@ def test_reviews_require_completed_order_and_order_ownership(client, db_session,
     payload = {'rating': 4, 'comment': 'خوب بود'}
     assert client.post(f'/api/v1/orders/{order.id}/provider-review', json=payload).status_code == 409
     assert client.post(f'/api/v1/orders/{other_order.id}/provider-review', json=payload).status_code == 403
+
+
+
+def test_immediate_order_can_be_claimed_once_and_completed(client, db_session, customer, provider, category):
+    provider_user, profile = provider
+    db_session.add(models.Service(provider_id=profile.id, category_id=category.id, title="خدمت فوری"))
+    db_session.commit()
+    authenticate_as(customer)
+    created = client.post("/api/v1/orders", json={
+        "category_id": str(category.id),
+        "title": "رفع فوری نشتی آب",
+        "request_mode": "immediate",
+        "location_latitude": 35.6892,
+        "location_longitude": 51.3890,
+    })
+    assert created.status_code == 201
+    order_id = created.json()["id"]
+
+    authenticate_as(provider_user)
+    inbox = client.get("/api/v1/provider/orders/incoming")
+    assert inbox.status_code == 200
+    assert any(item["id"] == order_id for item in inbox.json())
+    assigned = client.post(f"/api/v1/orders/{order_id}/accept")
+    assert assigned.status_code == 200
+    assert assigned.json()["status"] == "open"
+    assert assigned.json()["assigned_provider_id"] == str(profile.id)
+    assert client.post(f"/api/v1/orders/{order_id}/accept").status_code == 409
+    assert client.post(f"/api/v1/orders/{order_id}/start").status_code == 409
+    quote = client.post(f"/api/v1/orders/{order_id}/quotes", json={
+        "price_rial": 950000, "message": "پس از بررسی نهایی، قیمت قطعی اعلام شد."
+    })
+    assert quote.status_code == 201
+
+    authenticate_as(customer)
+    approved = client.post(f"/api/v1/orders/{order_id}/quotes/{quote.json()['id']}/accept")
+    assert approved.status_code == 200
+    assert approved.json()["status"] == "accepted"
+    assert approved.json()["agreed_price_rial"] == 950000
+
+    authenticate_as(provider_user)
+    assert client.post(f"/api/v1/orders/{order_id}/start").status_code == 200
+    assert client.post(f"/api/v1/orders/{order_id}/complete").status_code == 200
+
+
+def test_selected_specialist_order_is_private_to_that_provider(client, db_session, customer, provider, category):
+    provider_user, profile = provider
+    other_user = make_user(db_session, "+989120000099")
+    other_profile = models.ProviderProfile(user_id=other_user.id)
+    service = models.Service(provider_id=profile.id, category_id=category.id, title="سرویس اختصاصی")
+    db_session.add_all([other_profile, service])
+    db_session.commit()
+
+    authenticate_as(customer)
+    created = client.post("/api/v1/orders", json={
+        "category_id": str(category.id),
+        "service_id": str(service.id),
+        "target_provider_id": str(profile.id),
+        "request_mode": "selected",
+        "title": "درخواست از متخصص منتخب",
+    })
+    assert created.status_code == 201
+
+    authenticate_as(other_user)
+    assert client.post(f"/api/v1/orders/{created.json()['id']}/accept").status_code == 403
+    assert client.get("/api/v1/provider/orders/incoming").json() == []
+
+    authenticate_as(provider_user)
+    assert any(x["id"] == created.json()["id"] for x in client.get("/api/v1/provider/orders/incoming").json())
+    assert client.post(f"/api/v1/orders/{created.json()['id']}/accept").status_code == 200
+
+
+def test_scheduled_request_requires_time(client, customer, category):
+    authenticate_as(customer)
+    response = client.post("/api/v1/orders", json={
+        "category_id": str(category.id), "title": "رزرو زمان‌دار", "request_mode": "scheduled"
+    })
+    assert response.status_code == 422
+    missing_provider = client.post("/api/v1/orders", json={
+        "category_id": str(category.id), "title": "رزرو بدون متخصص",
+        "request_mode": "scheduled", "scheduled_at": "2030-01-01T10:00:00Z",
+    })
+    assert missing_provider.status_code == 422
+
+
+def test_parent_category_browsing_includes_services_from_subcategories(client, db_session, provider, category):
+    provider_user, profile = provider
+    child = models.Category(title="لوله‌کشی", slug="plumbing", parent_id=category.id)
+    db_session.add(child)
+    db_session.flush()
+    db_session.add(models.Service(provider_id=profile.id, category_id=child.id, title="رفع نشتی"))
+    db_session.commit()
+    response = client.get("/api/v1/services", params={"category_id": str(category.id)})
+    assert response.status_code == 200
+    assert [item["title"] for item in response.json()["items"]] == ["رفع نشتی"]
+
+
+
+def test_marketplace_order_stays_open_for_multiple_provider_quotes(client, db_session, customer, provider, category):
+    first_user, first_profile = provider
+    second_user = make_user(db_session, "+989120000088")
+    second_profile = models.ProviderProfile(user_id=second_user.id)
+    db_session.add_all([
+        second_profile,
+        models.Service(provider_id=first_profile.id, category_id=category.id, title="خدمت اول"),
+    ])
+    db_session.flush()
+    db_session.add(models.Service(provider_id=second_profile.id, category_id=category.id, title="خدمت دوم"))
+    order = models.Order(customer_id=customer.id, category_id=category.id, title="درخواست مقایسه متخصصان")
+    db_session.add(order)
+    db_session.commit()
+
+    authenticate_as(first_user)
+    first_quote = client.post(f"/api/v1/orders/{order.id}/quotes", json={"price_rial": 100000})
+    assert first_quote.status_code == 201
+
+    authenticate_as(second_user)
+    inbox = client.get("/api/v1/provider/orders/incoming")
+    assert any(item["id"] == str(order.id) for item in inbox.json())
+    second_quote = client.post(f"/api/v1/orders/{order.id}/quotes", json={"price_rial": 120000})
+    assert second_quote.status_code == 201
