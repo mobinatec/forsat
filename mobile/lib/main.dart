@@ -777,14 +777,64 @@ class _HomeScreenState extends State<HomeScreen> {
     ));
   }
 
+
+  Future<void> _reviewOrder(Map<String, dynamic> order) async {
+    final comment = TextEditingController();
+    int rating = 5;
+    final result = await showDialog<Map<String, dynamic>>(context: context,
+      builder: (context) => StatefulBuilder(builder: (context, setDialogState) => AlertDialog(
+        title: const Text('ثبت تجربه و امتیاز متخصص'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          DropdownButtonFormField<int>(
+            value: rating, decoration: const InputDecoration(labelText: 'امتیاز شما'),
+            items: [5,4,3,2,1].map((v) => DropdownMenuItem(value: v, child: Text('$v از ۵ ستاره'))).toList(),
+            onChanged: (v) { if (v != null) setDialogState(() => rating = v); },
+          ),
+          const SizedBox(height: 12),
+          TextField(controller: comment, minLines: 3, maxLines: 5,
+            decoration: const InputDecoration(labelText: 'توضیح تجربه شما', hintText: 'کیفیت کار، خوش‌قولی و رفتار متخصص...')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')),
+          FilledButton(onPressed: () {
+            if (comment.text.trim().length >= 3) Navigator.pop(context, {'rating': rating, 'comment': comment.text.trim()});
+          }, child: const Text('ثبت نظر')),
+        ],
+      )));
+    comment.dispose();
+    if (result == null) return;
+    try {
+      await widget.api.createProviderReview(orderId: order['id'].toString(),
+        rating: result['rating'] as int, comment: result['comment'] as String);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نظر شما با موفقیت ثبت شد.')));
+      await _load();
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ثبت نظر انجام نشد. دوباره تلاش کنید.')));
+    }
+  }
+
   Widget _orders() => !widget.signedIn ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.lock_outline, size: 42), const SizedBox(height: 12), const Text('برای مشاهده درخواست‌ها وارد حساب شو.'), const SizedBox(height: 12), FilledButton(onPressed: widget.onRequireAuth, child: const Text('ورود به حساب'))])) : RefreshIndicator(onRefresh: _load,
     child: orders.isEmpty
       ? ListView(children: const [SizedBox(height: 140), Center(child: Text('هنوز درخواستی ثبت نکرده‌ای.'))])
       : ListView(padding: const EdgeInsets.all(16), children: orders.map((item) {
           final order = Map<String, dynamic>.from(item as Map);
-          return Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.assignment_outlined)),
-            title: Text(order['title']?.toString() ?? 'درخواست'),
-            subtitle: Text('وضعیت: ${_status(order["status"]?.toString())}')));
+          return Card(child: Padding(padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(children: [
+              ListTile(leading: const CircleAvatar(child: Icon(Icons.assignment_outlined)),
+                title: Text(order['title']?.toString() ?? 'درخواست'),
+                subtitle: Text('وضعیت: ${_status(order["status"]?.toString())}')),
+              if (order['status'] == 'completed')
+                Align(alignment: Alignment.centerRight, child: Padding(
+                  padding: const EdgeInsets.only(right: 16, bottom: 8),
+                  child: TextButton.icon(
+                    onPressed: () => _reviewOrder(order),
+                    icon: const Icon(Icons.star_outline), label: const Text('ثبت امتیاز و نظر متخصص'),
+                  ),
+                )),
+            ]),
+          ));
         }).toList()));
 
   Future<void> _openProviderPanel() async {
