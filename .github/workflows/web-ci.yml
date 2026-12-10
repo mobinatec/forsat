@@ -2,7 +2,7 @@ name: Forsat Web CI
 
 on:
   push:
-    branches: ["main", "codex/**"]
+    branches: ["main", "codex/**", "cd"]
     paths:
       - "web/**"
       - ".github/workflows/web-ci.yml"
