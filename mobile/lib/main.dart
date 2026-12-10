@@ -543,6 +543,83 @@ class _HomeScreenState extends State<HomeScreen> {
     ));
   }
 
+  Future<void> _createGeneralOrder() async {
+    final candidates = categories.where((raw) {
+      final item = Map<String, dynamic>.from(raw as Map);
+      if (item['parent_id'] == null) return false;
+      return categoryId == null ||
+          item['id'].toString() == categoryId ||
+          item['parent_id']?.toString() == categoryId;
+    }).toList();
+    if (candidates.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('برای این بخش هنوز زیرشاخه خدمات تعریف نشده است.')));
+      return;
+    }
+    final title = TextEditingController();
+    final description = TextEditingController();
+    String? selectedCategory = (candidates.first as Map)['id']?.toString();
+    String mode = 'marketplace';
+    final ok = await showModalBottomSheet<bool>(context: context, isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(builder: (context, refresh) =>
+        Directionality(textDirection: TextDirection.rtl,
+          child: Padding(padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+            child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('ثبت درخواست آزاد', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              const Text('حتی اگر خدمت آماده‌ای در فهرست نیست، می‌توانی نیازت را ثبت کنی تا متخصصان همان دسته پیشنهاد بدهند.'),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: selectedCategory,
+                decoration: const InputDecoration(labelText: 'نوع خدمت موردنیاز'),
+                items: candidates.map((raw) { final item = Map<String, dynamic>.from(raw as Map); return DropdownMenuItem(value: item['id'].toString(), child: Text(item['title'].toString())); }).toList(),
+                onChanged: (v) => refresh(() => selectedCategory = v),
+              ),
+              const SizedBox(height: 10),
+              TextField(controller: title, maxLength: 180, decoration: const InputDecoration(labelText: 'عنوان درخواست')),
+              const SizedBox(height: 10),
+              TextField(controller: description, maxLines: 4, maxLength: 10000, decoration: const InputDecoration(labelText: 'شرح کار و جزئیات')),
+              const SizedBox(height: 8),
+              RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'marketplace', groupValue: mode,
+                onChanged: (v) => refresh(() => mode = v!), title: const Text('دریافت پیشنهاد و مقایسه متخصصان')),
+              RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'immediate', groupValue: mode,
+                onChanged: (v) => refresh(() => mode = v!), title: const Text('درخواست فوری با موقعیت مکانی')),
+              FilledButton.icon(onPressed: title.text.trim().length >= 4 && selectedCategory != null ? () => Navigator.pop(sheetContext, true) : null,
+                icon: const Icon(Icons.send), label: const Text('ثبت درخواست')),
+            ])),
+          )));
+    if (ok == true && selectedCategory != null) {
+      if (!widget.signedIn) {
+        final loggedIn = await widget.onRequireAuth();
+        if (!loggedIn) { title.dispose(); description.dispose(); return; }
+      }
+      try {
+        Position? position;
+        if (mode == 'immediate') {
+          if (!await Geolocator.isLocationServiceEnabled()) throw ApiException('برای درخواست فوری، مکان‌یابی گوشی را روشن کن.');
+          var permission = await Geolocator.checkPermission();
+          if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+          if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+            throw ApiException('برای اعزام متخصص نزدیک، مجوز موقعیت مکانی لازم است.');
+          }
+          position = await Geolocator.getCurrentPosition();
+        }
+        await widget.api.createOrder(categoryId: selectedCategory!, title: title.text.trim(),
+          description: description.text, requestMode: mode,
+          latitude: position?.latitude, longitude: position?.longitude);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('درخواست آزاد ثبت شد؛ پیشنهادها را در درخواست‌های من پیگیری کن.')));
+          setState(() => tab = 1);
+          await _load();
+        }
+      } on ApiException catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      } catch (_) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ثبت درخواست انجام نشد؛ اتصال اینترنت را بررسی کن.')));
+      }
+    }
+    title.dispose(); description.dispose();
+  }
+
   Future<void> _createOrder(Map<String, dynamic> service) async {
     final cat = service['category_id']?.toString();
     if (cat == null) return;
@@ -806,9 +883,14 @@ class _HomeScreenState extends State<HomeScreen> {
         if (services.isEmpty)
           Container(padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-            child: const Column(children: [
-              Icon(Icons.search_off_rounded, size: 38, color: Color(0xFF8BA29B)),
-              SizedBox(height: 8), Text('فعلاً خدمتی برای نمایش وجود ندارد.'),
+            child: Column(children: [
+              const Icon(Icons.search_off_rounded, size: 38, color: Color(0xFF8BA29B)),
+              const SizedBox(height: 8),
+              const Text('فعلاً خدمت آماده‌ای برای نمایش وجود ندارد.'),
+              const SizedBox(height: 10),
+              const Text('می‌توانی درخواست آزاد ثبت کنی تا متخصصان برایت پیشنهاد بفرستند.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
+              const SizedBox(height: 12),
+              FilledButton.icon(onPressed: _createGeneralOrder, icon: const Icon(Icons.add_task), label: const Text('ثبت درخواست آزاد')),
             ]))
         else
           ...services.map((item) {
