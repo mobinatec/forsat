@@ -34,6 +34,9 @@ jobs:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD || secrets.DB_PASSWORD }}
           JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
           OTP_PEPPER: ${{ secrets.OTP_PEPPER }}
+          ADMIN_LOGIN_EMAIL: ${{ secrets.ADMIN_LOGIN_EMAIL }}
+          ADMIN_BOOTSTRAP_PASSWORD: ${{ secrets.ADMIN_BOOTSTRAP_PASSWORD }}
+          ADMIN_TOTP_ENCRYPTION_KEY: ${{ secrets.ADMIN_TOTP_ENCRYPTION_KEY }}
         run: |
           set -euo pipefail
           : "${SERVER_HOST:?Missing server host secret}"
@@ -42,6 +45,17 @@ jobs:
           : "${POSTGRES_PASSWORD:?Missing PostgreSQL password secret}"
           : "${JWT_SECRET_KEY:?Missing JWT_SECRET_KEY secret}"
           : "${OTP_PEPPER:?Missing OTP_PEPPER secret}"
+          : "${ADMIN_LOGIN_EMAIL:?Missing ADMIN_LOGIN_EMAIL secret}"
+          : "${ADMIN_BOOTSTRAP_PASSWORD:?Missing ADMIN_BOOTSTRAP_PASSWORD secret}"
+          : "${ADMIN_TOTP_ENCRYPTION_KEY:?Missing ADMIN_TOTP_ENCRYPTION_KEY secret}"
+          if [[ ! "$ADMIN_LOGIN_EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]]; then
+            echo "::error::ADMIN_LOGIN_EMAIL must be a valid email address."
+            exit 1
+          fi
+          if [[ ${#ADMIN_BOOTSTRAP_PASSWORD} -lt 12 || ${#ADMIN_BOOTSTRAP_PASSWORD} -gt 72 ]]; then
+            echo "::error::ADMIN_BOOTSTRAP_PASSWORD must be between 12 and 72 characters."
+            exit 1
+          fi
           if [[ ! "$POSTGRES_PASSWORD" =~ ^[A-Za-z0-9_-]{24,}$ ]]; then
             echo "::error::POSTGRES_PASSWORD must be at least 24 URL-safe characters (letters, digits, _ or -)."
             exit 1
@@ -61,6 +75,9 @@ jobs:
           KAVENEGAR_OTP_TEMPLATE: ${{ secrets.KAVENEGAR_OTP_TEMPLATE }}
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
           FORSAT_ADMIN_PHONE: ${{ secrets.FORSAT_ADMIN_PHONE }}
+          ADMIN_LOGIN_EMAIL: ${{ secrets.ADMIN_LOGIN_EMAIL }}
+          ADMIN_BOOTSTRAP_PASSWORD: ${{ secrets.ADMIN_BOOTSTRAP_PASSWORD }}
+          ADMIN_TOTP_ENCRYPTION_KEY: ${{ secrets.ADMIN_TOTP_ENCRYPTION_KEY }}
         run: |
           set -euo pipefail
           install -m 700 -d "$HOME/.ssh"
@@ -75,6 +92,9 @@ jobs:
             printf 'KAVENEGAR_OTP_TEMPLATE=%s\n' "$KAVENEGAR_OTP_TEMPLATE"
             printf 'AI_API_KEY=%s\n' "$AI_API_KEY"
             printf 'FORSAT_ADMIN_PHONE=%s\n' "$FORSAT_ADMIN_PHONE"
+            printf 'ADMIN_LOGIN_EMAIL=%s\n' "$ADMIN_LOGIN_EMAIL"
+            printf 'ADMIN_BOOTSTRAP_PASSWORD=%s\n' "$ADMIN_BOOTSTRAP_PASSWORD"
+            printf 'ADMIN_TOTP_ENCRYPTION_KEY=%s\n' "$ADMIN_TOTP_ENCRYPTION_KEY"
             printf 'ENVIRONMENT=production\nOTP_DEBUG_RESPONSE=false\nMEDIA_ROOT=/app/media\n'
           } > "$RUNNER_TEMP/forsat.env"
           chmod 600 "$RUNNER_TEMP/forsat.env"
