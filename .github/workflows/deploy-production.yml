@@ -100,9 +100,21 @@ jobs:
           docker pull python:3.12-slim
           docker pull node:22-alpine
           docker pull nginx:1.27-alpine
+
+          archive="$RUNNER_TEMP/forsat-images-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz"
+          remote_archive="/tmp/forsat-images-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz"
           docker save postgis/postgis:16-3.4 redis:7-alpine python:3.12-slim node:22-alpine nginx:1.27-alpine |
-            gzip -1 |
-            ssh -i "$HOME/.ssh/forsat_deploy" -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" 'gunzip | docker load'
+            gzip -1 > "$archive"
+          ls -lh "$archive"
+
+          scp -i "$HOME/.ssh/forsat_deploy" -P "$SERVER_PORT" \
+            -o ServerAliveInterval=30 -o ServerAliveCountMax=10 -o TCPKeepAlive=yes \
+            "$archive" "$SERVER_USER@$SERVER_HOST:$remote_archive"
+
+          ssh -i "$HOME/.ssh/forsat_deploy" -p "$SERVER_PORT" \
+            -o ServerAliveInterval=30 -o ServerAliveCountMax=10 -o TCPKeepAlive=yes \
+            "$SERVER_USER@$SERVER_HOST" \
+            "set -euo pipefail; archive='$remote_archive'; trap 'rm -f \"\$archive\"' EXIT; gzip -dc \"\$archive\" | docker load"
 
       - name: Deploy isolated Forsat stack
         shell: bash
@@ -134,4 +146,4 @@ jobs:
       - name: Cleanup runner secrets
         if: always()
         run: |
-          rm -f "$HOME/.ssh/forsat_deploy" "$RUNNER_TEMP/forsat.env"
+          rm -f "$HOME/.ssh/forsat_deploy" "$RUNNER_TEMP/forsat.env" "$RUNNER_TEMP"/forsat-images-*.tar.gz
