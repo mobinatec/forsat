@@ -102,6 +102,7 @@ class Order(Base):
             "status IN ('draft', 'open', 'quoted', 'accepted', 'in_progress', 'completed', 'cancelled', 'disputed')",
             name="ck_orders_status",
         ),
+        CheckConstraint("request_mode IN ('marketplace', 'immediate', 'selected', 'scheduled')", name="ck_orders_request_mode"),
         CheckConstraint("agreed_price_rial IS NULL OR agreed_price_rial >= 0", name="ck_orders_price_nonnegative"),
     )
 
@@ -109,6 +110,9 @@ class Order(Base):
     customer_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), index=True)
     category_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("categories.id"), index=True)
     service_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("services.id"), nullable=True)
+    request_mode: Mapped[str] = mapped_column(String(24), default="marketplace", server_default="marketplace", nullable=False)
+    target_provider_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("provider_profiles.id"), nullable=True, index=True)
+    assigned_provider_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("provider_profiles.id"), nullable=True, index=True)
     title: Mapped[str] = mapped_column(String(180), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(24), default="open", nullable=False)
