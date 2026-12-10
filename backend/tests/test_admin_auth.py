@@ -51,8 +51,11 @@ def test_admin_email_password_login_and_customer_otp_route_is_separate(monkeypat
             assert next_login.status_code == 200 and next_login.json()["mfa_required"] is True
             rejected = client.post("/api/v1/admin-auth/mfa/verify", json={"token": next_login.json()["challenge_token"], "code": "000000"})
             assert rejected.status_code == 401
-            verified = client.post("/api/v1/admin-auth/mfa/verify", json={"token": next_login.json()["challenge_token"], "code": pyotp.TOTP(secret).now()})
+            login_code = pyotp.TOTP(secret).now()
+            verified = client.post("/api/v1/admin-auth/mfa/verify", json={"token": next_login.json()["challenge_token"], "code": login_code})
             assert verified.status_code == 200 and verified.json()["access_token"]
+            replayed = client.post("/api/v1/admin-auth/mfa/verify", json={"token": next_login.json()["challenge_token"], "code": login_code})
+            assert replayed.status_code == 401
     finally:
         app.dependency_overrides.clear()
         db.close()
