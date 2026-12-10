@@ -128,3 +128,10 @@ class ProviderReviewRead(BaseModel):
     rating: int
     comment: str
     created_at: datetime
+
+
+
+class PortfolioItemUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=2, max_length=180)
+    description: str | None = Field(default=None, max_length=4000)
+    category: str | None = Field(default=None, min_length=2, max_length=80)
