@@ -15,11 +15,30 @@ class ForsatApp extends StatelessWidget {
     locale: const Locale('fa'), supportedLocales: const [Locale('fa'), Locale('en')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: ThemeData(
-      useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF176B5B)),
-      scaffoldBackgroundColor: const Color(0xFFF7F8F7),
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF087F72), brightness: Brightness.light),
+      scaffoldBackgroundColor: const Color(0xFFF4F7F6),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Color(0xFFF4F7F6), foregroundColor: Color(0xFF153A36),
+        elevation: 0, centerTitle: false,
+      ),
+      cardTheme: CardThemeData(
+        color: Colors.white, elevation: 0, margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22),
+          side: const BorderSide(color: Color(0xFFE7EEEB))),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: Colors.white, indicatorColor: const Color(0xFFD8F3EC),
+        labelTextStyle: WidgetStateProperty.all(const TextStyle(fontWeight: FontWeight.w600)),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true, fillColor: Colors.white,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: Color(0xFFE5ECE9))),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: Color(0xFF087F72), width: 1.5)),
       ),
     ),
     home: const Directionality(textDirection: TextDirection.rtl, child: AuthGate()),
@@ -195,7 +214,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _createOrder(Map<String, dynamic> service) async {
-    if (!widget.signedIn) { final loggedIn = await widget.onRequireAuth(); if (!loggedIn) return; }
     final cat = service['category_id']?.toString();
     if (cat == null) return;
     final title = TextEditingController(text: 'درخواست ${service["title"] ?? "خدمت"}');
@@ -218,6 +236,10 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (ok == true) {
+      if (!widget.signedIn) {
+        final loggedIn = await widget.onRequireAuth();
+        if (!loggedIn) { title.dispose(); description.dispose(); return; }
+      }
       try {
         await widget.api.createOrder(categoryId: cat, serviceId: service['id']?.toString(),
           title: title.text.trim(), description: description.text);
@@ -255,48 +277,210 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _catalog() => RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(16), children: [
-    Text('چه خدمتی نیاز داری؟', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
-    const SizedBox(height: 6), const Text('متخصص مناسب را پیدا کن و درخواستت را ثبت کن.', style: TextStyle(color: Colors.black54)),
-    const SizedBox(height: 18),
-    TextField(textInputAction: TextInputAction.search,
-      onSubmitted: (value) async { search = value; await _load(); },
-      decoration: InputDecoration(hintText: 'جست‌وجوی خدمات...', prefixIcon: const Icon(Icons.search),
-        suffixIcon: IconButton(icon: const Icon(Icons.close), onPressed: () async { search = ''; await _load(); }))),
-    const SizedBox(height: 14),
-    SizedBox(height: 42, child: ListView(scrollDirection: Axis.horizontal, children: [
-      Padding(padding: const EdgeInsets.only(left: 8), child: ChoiceChip(label: const Text('همه'),
-        selected: categoryId == null, onSelected: (_) async { categoryId = null; await _load(); })),
-      ...categories.map((item) {
-        final map = Map<String, dynamic>.from(item as Map); final id = map['id'].toString();
-        return Padding(padding: const EdgeInsets.only(left: 8), child: ChoiceChip(label: Text(map['title']?.toString() ?? ''),
-          selected: categoryId == id, onSelected: (_) async { categoryId = id; await _load(); }));
-      }),
-    ])),
-    const SizedBox(height: 18),
-    if (services.isEmpty) const Padding(padding: EdgeInsets.all(28), child: Center(child: Text('فعلاً خدمتی برای نمایش وجود ندارد.'))),
-    ...services.map((item) {
-      final service = Map<String, dynamic>.from(item as Map);
-      final rawPrice = service['base_price_rial'];
-      final price = rawPrice == null ? 'توافقی' : '${(int.tryParse(rawPrice.toString()) ?? 0) ~/ 10} تومان';
-      return Card(margin: const EdgeInsets.only(bottom: 12), child: Padding(padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            CircleAvatar(backgroundColor: Theme.of(context).colorScheme.primaryContainer, child: const Icon(Icons.handyman_outlined)),
-            const SizedBox(width: 12),
-            Expanded(child: Text(service['title']?.toString() ?? 'خدمت', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
-            Text(price, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
+  Widget _catalog() => RefreshIndicator(
+    onRefresh: _load,
+    child: ListView(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF075E54), Color(0xFF119B83), Color(0xFF45B99A)],
+              begin: Alignment.topRight, end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(28),
+            boxShadow: [BoxShadow(color: const Color(0xFF087F72).withOpacity(.18),
+              blurRadius: 24, offset: const Offset(0, 12))],
+          ),
+          child: Stack(children: [
+            Positioned(left: -12, top: -18, child: Icon(Icons.auto_awesome,
+              size: 112, color: Colors.white.withOpacity(.08))),
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Container(width: 38, height: 38,
+                  decoration: BoxDecoration(color: Colors.white.withOpacity(.18),
+                    borderRadius: BorderRadius.circular(13)),
+                  child: const Icon(Icons.bolt_rounded, color: Colors.white)),
+                const SizedBox(width: 10),
+                const Text('فرصت؛ کارِ درست، آدمِ درست',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+              ]),
+              const SizedBox(height: 22),
+              const Text('چه کاری برات انجام بدیم؟',
+                style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 7),
+              Text('خدمات موردنیازت رو پیدا کن و با خیال راحت سفارش بده.',
+                style: TextStyle(color: Colors.white.withOpacity(.88), height: 1.6)),
+              const SizedBox(height: 18),
+              TextField(
+                textInputAction: TextInputAction.search,
+                onSubmitted: (value) async { search = value; await _load(); },
+                decoration: InputDecoration(
+                  hintText: 'مثلاً تعمیر کولر، نظافت منزل...',
+                  prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF087F72)),
+                  suffixIcon: IconButton(icon: const Icon(Icons.tune_rounded),
+                    onPressed: () => _showSearchHint()),
+                  filled: true, fillColor: Colors.white,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(17), borderSide: BorderSide.none),
+                ),
+              ),
+            ]),
           ]),
-          if ((service['description'] ?? '').toString().isNotEmpty) ...[
-            const SizedBox(height: 10), Text(service['description'].toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
-          ],
-          const SizedBox(height: 12),
-          Align(alignment: Alignment.centerLeft, child: FilledButton.tonalIcon(
-            onPressed: () => _createOrder(service), icon: const Icon(Icons.add), label: const Text('ثبت درخواست'))),
+        ),
+        const SizedBox(height: 22),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text('دسته‌بندی خدمات', style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w900, color: const Color(0xFF173B36))),
+          TextButton(onPressed: () { setState(() => categoryId = null); _load(); },
+            child: const Text('مشاهده همه')),
         ]),
-      ));
-    }),
-  ]));
+        const SizedBox(height: 10),
+        if (categories.isEmpty)
+          const Text('دسته‌بندی‌ها پس از دریافت از سرور نمایش داده می‌شوند.',
+            style: TextStyle(color: Colors.black54))
+        else
+          GridView.builder(
+            shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+            itemCount: categories.length > 8 ? 8 : categories.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 4, mainAxisSpacing: 12, crossAxisSpacing: 10, childAspectRatio: .92),
+            itemBuilder: (context, index) {
+              final item = Map<String, dynamic>.from(categories[index] as Map);
+              final id = item['id'].toString();
+              final colors = const [Color(0xFFE4F5EF), Color(0xFFFFF0DC), Color(0xFFEAEAFF),
+                Color(0xFFFFE9E8), Color(0xFFE3F1FF), Color(0xFFF5E9FF), Color(0xFFE9F5D9), Color(0xFFFFF0F5)];
+              final icons = const [Icons.home_repair_service_rounded, Icons.cleaning_services_rounded,
+                Icons.electrical_services_rounded, Icons.plumbing_rounded, Icons.local_shipping_rounded,
+                Icons.computer_rounded, Icons.spa_rounded, Icons.more_horiz_rounded];
+              return InkWell(
+                borderRadius: BorderRadius.circular(19),
+                onTap: () async { setState(() => categoryId = id); await _load(); },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 10),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(19),
+                    border: Border.all(color: const Color(0xFFE8EFEC))),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Container(width: 42, height: 42,
+                      decoration: BoxDecoration(color: colors[index % colors.length], borderRadius: BorderRadius.circular(15)),
+                      child: Icon(icons[index % icons.length], color: const Color(0xFF176B5B), size: 23)),
+                    const SizedBox(height: 7),
+                    Text(item['title']?.toString() ?? 'خدمات', maxLines: 2,
+                      overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+              );
+            },
+          ),
+        const SizedBox(height: 22),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text(categoryId == null ? 'خدمات پیشنهادی' : 'خدمات این دسته',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900,
+              color: const Color(0xFF173B36))),
+          if (categoryId != null) TextButton(onPressed: () async {
+            setState(() => categoryId = null); await _load();
+          }, child: const Text('پاک‌کردن فیلتر')),
+        ]),
+        const SizedBox(height: 10),
+        if (services.isEmpty)
+          Container(padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+            child: const Column(children: [
+              Icon(Icons.search_off_rounded, size: 38, color: Color(0xFF8BA29B)),
+              SizedBox(height: 8), Text('فعلاً خدمتی برای نمایش وجود ندارد.'),
+            ]))
+        else
+          ...services.map((item) {
+            final service = Map<String, dynamic>.from(item as Map);
+            final rawPrice = service['base_price_rial'];
+            final price = rawPrice == null ? 'پس از بررسی' :
+              '${(int.tryParse(rawPrice.toString()) ?? 0) ~/ 10} تومان';
+            final fixed = service['pricing_mode'] == 'fixed';
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: const Color(0xFFE7EEEB))),
+              child: Padding(padding: const EdgeInsets.all(15),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    Container(width: 54, height: 54,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFFDDF4EC), Color(0xFFE8F0FF)]),
+                        borderRadius: BorderRadius.circular(17)),
+                      child: const Icon(Icons.home_repair_service_rounded, color: Color(0xFF087F72), size: 27)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(service['title']?.toString() ?? 'خدمت',
+                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                      const SizedBox(height: 5),
+                      Row(children: [
+                        Icon(Icons.verified_user_outlined, size: 14, color: Colors.teal.shade600),
+                        const SizedBox(width: 4),
+                        Text('ارائه توسط متخصصان فرصت',
+                          style: TextStyle(fontSize: 11, color: Colors.blueGrey.shade500)),
+                      ]),
+                    ])),
+                    Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(color: fixed ? const Color(0xFFE5F6EF) : const Color(0xFFFFF2DF),
+                        borderRadius: BorderRadius.circular(12)),
+                      child: Text(fixed ? 'قیمت ثابت' : 'برآوردی',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800,
+                          color: fixed ? const Color(0xFF087F72) : const Color(0xFF9A641D)))),
+                  ]),
+                  if ((service['description'] ?? '').toString().isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(service['description'].toString(), maxLines: 2,
+                      overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.blueGrey.shade600, height: 1.45)),
+                  ],
+                  const SizedBox(height: 14),
+                  Row(children: [
+                    const Icon(Icons.payments_outlined, size: 17, color: Color(0xFF087F72)),
+                    const SizedBox(width: 6),
+                    const Text('هزینه: ', style: TextStyle(color: Colors.black54, fontSize: 12)),
+                    Expanded(child: Text(price, style: const TextStyle(fontWeight: FontWeight.w900,
+                      color: Color(0xFF087F72), fontSize: 13))),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF087F72), foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                      onPressed: () => _createOrder(service),
+                      icon: const Icon(Icons.arrow_back_rounded, size: 17),
+                      label: const Text('ثبت درخواست'),
+                    ),
+                  ]),
+                ]),
+              ),
+            );
+          }),
+        const SizedBox(height: 8),
+        Container(padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: const Color(0xFFE8F3FF), borderRadius: BorderRadius.circular(20)),
+          child: const Row(children: [
+            Icon(Icons.shield_moon_outlined, color: Color(0xFF356B9A), size: 27),
+            SizedBox(width: 12),
+            Expanded(child: Text('قیمت و شرایط سفارش پیش از نهایی‌کردن به شما نمایش داده می‌شود.',
+              style: TextStyle(color: Color(0xFF315C7C), height: 1.5, fontWeight: FontWeight.w600))),
+          ])),
+      ],
+    ),
+  );
+
+  void _showSearchHint() {
+    showModalBottomSheet<void>(context: context, builder: (context) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: SafeArea(child: Padding(padding: const EdgeInsets.all(22),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('جست‌وجوی خدمات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          const Text('نام خدمت یا تخصص موردنیازت را بنویس و دکمه جست‌وجو را بزن.'),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: () => Navigator.pop(context), child: const Text('متوجه شدم')),
+        ]),
+      )),
+    ));
+  }
 
   Widget _orders() => !widget.signedIn ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.lock_outline, size: 42), const SizedBox(height: 12), const Text('برای مشاهده درخواست‌ها وارد حساب شو.'), const SizedBox(height: 12), FilledButton(onPressed: widget.onRequireAuth, child: const Text('ورود به حساب'))])) : RefreshIndicator(onRefresh: _load,
     child: orders.isEmpty
