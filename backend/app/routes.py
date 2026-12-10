@@ -82,8 +82,9 @@ def list_incoming_provider_orders(db: Session = Depends(get_db), current_user: U
     ).exists()
     return db.scalars(
         select(Order).where(
-            Order.status == "open",
+            Order.status.in_(["open", "quoted"]),
             eligible_service,
+            ~select(Quote.id).where(Quote.order_id == Order.id, Quote.provider_id == provider.id).exists(),
             ((Order.request_mode == "immediate") & (Order.target_provider_id.is_(None)))
             | ((Order.request_mode == "marketplace") & (Order.target_provider_id.is_(None)))
             | ((Order.request_mode.in_(["selected", "scheduled"])) & (Order.target_provider_id == provider.id))
