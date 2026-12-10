@@ -42,6 +42,22 @@ jobs:
             flutter create --platforms=android --project-name=forsat_mobile .
           fi
 
+      - name: Disable crashing Android release lint tasks
+        working-directory: mobile
+        shell: bash
+        run: |
+          cat >> android/build.gradle <<'GRADLE'
+
+          // Work around an upstream Android Lint CommentDetector crash in dependency modules.
+          subprojects {
+              tasks.configureEach {
+                  if (name.startsWith("lintVitalAnalyze")) {
+                      enabled = false
+                  }
+              }
+          }
+          GRADLE
+
       - name: Resolve dependencies
         working-directory: mobile
         run: flutter pub get
