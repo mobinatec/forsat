@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api.dart';
@@ -226,6 +227,28 @@ class _LoginScreenState extends State<LoginScreen> {
 }
 
 
+class PortfolioVideoPlayer extends StatefulWidget {
+  const PortfolioVideoPlayer({super.key, required this.url});
+  final Uri url;
+  @override
+  State<PortfolioVideoPlayer> createState() => _PortfolioVideoPlayerState();
+}
+
+class _PortfolioVideoPlayerState extends State<PortfolioVideoPlayer> {
+  late final VideoPlayerController controller;
+  @override
+  void initState() { super.initState(); controller = VideoPlayerController.networkUrl(widget.url)..initialize().then((_) { if (mounted) setState(() {}); }); }
+  @override
+  void dispose() { controller.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => controller.value.isInitialized
+    ? AspectRatio(aspectRatio: controller.value.aspectRatio, child: Stack(alignment: Alignment.center, children: [
+        VideoPlayer(controller),
+        IconButton.filled(onPressed: () { setState(() { controller.value.isPlaying ? controller.pause() : controller.play(); }); }, icon: Icon(controller.value.isPlaying ? Icons.pause : Icons.play_arrow), iconSize: 36),
+      ]))
+    : const SizedBox(height: 180, child: Center(child: CircularProgressIndicator()));
+}
+
 class ProviderPortfolioScreen extends StatefulWidget {
   const ProviderPortfolioScreen({super.key, required this.api});
   final ForsatApi api;
@@ -302,6 +325,27 @@ class _ProviderPortfolioScreenState extends State<ProviderPortfolioScreen> {
     } finally { if (mounted) setState(() => busy = false); }
   }
 
+  Future<void> editItem(Map<String, dynamic> item) async {
+    final title = TextEditingController(text: item['title']?.toString() ?? '');
+    final category = TextEditingController(text: item['category']?.toString() ?? '');
+    final description = TextEditingController(text: item['description']?.toString() ?? '');
+    final saved = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: const Text('ویرایش نمونه‌کار'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: title, decoration: const InputDecoration(labelText: 'عنوان')),
+        TextField(controller: category, decoration: const InputDecoration(labelText: 'دسته‌بندی')),
+        TextField(controller: description, maxLines: 3, decoration: const InputDecoration(labelText: 'توضیحات')),
+      ]),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('انصراف')),
+        FilledButton(onPressed: () => Navigator.pop(context, title.text.trim().length >= 2 && category.text.trim().length >= 2), child: const Text('ذخیره'))],
+    ));
+    if (saved == true) {
+      try { await widget.api.updatePortfolioItem(item['id'].toString(), title: title.text.trim(), category: category.text.trim(), description: description.text.trim()); reload(); }
+      on ApiException catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message))); }
+    }
+    title.dispose(); category.dispose(); description.dispose();
+  }
+
   Future<void> deleteItem(Map<String, dynamic> item) async {
     final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
       title: const Text('حذف نمونه‌کار'), content: Text('«${item['title']}» حذف شود؟'),
@@ -329,7 +373,8 @@ class _ProviderPortfolioScreenState extends State<ProviderPortfolioScreen> {
           return Card(margin: const EdgeInsets.only(bottom: 10), child: ListTile(
             leading: isImage ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(url.toString(), width: 58, height: 58, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image))) : const Icon(Icons.play_circle_outline, size: 38),
             title: Text(item['title']?.toString() ?? 'پروژه'), subtitle: Text('${item['category']} · ${isImage ? 'عکس' : 'ویدئو'}'),
-            trailing: IconButton(onPressed: () => deleteItem(item), icon: const Icon(Icons.delete_outline, color: Colors.redAccent)),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [IconButton(onPressed: () => editItem(item), icon: const Icon(Icons.edit_outlined)), IconButton(onPressed: () => deleteItem(item), icon: const Icon(Icons.delete_outline, color: Colors.redAccent))]),
+            onTap: !isImage ? () => showDialog<void>(context: context, builder: (context) => Dialog(child: Padding(padding: const EdgeInsets.all(12), child: PortfolioVideoPlayer(url: url)))) : null,
           ));
         }).toList()));
       },
@@ -418,6 +463,7 @@ class _ProviderInquiryScreenState extends State<ProviderInquiryScreen> {
               leading: isImage ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(uri.toString(), width: 56, height: 56, fit: BoxFit.cover)) : const Icon(Icons.play_circle_outline, size: 34),
               title: Text(item['title']?.toString() ?? 'پروژه'),
               subtitle: Text('${item['category']} · ${item['description'] ?? ''}'),
+              onTap: !isImage ? () => showDialog<void>(context: context, builder: (context) => Dialog(child: Padding(padding: const EdgeInsets.all(12), child: PortfolioVideoPlayer(url: uri)))) : null,
             ));
           })),
           const SizedBox(height: 18),
