@@ -611,6 +611,7 @@ def test_immediate_order_can_be_claimed_once_and_completed(client, db_session, c
     assert assigned.json()["status"] == "open"
     assert assigned.json()["assigned_provider_id"] == str(profile.id)
     assert client.post(f"/api/v1/orders/{order_id}/accept").status_code == 409
+    assert client.post(f"/api/v1/orders/{order_id}/start").status_code == 409
     quote = client.post(f"/api/v1/orders/{order_id}/quotes", json={
         "price_rial": 950000, "message": "پس از بررسی نهایی، قیمت قطعی اعلام شد."
     })
