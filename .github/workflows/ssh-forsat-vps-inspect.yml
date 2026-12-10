@@ -43,7 +43,27 @@ jobs:
           fi
           if [[ "$port" == "22" ]]; then host_alias="$VPS_HOST"; else host_alias="[$VPS_HOST]:$port"; fi
           awk -v host="$host_alias" 'NF >= 3 && $1 !~ /^#/ && $1 !~ /^@/ { print host, $2, $3 }' ~/.ssh/known_hosts >> ~/.ssh/known_hosts
-          ssh -i ~/.ssh/key -p "$port" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
+          target_host="$VPS_HOST"
+          if ! getent ahostsv4 "$VPS_HOST" >/dev/null 2>&1; then
+            echo "System DNS failed; querying Cloudflare DNS-over-HTTPS"
+            target_host="$(python3 - "$VPS_HOST" <<'PY'
+          import json, sys, urllib.request
+          name = sys.argv[1]
+          req = urllib.request.Request(
+              "https://cloudflare-dns.com/dns-query?name=" + name + "&type=A",
+              headers={"accept": "application/dns-json", "user-agent": "forsat-ci"}
+          )
+          with urllib.request.urlopen(req, timeout=12) as response:
+              data = json.load(response)
+          answers = [a["data"] for a in data.get("Answer", []) if a.get("type") == 1]
+          if not answers:
+              raise SystemExit("No public IPv4 A record found for VPS hostname")
+          print(answers[0])
+          PY
+            )"
+          fi
+          echo "Connecting to VPS using resolved address"
+          ssh -i ~/.ssh/key -p "$port" -o HostKeyAlias="$host_alias" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "$VPS_USER@$target_host" 'bash -s' <<'REMOTE'
           set +e
           echo "=== HOST ==="
           hostname
