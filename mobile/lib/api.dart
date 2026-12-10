@@ -113,6 +113,15 @@ class ForsatApi {
     });
   }
 
+  Future<List<dynamic>> orderQuotes(String orderId) async {
+    final result = await get('/api/v1/orders/$orderId/quotes', authenticated: true);
+    return result['data'] is List ? result['data'] as List : const [];
+  }
+
+  Future<void> acceptOrderQuote(String orderId, String quoteId) async {
+    await post('/api/v1/orders/$orderId/quotes/$quoteId/accept', authenticated: true);
+  }
+
   Future<Map<String, dynamic>> createProviderProfile({required String headline, String? bio}) async =>
       post('/api/v1/providers/me', authenticated: true, body: {
         'headline': headline,
