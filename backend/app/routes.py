@@ -64,6 +64,20 @@ def list_my_orders(
     ).all()
 
 
+@router.get("/provider/orders/incoming")
+def list_incoming_provider_orders(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if provider is None:
+        raise HTTPException(status_code=403, detail="A provider profile is required.")
+    return db.scalars(
+        select(Order).where(
+            Order.status == "open",
+            ((Order.request_mode == "immediate") & (Order.target_provider_id.is_(None)))
+            | ((Order.request_mode == "selected") & (Order.target_provider_id == provider.id))
+        ).order_by(Order.created_at.asc()).limit(100)
+    ).all()
+
+
 @router.post("/orders/{order_id}/accept", response_model=OrderRead)
 def accept_immediate_order(order_id: UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Lock the order row so exactly one eligible specialist can win acceptance."""
