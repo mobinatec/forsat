@@ -96,7 +96,6 @@ def main():
                     sort_order=child_order,
                 )
         db.commit()
-        total = db.scalar(select(Category).where(Category.is_active.is_(True)).count()) if False else len(CATALOG)
         print(f"Forsat catalog seeded: {len(CATALOG)} parent categories and "
               f"{sum(len(children) for _, children in CATALOG.values())} subcategories.")
 
