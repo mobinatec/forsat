@@ -1,0 +1,47 @@
+name: Forsat Android APK
+
+on:
+  push:
+    branches: ["main", "codex/android-release-build", "codex/guest-first-complete-app"]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Android project
+        working-directory: mobile
+        run: flutter create --platforms android --org ir.mobinatec --project-name forsat_mobile .
+      - name: Add internet permission for release builds
+        working-directory: mobile
+        run: sed -i '/<application/i\\    <uses-permission android:name="android.permission.INTERNET" />' android/app/src/main/AndroidManifest.xml
+      - name: Add location permissions
+        working-directory: mobile
+        run: |
+          sed -i '/<uses-permission android:name="android.permission.INTERNET" \/>/a\    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />' android/app/src/main/AndroidManifest.xml
+      - name: Install dependencies
+        working-directory: mobile
+        run: flutter pub get
+      - name: Build release APK
+        working-directory: mobile
+        run: flutter build apk --release --dart-define=API_BASE_URL=https://forsat.mobinatec.ir
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Forsat-Android-APK
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 30

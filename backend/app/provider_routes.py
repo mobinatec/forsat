@@ -1,0 +1,386 @@
+from pathlib import Path
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session
+
+from app.core import settings
+from app.db import get_db
+from app.models import Category, Order, PortfolioItem, ProviderProfile, ProviderReview, Quote, Service, User
+from app.schemas import (
+    ProviderAvailabilityUpdate, PortfolioItemUpdate, ProviderProfileCreate, ProviderProfileRead, ProviderReviewCreate, ProviderReviewRead, ServiceCreate, ServiceRead, ServiceStatusUpdate,
+)
+from app.security import get_current_user
+
+router = APIRouter(prefix="/api/v1", tags=["providers-and-services"])
+
+
+@router.post("/providers/me", response_model=ProviderProfileRead, status_code=status.HTTP_201_CREATED)
+def create_provider_profile(
+    payload: ProviderProfileCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    existing = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="Provider profile already exists.")
+    profile = ProviderProfile(
+        user_id=current_user.id,
+        headline=payload.headline,
+        bio=payload.bio,
+    )
+    current_user.role = "provider"
+    db.add(profile)
+    db.commit()
+    db.refresh(profile)
+    return profile
+
+
+@router.get("/providers/me", response_model=ProviderProfileRead)
+def get_provider_profile(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    profile = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Provider profile not found.")
+    return profile
+
+
+@router.patch("/providers/me/availability", response_model=ProviderProfileRead)
+def update_provider_availability(
+    payload: ProviderAvailabilityUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    profile = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Provider profile not found.")
+    profile.is_accepting_orders = payload.is_accepting_orders
+    db.commit()
+    db.refresh(profile)
+    return profile
+
+
+@router.post("/services", response_model=ServiceRead, status_code=status.HTTP_201_CREATED)
+def create_service(
+    payload: ServiceCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if provider is None or not provider.is_accepting_orders:
+        raise HTTPException(status_code=403, detail="An active provider profile is required.")
+    category = db.get(Category, payload.category_id)
+    if category is None or not category.is_active:
+        raise HTTPException(status_code=404, detail="Active category not found.")
+    if payload.pricing_mode == "quote" and payload.base_price_rial is not None:
+        raise HTTPException(status_code=422, detail="Quote-based services cannot set a base price.")
+    if payload.pricing_mode != "quote" and payload.base_price_rial is None:
+        raise HTTPException(status_code=422, detail="This pricing mode requires a base price.")
+    service = Service(
+        provider_id=provider.id,
+        category_id=category.id,
+        title=payload.title,
+        description=payload.description,
+        pricing_mode=payload.pricing_mode,
+        base_price_rial=payload.base_price_rial,
+    )
+    db.add(service)
+    db.commit()
+    db.refresh(service)
+    return service
+
+
+@router.get("/services")
+def list_services(
+    category_id: UUID | None = None,
+    pricing_mode: str | None = Query(default=None, pattern=r"^(fixed|quote|hourly|project)$"),
+    q: str | None = Query(default=None, min_length=2, max_length=100),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    filters = [Service.is_active.is_(True), ProviderProfile.is_accepting_orders.is_(True)]
+    if category_id is not None:
+        filters.append(Service.category_id == category_id)
+    if pricing_mode is not None:
+        filters.append(Service.pricing_mode == pricing_mode)
+    if q is not None:
+        term = f"%{q.strip()}%"
+        filters.append(or_(Service.title.ilike(term), Service.description.ilike(term)))
+
+    total = db.scalar(
+        select(func.count(Service.id))
+        .join(ProviderProfile, ProviderProfile.id == Service.provider_id)
+        .where(*filters)
+    ) or 0
+    items = db.scalars(
+        select(Service)
+        .join(ProviderProfile, ProviderProfile.id == Service.provider_id)
+        .where(*filters)
+        .order_by(Service.created_at.desc(), Service.title)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return {
+        "items": [ServiceRead.model_validate(item).model_dump(mode="json") for item in items],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }
+
+
+
+@router.patch("/services/{service_id}/status", response_model=ServiceRead)
+def update_service_status(
+    service_id: UUID,
+    payload: ServiceStatusUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if provider is None:
+        raise HTTPException(status_code=403, detail="A provider profile is required.")
+    service = db.get(Service, service_id)
+    if service is None:
+        raise HTTPException(status_code=404, detail="Service not found.")
+    if service.provider_id != provider.id:
+        raise HTTPException(status_code=403, detail="You can only manage your own services.")
+    service.is_active = payload.is_active
+    db.commit()
+    db.refresh(service)
+    return service
+
+
+@router.get("/providers/{provider_id}/public")
+def get_public_provider_profile(
+    provider_id: UUID,
+    db: Session = Depends(get_db),
+):
+    profile = db.get(ProviderProfile, provider_id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Provider not found.")
+    user = db.get(User, profile.user_id)
+    services = db.scalars(
+        select(Service).where(Service.provider_id == profile.id, Service.is_active.is_(True))
+        .order_by(Service.created_at.desc())
+    ).all()
+    review_count = db.scalar(
+        select(func.count(ProviderReview.id)).where(ProviderReview.provider_id == profile.id)
+    ) or 0
+    average_rating = db.scalar(
+        select(func.avg(ProviderReview.rating)).where(ProviderReview.provider_id == profile.id)
+    )
+    completed_count = db.scalar(
+        select(func.count(Order.id))
+        .join(Quote, Quote.order_id == Order.id)
+        .where(Quote.provider_id == profile.id, Quote.status == "accepted", Order.status == "completed")
+    ) or 0
+    reviews = db.scalars(
+        select(ProviderReview).where(ProviderReview.provider_id == profile.id)
+        .order_by(ProviderReview.created_at.desc()).limit(20)
+    ).all()
+    return {
+        "id": str(profile.id),
+        "display_name": user.full_name or "متخصص فرصت",
+        "headline": profile.headline,
+        "bio": profile.bio,
+        "is_verified": profile.is_verified and profile.verification_status == "approved",
+        "verification_status": profile.verification_status,
+        "is_accepting_orders": profile.is_accepting_orders,
+        "member_since": profile.created_at,
+        "completed_orders": completed_count,
+        "review_count": review_count,
+        "average_rating": round(float(average_rating), 2) if average_rating is not None else None,
+        "customer_satisfaction_percent": round(
+            100 * (db.scalar(select(func.count(ProviderReview.id)).where(
+                ProviderReview.provider_id == profile.id, ProviderReview.rating >= 4
+            )) or 0) / review_count
+        ) if review_count else None,
+        "services": [ServiceRead.model_validate(item).model_dump(mode="json") for item in services],
+        "portfolio": [_portfolio_payload(item) for item in db.scalars(select(PortfolioItem).where(PortfolioItem.provider_id == profile.id).order_by(PortfolioItem.created_at.desc()).limit(60)).all()],
+        "reviews": [ProviderReviewRead.model_validate(item).model_dump(mode="json") for item in reviews],
+        "metrics_note": "آمار فقط از سفارش‌ها و نظرهای ثبت‌شده در فرصت محاسبه می‌شود.",
+    }
+
+
+@router.post("/orders/{order_id}/provider-review", response_model=ProviderReviewRead, status_code=status.HTTP_201_CREATED)
+def create_provider_review(
+    order_id: UUID,
+    payload: ProviderReviewCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    order = db.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    if order.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Only the customer can review this order.")
+    if order.status != "completed":
+        raise HTTPException(status_code=409, detail="Reviews are available only after order completion.")
+    accepted_quote = db.scalar(select(Quote).where(
+        Quote.order_id == order.id, Quote.status == "accepted"
+    ))
+    if accepted_quote is None:
+        raise HTTPException(status_code=409, detail="The completed order has no assigned provider.")
+    existing = db.scalar(select(ProviderReview).where(ProviderReview.order_id == order.id))
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="This order has already been reviewed.")
+    review = ProviderReview(
+        order_id=order.id,
+        provider_id=accepted_quote.provider_id,
+        customer_id=current_user.id,
+        rating=payload.rating,
+        comment=payload.comment.strip(),
+    )
+    db.add(review)
+    db.commit()
+    db.refresh(review)
+    return review
+
+
+
+_MAX_IMAGE_BYTES = 10 * 1024 * 1024
+_MAX_VIDEO_BYTES = 80 * 1024 * 1024
+_MAX_PORTFOLIO_ITEMS = 60
+
+
+def _portfolio_payload(item: PortfolioItem) -> dict:
+    return {
+        "id": str(item.id),
+        "title": item.title,
+        "description": item.description,
+        "category": item.category,
+        "media_type": item.media_type,
+        "mime_type": item.mime_type,
+        "file_size_bytes": item.file_size_bytes,
+        "url": f"/media/{item.file_name}",
+        "created_at": item.created_at,
+    }
+
+
+def _detect_portfolio_media(data: bytes) -> tuple[str, str] | None:
+    # Validate file signatures rather than trusting a browser-supplied MIME type.
+    if data.startswith(bytes([255, 216, 255])):
+        return ("image", "image/jpeg")
+    if data.startswith(bytes([137, 80, 78, 71, 13, 10, 26, 10])):
+        return ("image", "image/png")
+    if len(data) >= 12 and data.startswith(b"RIFF") and data[8:12] == b"WEBP":
+        return ("image", "image/webp")
+    if len(data) >= 12 and data[4:8] == b"ftyp":
+        return ("video", "video/mp4")
+    if data.startswith(bytes([26, 69, 223, 163])):
+        return ("video", "video/webm")
+    return None
+
+
+@router.get("/providers/me/portfolio")
+def list_my_portfolio(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if provider is None:
+        raise HTTPException(status_code=403, detail="A provider profile is required.")
+    items = db.scalars(
+        select(PortfolioItem).where(PortfolioItem.provider_id == provider.id)
+        .order_by(PortfolioItem.created_at.desc())
+    ).all()
+    return {"items": [_portfolio_payload(item) for item in items]}
+
+
+@router.post("/providers/me/portfolio", status_code=status.HTTP_201_CREATED)
+async def upload_portfolio_item(
+    title: str = Form(min_length=2, max_length=180),
+    category: str = Form(default="سایر", min_length=2, max_length=80),
+    description: str | None = Form(default=None, max_length=4000),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if provider is None:
+        raise HTTPException(status_code=403, detail="A provider profile is required.")
+    current_count = db.scalar(select(func.count(PortfolioItem.id)).where(PortfolioItem.provider_id == provider.id)) or 0
+    if current_count >= _MAX_PORTFOLIO_ITEMS:
+        raise HTTPException(status_code=409, detail="Portfolio item limit reached.")
+    data = await file.read(_MAX_VIDEO_BYTES + 1)
+    if not data:
+        raise HTTPException(status_code=422, detail="The uploaded file is empty.")
+    detected = _detect_portfolio_media(data)
+    if detected is None:
+        raise HTTPException(status_code=415, detail="Only JPEG, PNG, WebP, MP4 and WebM files are supported.")
+    media_type, mime_type = detected
+    limit = _MAX_IMAGE_BYTES if media_type == "image" else _MAX_VIDEO_BYTES
+    if len(data) > limit:
+        raise HTTPException(status_code=413, detail=f"File exceeds the {limit // (1024 * 1024)} MB limit.")
+    extension = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp",
+                 "video/mp4": ".mp4", "video/webm": ".webm"}[mime_type]
+    file_name = f"{uuid4().hex}{extension}"
+    media_root = Path(settings.media_root)
+    media_root.mkdir(parents=True, exist_ok=True)
+    target = media_root / file_name
+    try:
+        target.write_bytes(data)
+        item = PortfolioItem(
+            provider_id=provider.id,
+            title=title.strip(),
+            description=description.strip() if description and description.strip() else None,
+            category=category.strip(),
+            media_type=media_type,
+            file_name=file_name,
+            mime_type=mime_type,
+            file_size_bytes=len(data),
+        )
+        db.add(item)
+        db.commit()
+        db.refresh(item)
+    except Exception:
+        db.rollback()
+        target.unlink(missing_ok=True)
+        raise
+    finally:
+        await file.close()
+    return _portfolio_payload(item)
+
+
+@router.patch("/providers/me/portfolio/{item_id}")
+def update_portfolio_item(
+    item_id: UUID,
+    payload: PortfolioItemUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    item = db.get(PortfolioItem, item_id)
+    if provider is None or item is None:
+        raise HTTPException(status_code=404, detail="Portfolio item not found.")
+    if item.provider_id != provider.id:
+        raise HTTPException(status_code=403, detail="You can only manage your own portfolio.")
+    for field in ("title", "description", "category"):
+        value = getattr(payload, field)
+        if value is not None:
+            setattr(item, field, value.strip() if value else None)
+    db.commit()
+    db.refresh(item)
+    return _portfolio_payload(item)
+
+
+@router.delete("/providers/me/portfolio/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_portfolio_item(
+    item_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    item = db.get(PortfolioItem, item_id)
+    if provider is None or item is None:
+        raise HTTPException(status_code=404, detail="Portfolio item not found.")
+    if item.provider_id != provider.id:
+        raise HTTPException(status_code=403, detail="You can only manage your own portfolio.")
+    file_path = Path(settings.media_root) / item.file_name
+    db.delete(item)
+    db.commit()
+    file_path.unlink(missing_ok=True)

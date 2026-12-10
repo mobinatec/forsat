@@ -1,0 +1,181 @@
+import 'dart:convert';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+
+class ApiException implements Exception {
+  ApiException(this.message, {this.statusCode});
+  final String message;
+  final int? statusCode;
+  @override
+  String toString() => message;
+}
+
+class ForsatApi {
+  ForsatApi({String? baseUrl})
+      : baseUrl = (baseUrl ?? const String.fromEnvironment(
+          'API_BASE_URL', defaultValue: 'https://forsat.mobinatec.ir'))
+          .replaceFirst(RegExp(r'/+$'), '');
+
+  final String baseUrl;
+  static const _storage = FlutterSecureStorage();
+  static const _tokenKey = 'forsat_access_token';
+  Future<String?> get token => _storage.read(key: _tokenKey);
+  Future<void> saveToken(String value) => _storage.write(key: _tokenKey, value: value);
+  Future<void> clearToken() => _storage.delete(key: _tokenKey);
+
+  Uri _uri(String path, [Map<String, String>? query]) =>
+      Uri.parse('$baseUrl$path').replace(queryParameters: query);
+
+  Future<Map<String, dynamic>> get(String path,
+      {Map<String, String>? query, bool authenticated = false}) async {
+    final headers = <String, String>{'Accept': 'application/json'};
+    if (authenticated) {
+      final value = await token;
+      if (value != null) headers['Authorization'] = 'Bearer $value';
+    }
+    return _decode(await http.get(_uri(path, query), headers: headers));
+  }
+
+  Future<Map<String, dynamic>> post(String path,
+      {Map<String, dynamic>? body, bool authenticated = false}) async {
+    final headers = <String, String>{
+      'Accept': 'application/json', 'Content-Type': 'application/json',
+    };
+    if (authenticated) {
+      final value = await token;
+      if (value != null) headers['Authorization'] = 'Bearer $value';
+    }
+    return _decode(await http.post(_uri(path), headers: headers, body: jsonEncode(body ?? const {})));
+  }
+
+  Map<String, dynamic> _decode(http.Response response) {
+    dynamic decoded;
+    try {
+      decoded = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
+    } catch (_) {
+      decoded = <String, dynamic>{'detail': response.body};
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final detail = decoded is Map ? decoded['detail'] : null;
+      throw ApiException(detail?.toString() ?? 'خطای سرور (\${response.statusCode})',
+          statusCode: response.statusCode);
+    }
+    if (decoded is Map<String, dynamic>) return decoded;
+    return <String, dynamic>{'data': decoded};
+  }
+
+  Future<void> requestOtp(String phone) async =>
+      post('/api/v1/auth/otp/request', body: {'phone': phone});
+
+  Future<void> verifyOtp(String phone, String code) async {
+    final result = await post('/api/v1/auth/otp/verify', body: {'phone': phone, 'code': code});
+    final value = result['access_token']?.toString();
+    if (value == null || value.isEmpty) throw ApiException('پاسخ ورود از سرور معتبر نیست.');
+    await saveToken(value);
+  }
+
+  Future<List<dynamic>> categories() async =>
+      ((await get('/api/v1/categories'))['items'] as List?) ?? const [];
+
+  Future<List<dynamic>> services({String? categoryId, String? query}) async {
+    final params = <String, String>{};
+    if (categoryId != null) params['category_id'] = categoryId;
+    if (query != null && query.trim().length >= 2) params['q'] = query.trim();
+    return ((await get('/api/v1/services', query: params))['items'] as List?) ?? const [];
+  }
+
+  Future<Map<String, dynamic>> suggestServices(String description) async =>
+      post('/api/v1/assistant/suggest', body: {'description': description});
+
+  Future<List<dynamic>> nearbyServices({required double latitude, required double longitude, double radiusKm = 10}) async {
+    final result = await get('/api/v1/services/nearby', query: {'latitude': latitude.toString(), 'longitude': longitude.toString(), 'radius_km': radiusKm.toString(), 'page_size': '30'});
+    return result['items'] is List ? result['items'] as List : const [];
+  }
+
+  Future<List<dynamic>> orders() async {
+    final result = await get('/api/v1/orders', authenticated: true);
+    return result['data'] is List ? result['data'] as List : const [];
+  }
+
+  Future<Map<String, dynamic>> createProviderProfile({required String headline, String? bio}) async =>
+      post('/api/v1/providers/me', authenticated: true, body: {
+        'headline': headline,
+        if (bio != null && bio.trim().isNotEmpty) 'bio': bio.trim(),
+      });
+
+  Future<Map<String, dynamic>> providerProfile() async =>
+      get('/api/v1/providers/me', authenticated: true);
+
+  Future<Map<String, dynamic>> publicProviderProfile(String providerId) async =>
+      get('/api/v1/providers/$providerId/public');
+
+  Uri mediaUri(String path) => Uri.parse('$baseUrl$path');
+
+  Future<List<dynamic>> myPortfolio() async =>
+      ((await get('/api/v1/providers/me/portfolio', authenticated: true))['items'] as List?) ?? const [];
+
+  Future<Map<String, dynamic>> uploadPortfolioItem({
+    required String title, required String category, String? description, required String filePath,
+  }) async {
+    final request = http.MultipartRequest('POST', _uri('/api/v1/providers/me/portfolio'));
+    final value = await token;
+    if (value != null) request.headers['Authorization'] = 'Bearer $value';
+    request.fields['title'] = title;
+    request.fields['category'] = category;
+    if (description != null && description.trim().isNotEmpty) request.fields['description'] = description.trim();
+    request.files.add(await http.MultipartFile.fromPath('file', filePath));
+    final streamed = await request.send();
+    return _decode(await http.Response.fromStream(streamed));
+  }
+
+  Future<Map<String, dynamic>> updatePortfolioItem(String id, {String? title, String? category, String? description}) async =>
+      patch('/api/v1/providers/me/portfolio/$id', authenticated: true, body: {
+        if (title != null) 'title': title,
+        if (category != null) 'category': category,
+        if (description != null) 'description': description,
+      });
+
+  Future<void> deletePortfolioItem(String id) async {
+    final headers = <String, String>{'Accept': 'application/json'};
+    final value = await token;
+    if (value != null) headers['Authorization'] = 'Bearer $value';
+    final response = await http.delete(_uri('/api/v1/providers/me/portfolio/$id'), headers: headers);
+    if (response.statusCode != 204) _decode(response);
+  }
+
+  Future<Map<String, dynamic>> patch(String path, {Map<String, dynamic>? body, bool authenticated = false}) async {
+    final headers = <String, String>{'Accept': 'application/json', 'Content-Type': 'application/json'};
+    if (authenticated) {
+      final value = await token;
+      if (value != null) headers['Authorization'] = 'Bearer $value';
+    }
+    return _decode(await http.patch(_uri(path), headers: headers, body: jsonEncode(body ?? const {})));
+  }
+
+  Future<Map<String, dynamic>> createService({
+    required String categoryId, required String title, String? description,
+    String pricingMode = 'quote', int? basePriceRial,
+  }) async => post('/api/v1/services', authenticated: true, body: {
+    'category_id': categoryId, 'title': title,
+    if (description != null && description.trim().isNotEmpty) 'description': description.trim(),
+    'pricing_mode': pricingMode,
+    if (basePriceRial != null) 'base_price_rial': basePriceRial,
+  });
+
+  Future<void> createProviderReview({required String orderId, required int rating, required String comment}) async =>
+      post('/api/v1/orders/$orderId/provider-review', authenticated: true, body: {
+        'rating': rating, 'comment': comment,
+      });
+
+  Future<void> createOrder({
+    required String categoryId, required String title,
+    String? description, String? serviceId, DateTime? scheduledAt,
+  }) async {
+    await post('/api/v1/orders', authenticated: true, body: {
+      'category_id': categoryId, 'title': title,
+      if (description != null && description.trim().isNotEmpty) 'description': description.trim(),
+      if (serviceId != null) 'service_id': serviceId,
+      if (scheduledAt != null) 'scheduled_at': scheduledAt.toUtc().toIso8601String(),
+    });
+  }
+}
