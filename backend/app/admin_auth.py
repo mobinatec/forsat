@@ -41,7 +41,6 @@ def admin_login(payload: AdminLoginRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=429, detail="ورود موقتاً مسدود شده است؛ بعداً دوباره تلاش کنید.")
 
     account = db.scalar(select(AdminAccount).where(AdminAccount.email == email).with_for_update())
-    print("ADMIN_AUTH_DIAGNOSTIC", email, account is not None, account.is_active if account is not None else None)
     valid = False
     if account is not None and account.is_active:
         try:
@@ -52,7 +51,6 @@ def admin_login(payload: AdminLoginRequest, db: Session = Depends(get_db)):
         # First administrator is provisioned only when an operator supplies the password via server secrets.
         valid = hmac.compare_digest(payload.password, settings.admin_bootstrap_password)
 
-    print("ADMIN_AUTH_PASSWORD_VALID", valid)
     if not valid:
         should_track = account is not None or email == settings.admin_login_email.strip().lower()
         if should_track:
