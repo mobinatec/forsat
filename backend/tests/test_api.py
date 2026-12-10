@@ -661,3 +661,29 @@ def test_parent_category_browsing_includes_services_from_subcategories(client, d
     response = client.get("/api/v1/services", params={"category_id": str(category.id)})
     assert response.status_code == 200
     assert [item["title"] for item in response.json()["items"]] == ["رفع نشتی"]
+
+
+
+def test_marketplace_order_stays_open_for_multiple_provider_quotes(client, db_session, customer, provider, category):
+    first_user, first_profile = provider
+    second_user = make_user(db_session, "+989120000088")
+    second_profile = models.ProviderProfile(user_id=second_user.id)
+    db_session.add_all([
+        second_profile,
+        models.Service(provider_id=first_profile.id, category_id=category.id, title="خدمت اول"),
+    ])
+    db_session.flush()
+    db_session.add(models.Service(provider_id=second_profile.id, category_id=category.id, title="خدمت دوم"))
+    order = models.Order(customer_id=customer.id, category_id=category.id, title="درخواست مقایسه متخصصان")
+    db_session.add(order)
+    db_session.commit()
+
+    authenticate_as(first_user)
+    first_quote = client.post(f"/api/v1/orders/{order.id}/quotes", json={"price_rial": 100000})
+    assert first_quote.status_code == 201
+
+    authenticate_as(second_user)
+    inbox = client.get("/api/v1/provider/orders/incoming")
+    assert any(item["id"] == str(order.id) for item in inbox.json())
+    second_quote = client.post(f"/api/v1/orders/{order.id}/quotes", json={"price_rial": 120000})
+    assert second_quote.status_code == 201
