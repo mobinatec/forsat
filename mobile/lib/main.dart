@@ -1115,6 +1115,19 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _toggleProviderAvailability() async {
+    try {
+      final profile = await widget.api.providerProfile();
+      final next = profile['is_accepting_orders'] != true;
+      await widget.api.setProviderAvailability(next);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(next ? 'وضعیت شما آنلاین شد؛ سفارش‌های جدید را دریافت می‌کنید.' : 'وضعیت شما آفلاین شد؛ سفارش جدید برایتان ارسال نمی‌شود.'),
+      ));
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.statusCode == 404 ? 'ابتدا پروفایل متخصص خود را ایجاد کن.' : e.message)));
+    }
+  }
+
   Future<void> _openProviderPanel() async {
     try {
       await widget.api.providerProfile();
@@ -1228,6 +1241,8 @@ class _HomeScreenState extends State<HomeScreen> {
       OutlinedButton.icon(onPressed: widget.onRequireAuth, icon: const Icon(Icons.login), label: const Text('ورود به حساب')),
     ] else ...[
       FilledButton.icon(onPressed: _openProviderPanel, icon: const Icon(Icons.storefront_outlined), label: const Text('پنل متخصص و ثبت خدمت')),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(onPressed: _toggleProviderAvailability, icon: const Icon(Icons.wifi_tethering), label: const Text('تغییر وضعیت آنلاین / آفلاین')),
       const SizedBox(height: 10),
       OutlinedButton.icon(onPressed: _openIncomingRequests, icon: const Icon(Icons.bolt_outlined), label: const Text('درخواست‌های فوری ورودی')),
       const SizedBox(height: 10),
