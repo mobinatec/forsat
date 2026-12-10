@@ -2,7 +2,7 @@ name: Forsat Web CI
 
 on:
   push:
-    branches: ["codex/forsat-unified-platform-20261210"]
+    branches: ["main", "codex/**"]
     paths:
       - "web/**"
       - ".github/workflows/web-ci.yml"
@@ -23,6 +23,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+          cache: npm
+          cache-dependency-path: web/package.json
       - name: Install dependencies
         working-directory: web
         run: npm install --no-audit --no-fund
