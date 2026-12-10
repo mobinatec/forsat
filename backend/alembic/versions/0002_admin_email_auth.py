@@ -18,6 +18,7 @@ def upgrade() -> None:
         sa.Column("password_hash", sa.String(length=100), nullable=False),
         sa.Column("totp_secret_encrypted", sa.Text(), nullable=True),
         sa.Column("totp_enabled", sa.Boolean(), nullable=False, server_default=sa.false()),
+        sa.Column("totp_last_used_step", sa.BigInteger(), nullable=True),
         sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column("last_login_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
