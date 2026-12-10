@@ -244,6 +244,7 @@ def create_provider_review(
 
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _MAX_VIDEO_BYTES = 80 * 1024 * 1024
+_MAX_PORTFOLIO_ITEMS = 60
 
 
 def _portfolio_payload(item: PortfolioItem) -> dict:
@@ -302,6 +303,9 @@ async def upload_portfolio_item(
     provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
     if provider is None:
         raise HTTPException(status_code=403, detail="A provider profile is required.")
+    current_count = db.scalar(select(func.count(PortfolioItem.id)).where(PortfolioItem.provider_id == provider.id)) or 0
+    if current_count >= _MAX_PORTFOLIO_ITEMS:
+        raise HTTPException(status_code=409, detail="Portfolio item limit reached.")
     data = await file.read(_MAX_VIDEO_BYTES + 1)
     if not data:
         raise HTTPException(status_code=422, detail="The uploaded file is empty.")
