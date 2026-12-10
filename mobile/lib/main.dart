@@ -339,20 +339,57 @@ class _HomeScreenState extends State<HomeScreen> {
     if (cat == null) return;
     final title = TextEditingController(text: 'درخواست ${service["title"] ?? "خدمت"}');
     final description = TextEditingController();
+    DateTime? scheduledAt;
     final ok = await showModalBottomSheet<bool>(
       context: context, isScrollControlled: true,
-      builder: (context) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 24),
-        child: Directionality(textDirection: TextDirection.rtl,
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('ثبت درخواست خدمت', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 16),
-            TextField(controller: title, decoration: const InputDecoration(labelText: 'عنوان درخواست')),
-            const SizedBox(height: 12),
-            TextField(controller: description, maxLines: 3, decoration: const InputDecoration(labelText: 'توضیحات')),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('ثبت درخواست')),
-          ]),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, refreshSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+          child: Directionality(textDirection: TextDirection.rtl,
+            child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('ثبت درخواست خدمت', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 6),
+              Text(service['title']?.toString() ?? 'خدمت انتخاب‌شده',
+                style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 16),
+              TextField(controller: title, maxLength: 180,
+                decoration: const InputDecoration(labelText: 'عنوان درخواست', prefixIcon: Icon(Icons.edit_outlined))),
+              const SizedBox(height: 8),
+              TextField(controller: description, maxLines: 4, maxLength: 10000,
+                decoration: const InputDecoration(labelText: 'شرح مشکل و جزئیات کار',
+                  hintText: 'محل دقیق مشکل، ابعاد یا تعداد، شرایط دسترسی و موارد مهم را بنویسید.',
+                  prefixIcon: Icon(Icons.notes_rounded), alignLabelWithHint: true)),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final now = DateTime.now();
+                  final date = await showDatePicker(context: context, initialDate: scheduledAt ?? now,
+                    firstDate: DateTime(now.year, now.month, now.day), lastDate: DateTime(now.year + 2),
+                    helpText: 'انتخاب روز مراجعه');
+                  if (date == null || !context.mounted) return;
+                  final time = await showTimePicker(context: context,
+                    initialTime: scheduledAt == null ? TimeOfDay.fromDateTime(now) : TimeOfDay.fromDateTime(scheduledAt!),
+                    helpText: 'انتخاب ساعت مراجعه');
+                  if (time == null) return;
+                  refreshSheet(() => scheduledAt = DateTime(date.year, date.month, date.day, time.hour, time.minute));
+                },
+                icon: const Icon(Icons.calendar_month_outlined),
+                label: Text(scheduledAt == null ? 'انتخاب زمان دلخواه (اختیاری)' :
+                  'زمان مراجعه: ${MaterialLocalizations.of(context).formatMediumDate(scheduledAt!)}، ${TimeOfDay.fromDateTime(scheduledAt!).format(context)}')),
+              if (scheduledAt != null)
+                Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+                  onPressed: () => refreshSheet(() => scheduledAt = null),
+                  icon: const Icon(Icons.close, size: 16), label: const Text('حذف زمان انتخاب‌شده'))),
+              const SizedBox(height: 8),
+              Container(padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: const Color(0xFFFFF4DF), borderRadius: BorderRadius.circular(14)),
+                child: const Text('ثبت درخواست به معنی تأیید هزینه نهایی نیست. مبلغ قطعی یا پیشنهاد متخصص باید پیش از شروع کار به تأیید شما برسد.',
+                  style: TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF805817)))),
+              const SizedBox(height: 14),
+              FilledButton.icon(onPressed: title.text.trim().length < 4 ? null : () => Navigator.pop(sheetContext, true),
+                icon: const Icon(Icons.send_rounded), label: const Text('ادامه و ثبت درخواست')),
+            ])),
+          ),
         ),
       ),
     );
@@ -363,13 +400,15 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       try {
         await widget.api.createOrder(categoryId: cat, serviceId: service['id']?.toString(),
-          title: title.text.trim(), description: description.text);
+          title: title.text.trim(), description: description.text, scheduledAt: scheduledAt);
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('درخواست شما ثبت شد.')));
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('درخواست شما ثبت شد. وضعیت آن را در بخش درخواست‌های من پیگیری کنید.')));
           setState(() => tab = 1); await _load();
         }
       } on ApiException catch (e) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      } catch (_) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ثبت درخواست انجام نشد؛ اتصال اینترنت را بررسی کنید.')));
       }
     }
     title.dispose(); description.dispose();
