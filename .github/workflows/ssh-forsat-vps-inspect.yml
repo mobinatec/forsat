@@ -19,7 +19,7 @@ jobs:
       - name: Configure SSH
         shell: bash
         env:
-          VPS_HOST: ${{ secrets.FORSAT_VPS_HOST }}
+          VPS_HOST: vm41107-62012.mobinhost.com
           VPS_USER: ${{ secrets.FORSAT_VPS_USER }}
           VPS_SSH_KEY: ${{ secrets.FORSAT_VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.FORSAT_VPS_KNOWN_HOSTS }}
