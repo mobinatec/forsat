@@ -170,12 +170,15 @@ class ForsatApi {
   Future<void> createOrder({
     required String categoryId, required String title,
     String? description, String? serviceId, DateTime? scheduledAt,
+    String requestMode = "marketplace", String? targetProviderId,
   }) async {
     await post('/api/v1/orders', authenticated: true, body: {
       'category_id': categoryId, 'title': title,
       if (description != null && description.trim().isNotEmpty) 'description': description.trim(),
       if (serviceId != null) 'service_id': serviceId,
       if (scheduledAt != null) 'scheduled_at': scheduledAt.toUtc().toIso8601String(),
+      'request_mode': requestMode,
+      if (targetProviderId != null) 'target_provider_id': targetProviderId,
     });
   }
 }
