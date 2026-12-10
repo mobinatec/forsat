@@ -19,7 +19,7 @@ def upgrade() -> None:
     op.execute("CREATE EXTENSION IF NOT EXISTS pgcrypto")
     op.execute("CREATE EXTENSION IF NOT EXISTS postgis")
     bind = op.get_bind()
-    initial_tables = [table for table in Base.metadata.sorted_tables if table.name != "otp_challenges"]
+    initial_tables = [table for table in Base.metadata.sorted_tables if table.name not in {"otp_challenges", "admin_accounts", "admin_login_attempts"}]
     Base.metadata.create_all(bind=bind, checkfirst=True, tables=initial_tables)
 
     op.execute("""
