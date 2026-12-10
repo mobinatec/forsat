@@ -130,7 +130,8 @@ def test_customer_can_create_and_list_order(client, customer, category):
 
 
 def test_provider_can_quote_and_customer_can_accept(client, db_session, customer, provider, category):
-    provider_user, _ = provider
+    provider_user, provider_profile = provider
+    db_session.add(models.Service(provider_id=provider_profile.id, category_id=category.id, title="نصب کولر"))
     order = models.Order(customer_id=customer.id, category_id=category.id, title="نصب کولر", status="open")
     db_session.add(order)
     db_session.commit()
@@ -161,7 +162,8 @@ def test_provider_can_quote_and_customer_can_accept(client, db_session, customer
 
 
 def test_provider_cannot_quote_twice(client, db_session, customer, provider, category):
-    provider_user, _ = provider
+    provider_user, provider_profile = provider
+    db_session.add(models.Service(provider_id=provider_profile.id, category_id=category.id, title="خدمت"))
     order = models.Order(customer_id=customer.id, category_id=category.id, title="کار")
     db_session.add(order)
     db_session.commit()
