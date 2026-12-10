@@ -106,6 +106,13 @@ class ForsatApi {
     await post('/api/v1/orders/$orderId/accept', authenticated: true);
   }
 
+  Future<void> submitOrderQuote(String orderId, {required int priceRial, String? message}) async {
+    await post('/api/v1/orders/$orderId/quotes', authenticated: true, body: {
+      'price_rial': priceRial,
+      if (message != null && message.trim().isNotEmpty) 'message': message.trim(),
+    });
+  }
+
   Future<Map<String, dynamic>> createProviderProfile({required String headline, String? bio}) async =>
       post('/api/v1/providers/me', authenticated: true, body: {
         'headline': headline,
