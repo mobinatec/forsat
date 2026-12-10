@@ -201,6 +201,8 @@ def _require_assigned_provider(db: Session, order: Order, current_user: User) ->
     )
     if provider is None:
         raise HTTPException(status_code=403, detail="A provider profile is required.")
+    if order.assigned_provider_id == provider.id:
+        return None
     accepted_quote = db.scalar(
         select(Quote).where(
             Quote.order_id == order.id,
