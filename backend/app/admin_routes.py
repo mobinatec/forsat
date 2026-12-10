@@ -3,10 +3,12 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from pydantic import BaseModel, Field
 
 from app.db import get_db
-from app.models import Order, ProviderProfile, User
+from app.models import Category, Order, ProviderProfile, User
 from app.schemas import AdminProviderReviewUpdate
 from app.security import get_current_user
 
@@ -17,6 +19,110 @@ def require_admin(current_user: User = Depends(get_current_user)) -> User:
     if current_user.role != "admin":
         raise HTTPException(status_code=403, detail="Administrator access required.")
     return current_user
+
+
+
+
+class AdminCategoryCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=120)
+    slug: str = Field(min_length=2, max_length=140, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+    description: str | None = Field(default=None, max_length=2000)
+    parent_id: UUID | None = None
+    sort_order: int = 0
+
+
+class AdminCategoryUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=2, max_length=120)
+    slug: str | None = Field(default=None, min_length=2, max_length=140, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+    description: str | None = Field(default=None, max_length=2000)
+    parent_id: UUID | None = None
+    sort_order: int | None = None
+    is_active: bool | None = None
+
+
+def _category_dict(category: Category) -> dict:
+    return {
+        "id": str(category.id),
+        "title": category.title,
+        "slug": category.slug,
+        "description": category.description,
+        "parent_id": str(category.parent_id) if category.parent_id else None,
+        "is_active": category.is_active,
+        "sort_order": category.sort_order,
+    }
+
+
+@router.get("/categories")
+def admin_list_categories(db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    categories = db.scalars(
+        select(Category).order_by(Category.sort_order.asc(), Category.title.asc())
+    ).all()
+    return {"items": [_category_dict(category) for category in categories]}
+
+
+@router.post("/categories", status_code=201)
+def admin_create_category(
+    payload: AdminCategoryCreate,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
+    if payload.parent_id and db.get(Category, payload.parent_id) is None:
+        raise HTTPException(status_code=404, detail="Parent category not found.")
+    category = Category(**payload.model_dump())
+    db.add(category)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Category slug already exists.")
+    db.refresh(category)
+    return _category_dict(category)
+
+
+@router.patch("/categories/{category_id}")
+def admin_update_category(
+    category_id: UUID,
+    payload: AdminCategoryUpdate,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
+    category = db.get(Category, category_id)
+    if category is None:
+        raise HTTPException(status_code=404, detail="Category not found.")
+    changes = payload.model_dump(exclude_unset=True)
+    if changes.get("parent_id") == category.id:
+        raise HTTPException(status_code=400, detail="A category cannot be its own parent.")
+    if changes.get("parent_id") and db.get(Category, changes["parent_id"]) is None:
+        raise HTTPException(status_code=404, detail="Parent category not found.")
+    for key, value in changes.items():
+        setattr(category, key, value)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Category slug already exists.")
+    db.refresh(category)
+    return _category_dict(category)
+
+
+@router.get("/customers")
+def admin_list_customers(db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    rows = db.execute(
+        select(User, func.count(Order.id))
+        .outerjoin(Order, Order.customer_id == User.id)
+        .where(User.role == "customer")
+        .group_by(User.id)
+        .order_by(User.created_at.desc())
+        .limit(500)
+    ).all()
+    return {"items": [{
+        "id": str(user.id),
+        "phone": user.phone,
+        "full_name": user.full_name,
+        "orders_count": orders_count,
+        "created_at": user.created_at,
+        "is_active": user.is_active,
+    } for user, orders_count in rows]}
 
 
 @router.get("/providers")
