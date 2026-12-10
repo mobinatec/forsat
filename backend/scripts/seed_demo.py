@@ -103,10 +103,11 @@ with SessionLocal() as db:
                                                    Service.category_id == category.id,
                                                    Service.title == title))
         if service is None:
-            mode = "fixed" if i % 3 == 0 else "quote"
+            pricing_modes = ["fixed", "hourly", "project", "quote"]
+            mode = pricing_modes[i % len(pricing_modes)]
             service = Service(provider_id=provider.id, category_id=category.id,
                 title=title, description=descriptions[i % len(descriptions)],
-                pricing_mode=mode, base_price_rial=(500_000 + (i % 15) * 125_000) if mode == "fixed" else None,
+                pricing_mode=mode, base_price_rial=(500_000 + (i % 15) * 125_000) if mode in {"fixed", "hourly", "project"} else None,
                 is_active=True)
             db.add(service)
             db.flush()
