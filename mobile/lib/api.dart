@@ -131,6 +131,9 @@ class ForsatApi {
   Future<Map<String, dynamic>> providerProfile() async =>
       get('/api/v1/providers/me', authenticated: true);
 
+  Future<Map<String, dynamic>> setProviderAvailability(bool online) async =>
+      patch('/api/v1/providers/me/availability', authenticated: true, body: {'is_accepting_orders': online});
+
   Future<Map<String, dynamic>> publicProviderProfile(String providerId) async =>
       get('/api/v1/providers/$providerId/public');
 
