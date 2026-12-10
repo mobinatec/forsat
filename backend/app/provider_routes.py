@@ -5,9 +5,9 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Category, ProviderProfile, Service, User
+from app.models import Category, Order, ProviderProfile, ProviderReview, Quote, Service, User
 from app.schemas import (
-    ProviderAvailabilityUpdate, ProviderProfileCreate, ProviderProfileRead, ServiceCreate, ServiceRead, ServiceStatusUpdate,
+    ProviderAvailabilityUpdate, ProviderProfileCreate, ProviderProfileRead, ProviderReviewCreate, ProviderReviewRead, ServiceCreate, ServiceRead, ServiceStatusUpdate,
 )
 from app.security import get_current_user
 
@@ -150,3 +150,89 @@ def update_service_status(
     db.commit()
     db.refresh(service)
     return service
+
+
+@router.get("/providers/{provider_id}/public")
+def get_public_provider_profile(
+    provider_id: UUID,
+    db: Session = Depends(get_db),
+):
+    profile = db.get(ProviderProfile, provider_id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Provider not found.")
+    user = db.get(User, profile.user_id)
+    services = db.scalars(
+        select(Service).where(Service.provider_id == profile.id, Service.is_active.is_(True))
+        .order_by(Service.created_at.desc())
+    ).all()
+    review_count = db.scalar(
+        select(func.count(ProviderReview.id)).where(ProviderReview.provider_id == profile.id)
+    ) or 0
+    average_rating = db.scalar(
+        select(func.avg(ProviderReview.rating)).where(ProviderReview.provider_id == profile.id)
+    )
+    completed_count = db.scalar(
+        select(func.count(Order.id))
+        .join(Quote, Quote.order_id == Order.id)
+        .where(Quote.provider_id == profile.id, Quote.status == "accepted", Order.status == "completed")
+    ) or 0
+    reviews = db.scalars(
+        select(ProviderReview).where(ProviderReview.provider_id == profile.id)
+        .order_by(ProviderReview.created_at.desc()).limit(20)
+    ).all()
+    return {
+        "id": str(profile.id),
+        "display_name": user.full_name or "متخصص فرصت",
+        "headline": profile.headline,
+        "bio": profile.bio,
+        "is_verified": profile.is_verified and profile.verification_status == "approved",
+        "verification_status": profile.verification_status,
+        "is_accepting_orders": profile.is_accepting_orders,
+        "member_since": profile.created_at,
+        "completed_orders": completed_count,
+        "review_count": review_count,
+        "average_rating": round(float(average_rating), 2) if average_rating is not None else None,
+        "customer_satisfaction_percent": round(
+            100 * (db.scalar(select(func.count(ProviderReview.id)).where(
+                ProviderReview.provider_id == profile.id, ProviderReview.rating >= 4
+            )) or 0) / review_count
+        ) if review_count else None,
+        "services": [ServiceRead.model_validate(item).model_dump(mode="json") for item in services],
+        "reviews": [ProviderReviewRead.model_validate(item).model_dump(mode="json") for item in reviews],
+        "metrics_note": "آمار فقط از سفارش‌ها و نظرهای ثبت‌شده در فرصت محاسبه می‌شود.",
+    }
+
+
+@router.post("/orders/{order_id}/provider-review", response_model=ProviderReviewRead, status_code=status.HTTP_201_CREATED)
+def create_provider_review(
+    order_id: UUID,
+    payload: ProviderReviewCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    order = db.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    if order.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Only the customer can review this order.")
+    if order.status != "completed":
+        raise HTTPException(status_code=409, detail="Reviews are available only after order completion.")
+    accepted_quote = db.scalar(select(Quote).where(
+        Quote.order_id == order.id, Quote.status == "accepted"
+    ))
+    if accepted_quote is None:
+        raise HTTPException(status_code=409, detail="The completed order has no assigned provider.")
+    existing = db.scalar(select(ProviderReview).where(ProviderReview.order_id == order.id))
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="This order has already been reviewed.")
+    review = ProviderReview(
+        order_id=order.id,
+        provider_id=accepted_quote.provider_id,
+        customer_id=current_user.id,
+        rating=payload.rating,
+        comment=payload.comment.strip(),
+    )
+    db.add(review)
+    db.commit()
+    db.refresh(review)
+    return review
