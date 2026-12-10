@@ -32,15 +32,15 @@ jobs:
           printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/key ~/.ssh/known_hosts
           port="${VPS_PORT:-22}"
-          if [[ "$port" == "22" ]]; then
-            host_alias="$VPS_HOST"
-          else
-            host_alias="[$VPS_HOST]:$port"
+          if [[ ! "$port" =~ ^[0-9]+$ ]] || (( port < 1 || port > 65535 )); then
+            echo "::error::FORSAT_VPS_PORT must be a valid TCP port"
+            exit 1
           fi
-          awk -v host="$host_alias" 'NF >= 3 && $1 !~ /^#/ && $1 !~ /^@/ { print host, $2, $3 }' ~/.ssh/known_hosts > ~/.ssh/known_hosts.aliases
-          cat ~/.ssh/known_hosts.aliases >> ~/.ssh/known_hosts
-          rm -f ~/.ssh/known_hosts.aliases
-          ssh -i ~/.ssh/key -p "$port" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
+          ssh-keygen -F "$VPS_HOST" -f ~/.ssh/known_hosts >/dev/null || {
+            echo "::error::Pinned VPS host key does not match FORSAT_VPS_HOST"
+            exit 1
+          }
+          ssh -i ~/.ssh/key -p "$port" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o HostKeyAlias="$VPS_HOST" "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
           set +e
           echo "=== HOST ==="
           hostname
