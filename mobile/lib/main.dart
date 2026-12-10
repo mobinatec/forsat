@@ -1092,6 +1092,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                             Text(order['title']?.toString() ?? 'درخواست خدمت', style: const TextStyle(fontWeight: FontWeight.w800)),
                             if ((order['description'] ?? '').toString().isNotEmpty) Text(order['description'].toString()),
+                            if (order['location_latitude'] != null && order['location_longitude'] != null)
+                              Text('موقعیت مشتری: ${order['location_latitude']}, ${order['location_longitude']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
                             const SizedBox(height: 8),
                             if (order['request_mode'] == 'immediate')
                               FilledButton.icon(
