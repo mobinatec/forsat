@@ -606,11 +606,23 @@ def test_immediate_order_can_be_claimed_once_and_completed(client, db_session, c
     inbox = client.get("/api/v1/provider/orders/incoming")
     assert inbox.status_code == 200
     assert any(item["id"] == order_id for item in inbox.json())
-    accepted = client.post(f"/api/v1/orders/{order_id}/accept")
-    assert accepted.status_code == 200
-    assert accepted.json()["status"] == "accepted"
-    assert accepted.json()["assigned_provider_id"] == str(profile.id)
+    assigned = client.post(f"/api/v1/orders/{order_id}/accept")
+    assert assigned.status_code == 200
+    assert assigned.json()["status"] == "open"
+    assert assigned.json()["assigned_provider_id"] == str(profile.id)
     assert client.post(f"/api/v1/orders/{order_id}/accept").status_code == 409
+    quote = client.post(f"/api/v1/orders/{order_id}/quotes", json={
+        "price_rial": 950000, "message": "پس از بررسی نهایی، قیمت قطعی اعلام شد."
+    })
+    assert quote.status_code == 201
+
+    authenticate_as(customer)
+    approved = client.post(f"/api/v1/orders/{order_id}/quotes/{quote.json()['id']}/accept")
+    assert approved.status_code == 200
+    assert approved.json()["status"] == "accepted"
+    assert approved.json()["agreed_price_rial"] == 950000
+
+    authenticate_as(provider_user)
     assert client.post(f"/api/v1/orders/{order_id}/start").status_code == 200
     assert client.post(f"/api/v1/orders/{order_id}/complete").status_code == 200
 
