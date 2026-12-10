@@ -582,3 +582,63 @@ def test_reviews_require_completed_order_and_order_ownership(client, db_session,
     payload = {'rating': 4, 'comment': 'خوب بود'}
     assert client.post(f'/api/v1/orders/{order.id}/provider-review', json=payload).status_code == 409
     assert client.post(f'/api/v1/orders/{other_order.id}/provider-review', json=payload).status_code == 403
+
+
+
+def test_immediate_order_can_be_claimed_once_and_completed(client, db_session, customer, provider, category):
+    provider_user, profile = provider
+    authenticate_as(customer)
+    created = client.post("/api/v1/orders", json={
+        "category_id": str(category.id),
+        "title": "رفع فوری نشتی آب",
+        "request_mode": "immediate",
+    })
+    assert created.status_code == 201
+    order_id = created.json()["id"]
+
+    authenticate_as(provider_user)
+    inbox = client.get("/api/v1/provider/orders/incoming")
+    assert inbox.status_code == 200
+    assert any(item["id"] == order_id for item in inbox.json())
+    accepted = client.post(f"/api/v1/orders/{order_id}/accept")
+    assert accepted.status_code == 200
+    assert accepted.json()["status"] == "accepted"
+    assert accepted.json()["assigned_provider_id"] == str(profile.id)
+    assert client.post(f"/api/v1/orders/{order_id}/accept").status_code == 409
+    assert client.post(f"/api/v1/orders/{order_id}/start").status_code == 200
+    assert client.post(f"/api/v1/orders/{order_id}/complete").status_code == 200
+
+
+def test_selected_specialist_order_is_private_to_that_provider(client, db_session, customer, provider, category):
+    provider_user, profile = provider
+    other_user = make_user(db_session, "+989120000099")
+    other_profile = models.ProviderProfile(user_id=other_user.id)
+    service = models.Service(provider_id=profile.id, category_id=category.id, title="سرویس اختصاصی")
+    db_session.add_all([other_profile, service])
+    db_session.commit()
+
+    authenticate_as(customer)
+    created = client.post("/api/v1/orders", json={
+        "category_id": str(category.id),
+        "service_id": str(service.id),
+        "target_provider_id": str(profile.id),
+        "request_mode": "selected",
+        "title": "درخواست از متخصص منتخب",
+    })
+    assert created.status_code == 201
+
+    authenticate_as(other_user)
+    assert client.post(f"/api/v1/orders/{created.json()['id']}/accept").status_code == 403
+    assert client.get("/api/v1/provider/orders/incoming").json() == []
+
+    authenticate_as(provider_user)
+    assert any(x["id"] == created.json()["id"] for x in client.get("/api/v1/provider/orders/incoming").json())
+    assert client.post(f"/api/v1/orders/{created.json()['id']}/accept").status_code == 200
+
+
+def test_scheduled_request_requires_time(client, customer, category):
+    authenticate_as(customer)
+    response = client.post("/api/v1/orders", json={
+        "category_id": str(category.id), "title": "رزرو زمان‌دار", "request_mode": "scheduled"
+    })
+    assert response.status_code == 422
