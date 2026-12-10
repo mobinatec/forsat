@@ -253,7 +253,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Directionality(textDirection: TextDirection.rtl, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('دستیار هوشمند فرصت', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19)),
           const SizedBox(height: 8), const Text('مشکلت را با زبان خودت توضیح بده تا خدمات مرتبط پیشنهاد شود.'),
-          const SizedBox(height: 12), TextField(controller: controller, maxLines: 3, decoration: const InputDecoration(hintText: 'مثلاً شیر آب آشپزخانه چکه می‌کند...')),
+          const SizedBox(height: 12), TextField(controller: controller, maxLines: 3, onChanged: (_) => refresh(() {}), decoration: const InputDecoration(hintText: 'مثلاً شیر آب آشپزخانه چکه می‌کند...')),
           const SizedBox(height: 8), FilledButton.icon(onPressed: aiBusy || controller.text.trim().length < 4 ? null : () async {
             refresh(() => aiBusy = true);
             try { final result = await widget.api.suggestServices(controller.text.trim()); refresh(() { suggestions = (result['suggestions'] as List? ?? []).map((v) => v.toString()).toList(); assistantMode = result['mode']?.toString() ?? 'rules'; }); }
