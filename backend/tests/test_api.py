@@ -496,3 +496,51 @@ def test_non_provider_cannot_update_provider_availability(client, customer):
         json={"is_accepting_orders": False},
     )
     assert response.status_code == 404
+
+
+def test_provider_can_upload_list_and_delete_own_portfolio_item(client, db_session, provider):
+    provider_user, profile = provider
+    authenticate_as(provider_user)
+    response = client.post(
+        "/api/v1/providers/me/portfolio",
+        data={"title": "نمونه تعمیر", "category": "تعمیرات", "description": "شرح پروژه"},
+        files={"file": ("sample.jpg", b"\\xff\\xd8\\xff" + b"demo-image-data", "image/jpeg")},
+    )
+    assert response.status_code == 201
+    item = response.json()
+    assert item["media_type"] == "image"
+    assert item["category"] == "تعمیرات"
+    assert item["url"].startswith("/media/")
+    listing = client.get("/api/v1/providers/me/portfolio")
+    assert listing.status_code == 200
+    assert len(listing.json()["items"]) == 1
+    public = client.get(f"/api/v1/providers/{profile.id}/public")
+    assert public.status_code == 200
+    assert len(public.json()["portfolio"]) == 1
+    deleted = client.delete(f"/api/v1/providers/me/portfolio/{item['id']}")
+    assert deleted.status_code == 204
+    assert client.get("/api/v1/providers/me/portfolio").json()["items"] == []
+
+
+def test_portfolio_rejects_unsupported_media_and_other_provider_cannot_delete(client, db_session, provider):
+    provider_user, _ = provider
+    authenticate_as(provider_user)
+    invalid = client.post(
+        "/api/v1/providers/me/portfolio",
+        data={"title": "فایل نامعتبر", "category": "سایر"},
+        files={"file": ("bad.txt", b"not-an-image", "text/plain")},
+    )
+    assert invalid.status_code == 415
+    valid = client.post(
+        "/api/v1/providers/me/portfolio",
+        data={"title": "پروژه تصویری", "category": "سایر"},
+        files={"file": ("sample.jpg", b"\\xff\\xd8\\xff" + b"valid-data", "image/jpeg")},
+    )
+    item_id = valid.json()["id"]
+    other_user = make_user(db_session, "+989120000099")
+    other_profile = models.ProviderProfile(user_id=other_user.id)
+    db_session.add(other_profile)
+    db_session.commit()
+    authenticate_as(other_user)
+    denied = client.delete(f"/api/v1/providers/me/portfolio/{item_id}")
+    assert denied.status_code == 403
