@@ -407,6 +407,20 @@ class _ProviderInquiryScreenState extends State<ProviderInquiryScreen> {
             subtitle: Text({'fixed':'قیمت ثابت','hourly':'ساعتی','project':'پروژه‌ای','quote':'توافقی'}[s['pricing_mode']] ?? 'توافقی'),
           ); }),
           const SizedBox(height: 18),
+          Text('نمونه‌کارهای متخصص', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          if ((p['portfolio'] as List? ?? const []).isEmpty)
+            const ListTile(title: Text('هنوز نمونه‌کاری برای نمایش ثبت نشده است.')),
+          ...((p['portfolio'] as List? ?? const []).map((raw) {
+            final item = Map<String, dynamic>.from(raw as Map);
+            final isImage = item['media_type'] == 'image';
+            final uri = widget.api.mediaUri(item['url'].toString());
+            return Card(margin: const EdgeInsets.only(top: 8), child: ListTile(
+              leading: isImage ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(uri.toString(), width: 56, height: 56, fit: BoxFit.cover)) : const Icon(Icons.play_circle_outline, size: 34),
+              title: Text(item['title']?.toString() ?? 'پروژه'),
+              subtitle: Text('${item['category']} · ${item['description'] ?? ''}'),
+            ));
+          })),
+          const SizedBox(height: 18),
           Text('نظرهای مشتریان', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
           if (reviews.isEmpty) const ListTile(title: Text('هنوز نظری برای این متخصص ثبت نشده است.')),
           ...reviews.map((raw) { final r = Map<String, dynamic>.from(raw as Map); return Card(
