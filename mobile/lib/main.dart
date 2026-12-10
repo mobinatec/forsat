@@ -245,14 +245,26 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _openSmartAssistant() {
     final controller = TextEditingController();
+    List<String> suggestions = [];
+    bool aiBusy = false;
+    String assistantMode = 'rules';
     showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (context) => StatefulBuilder(
       builder: (context, refresh) => Padding(padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 24),
         child: Directionality(textDirection: TextDirection.rtl, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('دستیار هوشمند فرصت', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19)),
           const SizedBox(height: 8), const Text('مشکلت را با زبان خودت توضیح بده تا خدمات مرتبط پیشنهاد شود.'),
-          const SizedBox(height: 12), TextField(controller: controller, maxLines: 3, onChanged: (_) => refresh(() {}), decoration: const InputDecoration(hintText: 'مثلاً شیر آب آشپزخانه چکه می‌کند...')),
-          if (controller.text.trim().isNotEmpty) ..._smartSuggestions(controller.text).map((v) => ListTile(dense: true, leading: const Icon(Icons.lightbulb_outline), title: Text(v), onTap: () { search = v; Navigator.pop(context); _load(); })),
-          const Text('این نسخه پیشنهاددهی قاعده‌محور دارد؛ اتصال مدل مولد واقعی نیازمند سرویس امن سمت سرور است.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+          const SizedBox(height: 12), TextField(controller: controller, maxLines: 3, decoration: const InputDecoration(hintText: 'مثلاً شیر آب آشپزخانه چکه می‌کند...')),
+          const SizedBox(height: 8), FilledButton.icon(onPressed: aiBusy || controller.text.trim().length < 4 ? null : () async {
+            refresh(() => aiBusy = true);
+            try { final result = await widget.api.suggestServices(controller.text.trim()); refresh(() { suggestions = (result['suggestions'] as List? ?? []).map((v) => v.toString()).toList(); assistantMode = result['mode']?.toString() ?? 'rules'; }); }
+            catch (_) { refresh(() { suggestions = _smartSuggestions(controller.text); assistantMode = 'rules'; }); }
+            finally { refresh(() => aiBusy = false); }
+          }, icon: aiBusy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.auto_awesome), label: Text(aiBusy ? 'در حال تحلیل...' : 'تحلیل هوشمند درخواست')),
+          if (suggestions.isNotEmpty) ...[
+            Text(assistantMode == 'ai' ? 'پیشنهادهای هوش مصنوعی' : 'پیشنهادهای جایگزین', style: const TextStyle(fontWeight: FontWeight.w800)),
+            ...suggestions.map((v) => ListTile(dense: true, leading: const Icon(Icons.lightbulb_outline), title: Text(v), onTap: () { search = v; Navigator.pop(context); _load(); })),
+          ],
+          const Text('در صورت تنظیم کلید امن سرویس هوش مصنوعی روی سرور، تحلیل با مدل انجام می‌شود؛ در غیر این صورت پیشنهاد جایگزین فعال است.', style: TextStyle(fontSize: 11, color: Colors.black54)),
         ])),
       ),
     ));
