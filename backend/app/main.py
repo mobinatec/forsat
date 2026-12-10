@@ -1,4 +1,6 @@
 from fastapi import Depends, FastAPI
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -40,3 +42,10 @@ def list_categories(db: Session = Depends(get_db)) -> dict[str, list[dict]]:
          "description": c.description, "parent_id": str(c.parent_id) if c.parent_id else None}
         for c in categories
     ]}
+
+
+# Public portfolio assets use unguessable UUID filenames. Keep this directory on a
+# persistent volume in container deployments; object storage can replace it later.
+_media_root = Path(__import__("app.core", fromlist=["settings"]).settings.media_root)
+_media_root.mkdir(parents=True, exist_ok=True)
+app.mount("/media", StaticFiles(directory=str(_media_root)), name="media")
