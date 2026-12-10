@@ -1,0 +1,96 @@
+name: SSHForsat VPS Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_script:
+        description: "Absolute path to the existing, reviewed deploy script on the VPS"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forsat-vps-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy Forsat to VPS over SSH
+    if: github.ref == 'refs/heads/codex/forsat-unified-platform-20261210'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Validate deployment configuration
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.FORSAT_VPS_HOST }}
+          VPS_USER: ${{ secrets.FORSAT_VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.FORSAT_VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.FORSAT_VPS_KNOWN_HOSTS }}
+          DEPLOY_SCRIPT: ${{ inputs.deploy_script }}
+        run: |
+          set -euo pipefail
+          for name in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing required Actions secret: FORSAT_${name#VPS_}"
+              exit 1
+            fi
+          done
+          if [[ ! "$DEPLOY_SCRIPT" =~ ^/[A-Za-z0-9._/-]+$ || "$DEPLOY_SCRIPT" == *"/../"* ]]; then
+            echo "::error::deploy_script must be a safe absolute path on the VPS"
+            exit 1
+          fi
+
+      - name: Prepare SSH
+        shell: bash
+        env:
+          VPS_SSH_KEY: ${{ secrets.FORSAT_VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.FORSAT_VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/forsat_deploy_key
+          chmod 600 ~/.ssh/forsat_deploy_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Run existing VPS deploy script
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.FORSAT_VPS_HOST }}
+          VPS_USER: ${{ secrets.FORSAT_VPS_USER }}
+          VPS_PORT: ${{ secrets.FORSAT_VPS_PORT }}
+          DEPLOY_SCRIPT: ${{ inputs.deploy_script }}
+          DEPLOY_SHA: ${{ github.sha }}
+          DEPLOY_BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          port="${VPS_PORT:-22}"
+          if [[ ! "$port" =~ ^[0-9]+$ ]] || (( port < 1 || port > 65535 )); then
+            echo "::error::FORSAT_VPS_PORT must be a valid TCP port"
+            exit 1
+          fi
+          ssh -i ~/.ssh/forsat_deploy_key \
+            -p "$port" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            "$VPS_USER@$VPS_HOST" \
+            "bash -s -- '$DEPLOY_SCRIPT' '$DEPLOY_SHA' '$DEPLOY_BRANCH'" <<'REMOTE'
+          set -euo pipefail
+          deploy_script="$1"
+          deploy_sha="$2"
+          deploy_branch="$3"
+          if [[ ! -x "$deploy_script" ]]; then
+            echo "Deploy script is missing or not executable: $deploy_script" >&2
+            exit 1
+          fi
+          "$deploy_script" "$deploy_sha" "$deploy_branch"
+          REMOTE
+
+      - name: Clean up SSH material
+        if: always()
+        shell: bash
+        run: rm -f ~/.ssh/forsat_deploy_key ~/.ssh/known_hosts
