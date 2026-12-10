@@ -28,6 +28,10 @@ jobs:
       - name: Add internet permission for release builds
         working-directory: mobile
         run: sed -i '/<application/i\\    <uses-permission android:name="android.permission.INTERNET" />' android/app/src/main/AndroidManifest.xml
+      - name: Add location permissions
+        working-directory: mobile
+        run: |
+          sed -i '/<uses-permission android:name="android.permission.INTERNET" \/>/a\    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />' android/app/src/main/AndroidManifest.xml
       - name: Install dependencies
         working-directory: mobile
         run: flutter pub get
