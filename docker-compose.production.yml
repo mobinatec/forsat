@@ -63,6 +63,27 @@ services:
         max-file: "5"
     networks: [forsat_prod]
 
+  web:
+    build:
+      context: ./web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:58080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1/"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks: [forsat_prod]
+
 volumes:
   forsat_prod_postgres_data:
     name: forsat_prod_postgres_data
