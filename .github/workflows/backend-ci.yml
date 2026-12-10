@@ -60,4 +60,10 @@ jobs:
         working-directory: admin
         run: npm install --no-audit --no-fund && npm run build
       - name: Validate production Compose configuration
-        run: docker compose -f docker-compose.production.yml config --quiet
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'rm -f .env.production' EXIT
+          : > .env.production
+          export POSTGRES_PASSWORD=ci-only-compose-password-1234567890123456
+          docker compose -f docker-compose.production.yml config --quiet
