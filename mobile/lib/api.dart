@@ -104,7 +104,9 @@ class ForsatApi {
       });
 
   Future<Map<String, dynamic>> providerProfile() async =>
-      get('/api/v1/providers/me', authenticated: true);\n\n  Future<Map<String, dynamic>> publicProviderProfile(String providerId) async =>\n      get('/api/v1/providers/$providerId/public');
+      get('/api/v1/providers/me', authenticated: true);
+
+  Future<Map<String, dynamic>> publicProviderProfile(String providerId) async =>\n      get('/api/v1/providers/$providerId/public');
 
   Future<Map<String, dynamic>> createService({
     required String categoryId, required String title, String? description,
