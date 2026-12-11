@@ -70,7 +70,7 @@ def create_service(
     current_user: User = Depends(get_current_user),
 ):
     provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
-    if provider is None or not provider.is_accepting_orders:
+    if provider is None or not provider.is_verified or not provider.is_accepting_orders:
         raise HTTPException(status_code=403, detail="An active provider profile is required.")
     category = db.get(Category, payload.category_id)
     if category is None or not category.is_active:
@@ -102,7 +102,7 @@ def list_services(
     page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
-    filters = [Service.is_active.is_(True), ProviderProfile.is_accepting_orders.is_(True)]
+    filters = [Service.is_active.is_(True), ProviderProfile.is_accepting_orders.is_(True), ProviderProfile.is_verified.is_(True)]
     if category_id is not None:
         selected_category = db.get(Category, category_id)
         if selected_category is None or not selected_category.is_active:
@@ -169,7 +169,7 @@ def get_public_provider_profile(
     db: Session = Depends(get_db),
 ):
     profile = db.get(ProviderProfile, provider_id)
-    if profile is None:
+    if profile is None or not profile.is_verified:
         raise HTTPException(status_code=404, detail="Provider not found.")
     user = db.get(User, profile.user_id)
     services = db.scalars(
