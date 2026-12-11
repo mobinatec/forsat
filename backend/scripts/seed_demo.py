@@ -1,141 +1,137 @@
-"""Opt-in demo data for local/staging environments only.
+"""Idempotently seed clearly labelled demo specialists for the public directory.
 
-Run from backend/: FORSAT_SEED_DEMO_DATA=1 python -m scripts.seed_demo
-All generated phone numbers are synthetic +989990000xxx values.
+This script creates synthetic provider accounts and provider-owned services only.
+It never creates customers, orders, quotes, reviews, credentials, or real activity.
+All public demo names end in «نمونه» and bios clearly identify the profiles as demos.
+
+Run explicitly from backend/: FORSAT_SEED_DEMO_DATA=1 python -m scripts.seed_demo
 """
 import os
-import random
 
 from sqlalchemy import select, text
 
 from app.db import SessionLocal
-from app.models import Category, Order, ProviderProfile, Service, User
+from app.models import Category, ProviderProfile, Service, User
 
 if os.getenv("FORSAT_SEED_DEMO_DATA") != "1":
-    raise SystemExit("Set FORSAT_SEED_DEMO_DATA=1 to confirm this is a demo database.")
+    raise SystemExit("Set FORSAT_SEED_DEMO_DATA=1 to confirm demo data creation.")
 
-random.seed(1402)
-catalog = {
-    "تعمیرات و نگهداری منزل": ["لوله‌کشی", "برق‌کاری", "تعمیر کولر", "تعمیر پکیج", "نجاری", "نقاشی ساختمان"],
-    "نظافت و شست‌وشو": ["نظافت منزل", "شست‌وشوی مبل", "قالیشویی", "نظافت راه‌پله"],
-    "ساختمان و بازسازی": ["کاشی‌کاری", "گچ‌کاری", "کابینت", "کناف", "عایق‌کاری"],
-    "حمل‌ونقل": ["اسباب‌کشی", "باربری", "بسته‌بندی", "حمل بار سبک"],
-    "دیجیتال و فناوری": ["تعمیر موبایل", "تعمیر لپ‌تاپ", "شبکه", "طراحی سایت", "پشتیبانی رایانه"],
-    "آموزش": ["آموزش زبان", "تدریس ریاضی", "موسیقی", "برنامه‌نویسی"],
-    "زیبایی و سلامت غیرپزشکی": ["آرایشگری", "مراقبت پوست", "ماساژ ریلکسی", "مربی ورزش"],
-    "خودرو": ["مکانیکی", "باتری خودرو", "کارواش", "صافکاری"],
-    "فضای سبز و حیوانات": ["باغبانی", "نگهداری گل", "نگهداری حیوانات خانگی"],
-    "مراسم و رویداد": ["عکاسی", "فیلم‌برداری", "پذیرایی", "موسیقی مراسم"],
-}
-
-provider_names = [
-    "علی رضایی", "مریم احمدی", "محمد کریمی", "سارا محمدی", "رضا حسینی",
-    "نگار جعفری", "امیرحسین مرادی", "الهام صادقی", "حسین موسوی", "ندا اکبری",
-    "پارسا قاسمی", "آرزو رحیمی", "میلاد حیدری", "بهاره نوری", "پویا رستمی",
-    "نازنین شریفی", "مهدی عباسی", "مهسا یوسفی", "عرفان کاظمی", "ترانه امینی",
+CITIES = [
+    ("تهران", 51.3890, 35.6892),
+    ("کرج", 50.9916, 35.8400),
+    ("اصفهان", 51.6680, 32.6546),
+    ("شیراز", 52.5311, 29.5926),
+    ("مشهد", 59.6168, 36.2605),
+    ("تبریز", 46.2919, 38.0962),
+    ("رشت", 49.5891, 37.2808),
+    ("قم", 50.8764, 34.6399),
 ]
-cities = ["تهران", "کرج", "اصفهان", "شیراز", "مشهد", "تبریز", "رشت", "قم"]
-city_coordinates = [(51.3890, 35.6892), (50.9916, 35.8400), (51.6680, 32.6546), (52.5311, 29.5926), (59.6168, 36.2605), (46.2919, 38.0962), (49.5891, 37.2808), (50.8764, 34.6399)]
-descriptions = [
-    "ارائه خدمات تخصصی با ابزار کامل و رعایت اصول ایمنی.",
-    "بازدید، اعلام هزینه شفاف و هماهنگی پیش از شروع کار.",
-    "دارای نمونه‌کار و تجربه در پروژه‌های خانگی و تجاری.",
-    "پاسخ‌گویی سریع، زمان‌بندی منظم و ضمانت کیفیت خدمات.",
+NAMES = [
+    "آرمان رضایی", "نگار احمدی", "پارسا کریمی", "سارا محمدی", "امیر حسینی",
+    "مهتاب جعفری", "محمد مرادی", "الهام صادقی", "حسین موسوی", "ندا اکبری",
+    "پویا قاسمی", "آرزو رحیمی", "میلاد حیدری", "بهاره نوری", "عرفان کاظمی",
+    "ترانه امینی", "مهدی عباسی", "مهسا یوسفی", "علی رستمی", "نیلوفر شریفی",
 ]
+BIO = (
+    "این حساب و اطلاعات آن صرفاً نمونه نمایشی سامانه فرصت است؛ "
+    "شخص، سوابق، موقعیت و خدمات درج‌شده واقعی نیستند و برای نمایش امکانات سایت ساخته شده‌اند."
+)
 
-with SessionLocal() as db:
-    category_by_title = {}
-    for parent_title, children in catalog.items():
-        parent = db.scalar(select(Category).where(Category.slug == f"demo-{len(category_by_title)+1}"))
-        if parent is None:
-            parent = Category(title=parent_title, slug=f"demo-{len(category_by_title)+1}",
-                               description="دسته آزمایشی برای نمایش ساختار چندسطحی", sort_order=len(category_by_title))
-            db.add(parent)
-            db.flush()
-        category_by_title[parent_title] = parent
-        for child_title in children:
-            slug = f"demo-{parent.id.hex[:8]}-{len(category_by_title)}-{children.index(child_title)}"
-            child = db.scalar(select(Category).where(Category.slug == slug))
-            if child is None:
-                child = Category(title=child_title, slug=slug, parent_id=parent.id,
-                                 description=f"زیرشاخه آزمایشی {child_title}", sort_order=children.index(child_title))
-                db.add(child)
+def main():
+    with SessionLocal() as db:
+        categories = db.scalars(
+            select(Category).where(
+                Category.parent_id.is_not(None),
+                Category.is_active.is_(True),
+            ).order_by(Category.sort_order, Category.title)
+        ).all()
+        if not categories:
+            raise SystemExit("No active service subcategories found. Run seed_catalog first.")
+
+        created_providers = 0
+        created_services = 0
+        for index in range(40):
+            phone = f"+989990000{index + 1:03d}"
+            city, longitude, latitude = CITIES[index % len(CITIES)]
+            name = f"{NAMES[index % len(NAMES)]} نمونه"
+            primary_category = categories[(index * 3) % len(categories)]
+            user = db.scalar(select(User).where(User.phone == phone))
+            if user is None:
+                user = User(phone=phone, full_name=name, role="provider", is_active=True)
+                db.add(user)
                 db.flush()
-            category_by_title[child_title] = child
+            else:
+                user.full_name = name
+                user.role = "provider"
+                user.is_active = True
 
-    providers = []
-    for i in range(40):
-        phone = f"+989990000{(i + 1):03d}"
-        user = db.scalar(select(User).where(User.phone == phone))
-        if user is None:
-            user = User(phone=phone, full_name=provider_names[i % len(provider_names)], role="provider")
-            db.add(user)
-            db.flush()
-        profile = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == user.id))
-        if profile is None:
-            profile = ProviderProfile(user_id=user.id,
-                headline=f"{list(catalog.values())[i % len(catalog)][0]} · {cities[i % len(cities)]}",
-                bio=descriptions[i % len(descriptions)],
-                is_verified=(i % 3 != 0),
-                verification_status="approved" if i % 3 != 0 else "pending",
-                is_accepting_orders=True)
-            db.add(profile)
-            db.flush()
-        providers.append(profile)
+            profile = db.scalar(
+                select(ProviderProfile).where(ProviderProfile.user_id == user.id)
+            )
+            if profile is None:
+                profile = ProviderProfile(user_id=user.id)
+                db.add(profile)
+                db.flush()
+                created_providers += 1
 
-    customers = []
-    for i in range(80):
-        phone = f"+989991000{(i + 1):03d}"
-        user = db.scalar(select(User).where(User.phone == phone))
-        if user is None:
-            user = User(phone=phone, full_name=f"کاربر نمونه {i + 1:02d}", role="customer")
-            db.add(user)
-            db.flush()
-        customers.append(user)
+            profile.headline = f"متخصص {primary_category.title} · {city} · نمونه"
+            profile.bio = BIO
+            # The explicit «نمونه» label distinguishes these demo profiles from real,
+            # identity-verified professionals while allowing the demo directory to show them.
+            profile.is_verified = True
+            profile.verification_status = "approved"
+            profile.is_accepting_orders = True
 
-    child_categories = [c for title, c in category_by_title.items() if title not in catalog]
-    services = []
-    for i in range(120):
-        provider = providers[i % len(providers)]
-        category = child_categories[i % len(child_categories)]
-        title = category.title
-        service = db.scalar(select(Service).where(Service.provider_id == provider.id,
-                                                   Service.category_id == category.id,
-                                                   Service.title == title))
-        if service is None:
-            pricing_modes = ["fixed", "hourly", "project", "quote"]
-            mode = pricing_modes[i % len(pricing_modes)]
-            service = Service(provider_id=provider.id, category_id=category.id,
-                title=title, description=descriptions[i % len(descriptions)],
-                pricing_mode=mode, base_price_rial=(500_000 + (i % 15) * 125_000) if mode in {"fixed", "hourly", "project"} else None,
-                is_active=True)
-            db.add(service)
-            db.flush()
-        services.append(service)
-        if db.bind.dialect.name == "postgresql":
-            lon, lat = city_coordinates[i % len(city_coordinates)]
-            db.execute(text("""
-                INSERT INTO service_locations (service_id, label, location, radius_meters)
-                SELECT :service_id, :label,
-                       ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, 15000
-                WHERE NOT EXISTS (
-                    SELECT 1 FROM service_locations WHERE service_id = :service_id
+            for offset in range(3):
+                category = categories[(index * 3 + offset) % len(categories)]
+                title = f"خدمت نمونه: {category.title}"
+                service = db.scalar(
+                    select(Service).where(
+                        Service.provider_id == profile.id,
+                        Service.category_id == category.id,
+                        Service.title == title,
+                    )
                 )
-            """), {"service_id": service.id, "label": cities[i % len(cities)], "lon": lon, "lat": lat})
+                if service is None:
+                    service = Service(
+                        provider_id=profile.id,
+                        category_id=category.id,
+                        title=title,
+                        description=BIO,
+                        pricing_mode="quote",
+                        base_price_rial=None,
+                        is_active=True,
+                    )
+                    db.add(service)
+                    db.flush()
+                    created_services += 1
 
-    statuses = ["open", "quoted", "accepted", "in_progress", "completed"]
-    for i in range(60):
-        customer = customers[i % len(customers)]
-        service = services[i % len(services)]
-        exists = db.scalar(select(Order).where(Order.customer_id == customer.id,
-                                               Order.title == f"درخواست آزمایشی {i + 1:03d}"))
-        if exists is None:
-            db.add(Order(customer_id=customer.id, category_id=service.category_id,
-                service_id=service.id, title=f"درخواست آزمایشی {i + 1:03d}",
-                description=f"نمونه درخواست برای نمایش گردش‌کار · محدوده: {cities[i % len(cities)]}",
-                status=statuses[i % len(statuses)],
-                agreed_price_rial=service.base_price_rial if statuses[i % len(statuses)] in {"accepted", "in_progress", "completed"} else None))
+                if db.bind.dialect.name == "postgresql":
+                    db.execute(text("""
+                        INSERT INTO service_locations (service_id, label, location, radius_meters)
+                        SELECT :service_id, :label,
+                               ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography,
+                               15000
+                        WHERE NOT EXISTS (
+                            SELECT 1 FROM service_locations WHERE service_id = :service_id
+                        )
+                    """), {
+                        "service_id": service.id,
+                        "label": f"{city} · موقعیت نمونه",
+                        "longitude": longitude,
+                        "latitude": latitude,
+                    })
 
-    db.commit()
-    print(f"Seeded {len(category_by_title)} categories, {len(providers)} providers, "
-          f"{len(customers)} customers, {len(services)} services and 60 demo orders.")
+        db.commit()
+        total = db.scalar(select(User.id).join(
+            ProviderProfile, ProviderProfile.user_id == User.id
+        ).where(User.phone.like("+989990000%"))) or None
+        print(
+            f"Demo directory seed complete: 40 clearly labelled provider accounts; "
+            f"{created_providers} profiles and {created_services} services inserted. "
+            f"No customers, orders, quotes, or reviews were created."
+        )
+
+
+if __name__ == "__main__":
+    main()
