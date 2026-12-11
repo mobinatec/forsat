@@ -143,6 +143,11 @@ def main():
         f"{seeded_professions} professions inserted, {seeded_services} catalog services inserted."
     )
 
+    # The production deployment already runs this idempotent seed after migrations.
+    # Add clearly labelled demo specialists without creating fake customers or orders.
+    from scripts.seed_demo import seed_demo_providers
+    seed_demo_providers()
+
 
 if __name__ == "__main__":
     main()
