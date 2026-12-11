@@ -34,6 +34,31 @@ const demoOrders = [
 ];
 const demoCustomers = ["نگار احمدی","علی رضایی","مریم کریمی","امیر محمدی","سارا حسینی","رضا جعفری","مهسا موسوی","پارسا نوری"];
 const money = (n:number) => new Intl.NumberFormat("fa-IR").format(n);
+
+function apiErrorMessage(status:number, detail:unknown):string {
+ if (typeof detail === "string" && /[\\u0600-\\u06FF]/.test(detail)) return detail;
+ const raw = typeof detail === "string" ? detail.trim().toLowerCase() : "";
+ const known:Record<string,string> = {
+  "not found":"سرویس موردنظر در سرور پیدا نشد. لطفاً کمی بعد دوباره تلاش کنید؛ اگر مشکل ادامه داشت، پشتیبانی باید مسیر اتصال پنل به سرور را بررسی کند.",
+  "administrator access required.":"این حساب دسترسی مدیر سامانه را ندارد.",
+  "category not found.":"دسته‌بندی موردنظر پیدا نشد.",
+  "parent category not found.":"دسته‌بندی والد پیدا نشد.",
+  "provider profile not found.":"پروفایل متخصص موردنظر پیدا نشد.",
+  "category slug already exists.":"این نشانی دسته‌بندی قبلاً استفاده شده است.",
+  "a category cannot be its own parent.":"یک دسته‌بندی نمی‌تواند والد خودش باشد.",
+  "internal server error":"خطای داخلی سرور رخ داد. لطفاً بعداً دوباره تلاش کنید."
+ };
+ if (known[raw]) return known[raw];
+ if (status === 400) return "اطلاعات ارسال‌شده معتبر نیست. لطفاً ورودی‌ها را بررسی کنید.";
+ if (status === 401) return "ایمیل یا رمز عبور صحیح نیست.";
+ if (status === 403) return "اجازه انجام این عملیات را ندارید یا حساب شما غیرفعال است.";
+ if (status === 404) return "مسیر یا اطلاعات درخواستی در سرور پیدا نشد. احتمالاً نسخه پنل و سرویس سرور هماهنگ نیستند.";
+ if (status === 409) return "این درخواست با وضعیت فعلی اطلاعات سازگار نیست. صفحه را تازه‌سازی و دوباره تلاش کنید.";
+ if (status === 422) return "بعضی از اطلاعات واردشده معتبر نیستند. قالب ایمیل، رمز عبور و سایر فیلدها را بررسی کنید.";
+ if (status === 429) return "تعداد تلاش‌ها بیش از حد مجاز است. لطفاً چند دقیقه صبر کنید و دوباره تلاش کنید.";
+ if (status >= 500) return "در سرور خطایی رخ داده است. اطلاعات شما حفظ شده؛ لطفاً کمی بعد دوباره تلاش کنید.";
+ return "انجام درخواست با خطا روبه‌رو شد. لطفاً دوباره تلاش کنید.";
+}
 export default function App() {
  const [token,setToken]=useState(()=>sessionStorage.getItem("forsat_admin_token")||"");
  const [email,setEmail]=useState("babaairport@yahoo.com"),[password,setPassword]=useState("");
@@ -47,7 +72,7 @@ export default function App() {
  const [section,setSection]=useState<Section>("overview"),[orderFilter,setOrderFilter]=useState("همه");
  const [pricingMode,setPricingMode]=useState("ترکیبی"),[commission,setCommission]=useState("12"),[savedPricing,setSavedPricing]=useState(false);
  const headers=useMemo(()=>({"Accept":"application/json","Content-Type":"application/json",...(token?{Authorization:`Bearer ${token}`}:{})}),[token]);
- const request=async(path:string,init:RequestInit={})=>{const h=new Headers(headers);new Headers(init.headers).forEach((v,k)=>h.set(k,v));const res=await fetch(API+path,{...init,headers:h});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.detail||"درخواست با خطا مواجه شد.");return data;};
+ const request=async(path:string,init:RequestInit={})=>{const h=new Headers(headers);new Headers(init.headers).forEach((v,k)=>h.set(k,v));let res:Response;try{res=await fetch(API+path,{...init,headers:h});}catch{throw new Error("ارتباط با سرور برقرار نشد. اتصال اینترنت و دسترسی سرور را بررسی کنید.");}const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(apiErrorMessage(res.status,data.detail));return data;};
  const load=useCallback(async()=>{if(!token)return;setBusy(true);setError("");try{const d=await request(`/api/v1/admin/providers?verification_status=${filter}`);setProviders(d.items||[]);}catch(e){setError(e instanceof Error?e.message:"خطای دریافت اطلاعات");}finally{setBusy(false);}},[token,filter]);
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{if(token&&section==="orders")void loadOrders();if(token&&section==="overview"){void loadOverview();void loadOrders();}if(token&&section==="categories")void loadCategories();if(token&&section==="customers")void loadCustomers();},[token,section]);
