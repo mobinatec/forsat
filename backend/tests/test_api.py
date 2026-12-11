@@ -704,3 +704,80 @@ def test_marketplace_order_stays_open_for_multiple_provider_quotes(client, db_se
     assert any(item["id"] == str(order.id) for item in inbox.json())
     second_quote = client.post(f"/api/v1/orders/{order.id}/quotes", json={"price_rial": 120000})
     assert second_quote.status_code == 201
+
+
+def test_provider_can_select_profession_and_link_catalog_service(client, db_session, provider, category):
+    provider_user, profile = provider
+    profession = models.Profession(category_id=category.id, title="لوله‌کش", slug="plumber")
+    db_session.add(profession)
+    db_session.commit()
+    db_session.refresh(profession)
+    catalog_service = models.CatalogService(
+        profession_id=profession.id, title="رفع نشتی", slug="fix-leak"
+    )
+    db_session.add(catalog_service)
+    profile.profession_id = profession.id
+    profile.is_accepting_orders = True
+    db_session.commit()
+
+    authenticate_as(provider_user)
+    response = client.post("/api/v1/services", json={
+        "category_id": str(category.id),
+        "catalog_service_id": str(catalog_service.id),
+        "title": "رفع نشتی آب",
+        "pricing_mode": "quote",
+    })
+    assert response.status_code == 201
+    assert response.json()["catalog_service_id"] == str(catalog_service.id)
+
+
+def test_provider_cannot_link_service_from_another_profession(client, db_session, provider, category):
+    provider_user, profile = provider
+    own_profession = models.Profession(category_id=category.id, title="برقکار", slug="electrician")
+    other_profession = models.Profession(category_id=category.id, title="نقاش", slug="painter")
+    db_session.add_all([own_profession, other_profession])
+    db_session.commit()
+    catalog_service = models.CatalogService(
+        profession_id=other_profession.id, title="رنگ‌آمیزی", slug="paint-room"
+    )
+    profile.profession_id = own_profession.id
+    profile.is_accepting_orders = True
+    db_session.add(catalog_service)
+    db_session.commit()
+
+    authenticate_as(provider_user)
+    response = client.post("/api/v1/services", json={
+        "category_id": str(category.id),
+        "catalog_service_id": str(catalog_service.id),
+        "title": "رنگ‌آمیزی",
+        "pricing_mode": "quote",
+    })
+    assert response.status_code == 422
+
+
+def test_provider_onboarding_persists_selected_profession(client, db_session, provider):
+    provider_user, _ = provider
+    category = models.Category(title="تأسیسات", slug="plumbing")
+    db_session.add(category)
+    db_session.commit()
+    profession = models.Profession(category_id=category.id, title="لوله‌کش", slug="plumber-onboard")
+    db_session.add(profession)
+    db_session.add(models.ProviderOnboardingDraft(
+        user_id=provider_user.id,
+        current_step=4,
+        data={
+            "headline": "متخصص لوله‌کشی",
+            "bio": "",
+            "national_id": "1234567890",
+            "address": "تهران، خیابان نمونه، پلاک ۱",
+            "postal_code": "1234567890",
+            "profession_id": str(profession.id),
+        },
+    ))
+    db_session.commit()
+
+    authenticate_as(provider_user)
+    response = client.post("/api/v1/providers/me/onboarding/submit")
+    assert response.status_code == 201
+    profile = db_session.query(models.ProviderProfile).filter_by(user_id=provider_user.id).one()
+    assert profile.profession_id == profession.id
