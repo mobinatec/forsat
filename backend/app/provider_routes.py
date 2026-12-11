@@ -23,6 +23,10 @@ class ProviderOnboardingSave(BaseModel):
     data: dict[str, Any] = Field(default_factory=dict)
 
 
+class ProviderProfessionUpdate(BaseModel):
+    profession_id: UUID
+
+
 def _onboarding_payload(draft: ProviderOnboardingDraft | None) -> dict:
     if draft is None:
         return {"current_step": 0, "data": {}, "status": "draft"}
@@ -195,6 +199,23 @@ def get_provider_profile(
     return profile
 
 
+@router.patch("/providers/me/profession", response_model=ProviderProfileRead)
+def update_provider_profession(payload: ProviderProfessionUpdate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    profile = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Provider profile not found.")
+    profession = db.get(Profession, payload.profession_id)
+    if profession is None or not profession.is_active:
+        raise HTTPException(status_code=422, detail="شغل انتخاب‌شده معتبر یا فعال نیست.")
+    linked_professions = db.scalars(select(CatalogService.profession_id).join(Service, Service.catalog_service_id == CatalogService.id).where(Service.provider_id == profile.id, Service.catalog_service_id.is_not(None)).distinct()).all()
+    if any(linked_id != profession.id for linked_id in linked_professions):
+        raise HTTPException(status_code=409, detail="برای تغییر شغل، ابتدا خدمات متصل به شغل قبلی را اصلاح کنید.")
+    profile.profession_id = profession.id
+    db.commit()
+    db.refresh(profile)
+    return profile
+
+
 @router.patch("/providers/me/availability", response_model=ProviderProfileRead)
 def update_provider_availability(
     payload: ProviderAvailabilityUpdate,
@@ -332,6 +353,7 @@ def get_public_provider_profile(
     if profile is None:
         raise HTTPException(status_code=404, detail="Provider not found.")
     user = db.get(User, profile.user_id)
+    profession = db.get(Profession, profile.profession_id) if profile.profession_id else None
     services = db.scalars(
         select(Service).where(Service.provider_id == profile.id, Service.is_active.is_(True))
         .order_by(Service.created_at.desc())
@@ -355,6 +377,8 @@ def get_public_provider_profile(
         "id": str(profile.id),
         "display_name": user.full_name or "متخصص فرصت",
         "headline": profile.headline,
+        "profession": profession.title if profession else None,
+        "profession_id": str(profession.id) if profession else None,
         "bio": profile.bio,
         "is_verified": profile.is_verified and profile.verification_status == "approved",
         "is_demo": bool(profile.bio and "صرفاً نمونه نمایشی سامانه فرصت" in profile.bio),
