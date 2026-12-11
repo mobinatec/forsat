@@ -78,8 +78,8 @@ def main():
             profile.bio = BIO
             # The explicit «نمونه» label distinguishes these demo profiles from real,
             # identity-verified professionals while allowing the demo directory to show them.
-            profile.is_verified = True
-            profile.verification_status = "approved"
+            profile.is_verified = False
+            profile.verification_status = "pending"
             profile.is_accepting_orders = True
 
             for offset in range(3):
@@ -123,9 +123,6 @@ def main():
                     })
 
         db.commit()
-        total = db.scalar(select(User.id).join(
-            ProviderProfile, ProviderProfile.user_id == User.id
-        ).where(User.phone.like("+989990000%"))) or None
         print(
             f"Demo directory seed complete: 40 clearly labelled provider accounts; "
             f"{created_providers} profiles and {created_services} services inserted. "
