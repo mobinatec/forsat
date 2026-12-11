@@ -75,8 +75,8 @@ def list_my_orders(
 @router.get("/provider/orders/incoming")
 def list_incoming_provider_orders(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
-    if provider is None:
-        raise HTTPException(status_code=403, detail="A provider profile is required.")
+    if provider is None or not provider.is_verified:
+        raise HTTPException(status_code=403, detail="A verified provider profile is required.")
     eligible_service = select(Service.id).where(
         Service.provider_id == provider.id,
         Service.category_id == Order.category_id,
@@ -100,7 +100,7 @@ def list_incoming_provider_orders(db: Session = Depends(get_db), current_user: U
 def accept_immediate_order(order_id: UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Lock the order row so exactly one eligible specialist can win acceptance."""
     provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
-    if provider is None or not provider.is_accepting_orders:
+    if provider is None or not provider.is_verified or not provider.is_accepting_orders:
         raise HTTPException(status_code=403, detail="Provider must be online and accepting orders.")
     order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
     if order is None:
