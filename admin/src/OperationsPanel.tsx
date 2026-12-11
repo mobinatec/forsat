@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 type Section = "pricing" | "finance" | "content" | "settings";
 type Pricing = { commission_percent:number; default_pricing_mode:string; dispatch_fee_rial:number; urgent_multiplier:number };
@@ -17,7 +17,7 @@ export default function OperationsPanel({section,token,onNotice}:{section:Sectio
  const request=async(path:string,init:RequestInit={})=>{const h=new Headers({"Accept":"application/json","Content-Type":"application/json",Authorization:"Bearer "+token});new Headers(init.headers).forEach((v,k)=>h.set(k,v));const r=await fetch(API+path,{...init,headers:h});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||"درخواست با خطا مواجه شد.");return d;};
  async function load(){setBusy(true);setError("");try{if(section==="pricing")setPricing(await request("/api/v1/admin/pricing"));if(section==="content"){const d=await request("/api/v1/admin/content");setEntries(d.items||[]);}if(section==="settings"){const d=await request("/api/v1/admin/audit-logs?limit=100");setAudit(d.items||[]);}}catch(e){setError(e instanceof Error?e.message:"دریافت اطلاعات ناموفق بود.");}finally{setBusy(false);}}
  useEffect(()=>{void load();},[section,token]);
- async function savePricing(e:React.FormEvent){e.preventDefault();setBusy(true);try{const d=await request("/api/v1/admin/pricing",{method:"PUT",body:JSON.stringify(pricing)});setPricing(d);onNotice("تنظیمات تعرفه در پایگاه داده ذخیره شد.");}catch(e){onNotice(e instanceof Error?e.message:"ذخیره تعرفه ناموفق بود.",true);}finally{setBusy(false);}}
+ async function savePricing(e:FormEvent){e.preventDefault();setBusy(true);try{const d=await request("/api/v1/admin/pricing",{method:"PUT",body:JSON.stringify(pricing)});setPricing(d);onNotice("تنظیمات تعرفه در پایگاه داده ذخیره شد.");}catch(e){onNotice(e instanceof Error?e.message:"ذخیره تعرفه ناموفق بود.",true);}finally{setBusy(false);}}
  async function createEntry(e:React.FormEvent){e.preventDefault();setBusy(true);try{const item=await request("/api/v1/admin/content",{method:"POST",body:JSON.stringify({kind,slug,title,body,is_published:false})});setEntries(v=>[item,...v]);setSlug("");setTitle("");setBody("");onNotice("محتوا در پایگاه داده ثبت شد؛ هنوز منتشر نشده است.");}catch(e){onNotice(e instanceof Error?e.message:"ثبت محتوا ناموفق بود.",true);}finally{setBusy(false);}}
  async function togglePublished(item:Entry){setBusy(true);try{const d=await request("/api/v1/admin/content/"+item.id,{method:"PATCH",body:JSON.stringify({is_published:!item.is_published})});setEntries(v=>v.map(x=>x.id===item.id?d:x));onNotice(d.is_published?"محتوا منتشر شد.":"انتشار محتوا لغو شد.");}catch(e){onNotice(e instanceof Error?e.message:"تغییر وضعیت محتوا ناموفق بود.",true);}finally{setBusy(false);}}
  return <section className="panel">
