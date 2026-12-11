@@ -855,3 +855,46 @@ def test_provider_cannot_delete_another_providers_service_area(client, db_sessio
     response = client.delete(f"/api/v1/providers/me/service-areas/{area_id}")
     assert response.status_code == 404
     assert db_session.get(models.ProviderServiceArea, area_id) is not None
+
+
+def test_provider_order_matching_respects_configured_radius(client, db_session, customer, provider, category):
+    provider_user, profile = provider
+    db_session.add(models.Service(
+        provider_id=profile.id, category_id=category.id, title="خدمت محدوده‌دار"
+    ))
+    db_session.add(models.ProviderServiceArea(
+        provider_id=profile.id,
+        radius_meters=5000,
+        center_latitude=35.6892,
+        center_longitude=51.3890,
+        is_active=True,
+    ))
+    nearby = models.Order(
+        customer_id=customer.id,
+        category_id=category.id,
+        title="درخواست نزدیک",
+        request_mode="immediate",
+        location_latitude=35.6920,
+        location_longitude=51.3900,
+        status="open",
+    )
+    distant = models.Order(
+        customer_id=customer.id,
+        category_id=category.id,
+        title="درخواست دور",
+        request_mode="immediate",
+        location_latitude=35.8000,
+        location_longitude=51.5000,
+        status="open",
+    )
+    db_session.add_all([nearby, distant])
+    db_session.commit()
+
+    authenticate_as(provider_user)
+    inbox = client.get("/api/v1/provider/orders/incoming")
+    assert inbox.status_code == 200
+    visible_ids = {item["id"] for item in inbox.json()}
+    assert str(nearby.id) in visible_ids
+    assert str(distant.id) not in visible_ids
+    assert client.post(f"/api/v1/orders/{distant.id}/accept").status_code == 403
+    assert client.post(f"/api/v1/orders/{nearby.id}/accept").status_code == 200
