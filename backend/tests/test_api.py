@@ -782,3 +782,34 @@ def test_provider_onboarding_persists_selected_profession(client, db_session):
     assert response.status_code == 201
     profile = db_session.query(models.ProviderProfile).filter_by(user_id=provider_user.id).one()
     assert profile.profession_id == profession.id
+
+
+
+def test_existing_provider_can_select_canonical_profession(client, db_session, provider, category):
+    provider_user, profile = provider
+    profession = models.Profession(category_id=category.id, title="تعمیرکار", slug="repairer")
+    db_session.add(profession)
+    db_session.commit()
+    authenticate_as(provider_user)
+    response = client.patch("/api/v1/providers/me/profession", json={"profession_id": str(profession.id)})
+    assert response.status_code == 200
+    assert response.json()["profession_id"] == str(profession.id)
+    assert db_session.get(models.ProviderProfile, profile.id).profession_id == profession.id
+
+
+def test_provider_cannot_change_profession_while_linked_service_conflicts(client, db_session, provider, category):
+    provider_user, profile = provider
+    first = models.Profession(category_id=category.id, title="برقکار", slug="electrician")
+    second = models.Profession(category_id=category.id, title="لوله‌کش", slug="plumber")
+    db_session.add_all([first, second])
+    db_session.flush()
+    catalog = models.CatalogService(profession_id=first.id, title="تعمیر سیم‌کشی", slug="wiring-repair")
+    db_session.add(catalog)
+    db_session.flush()
+    profile.profession_id = first.id
+    db_session.add(models.Service(provider_id=profile.id, category_id=category.id, catalog_service_id=catalog.id, title="تعمیر سیم‌کشی"))
+    db_session.commit()
+    authenticate_as(provider_user)
+    response = client.patch("/api/v1/providers/me/profession", json={"profession_id": str(second.id)})
+    assert response.status_code == 409
+    assert db_session.get(models.ProviderProfile, profile.id).profession_id == first.id
