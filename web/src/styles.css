@@ -30,3 +30,70 @@
 
 /* Keep the newly revealed service level visible below the sticky navigation. */
 .serviceLevel[id]{scroll-margin-top:110px}
+
+
+/* Public homepage visual refresh: stronger hierarchy, depth and responsive polish. */
+:root{color:#163d35;background:#f7faf8;scroll-behavior:smooth}
+body{background:#f7faf8;color:#183d35}
+.top{background:rgba(255,255,255,.94);backdrop-filter:blur(16px);box-shadow:0 5px 24px #123c2d08;border-bottom-color:#e4eee8}
+.nav nav button{padding:10px 13px;border-radius:11px;transition:background .18s,color .18s}
+.nav nav button:hover,.nav nav button.active{background:#eaf5ef;color:#076b59}
+.brandmark{box-shadow:0 7px 18px #075e5430}
+.login{box-shadow:0 7px 16px #075e5420;transition:transform .18s,box-shadow .18s}
+.login:hover,.searchbox button:hover,.ctaInner button:hover{transform:translateY(-1px);box-shadow:0 9px 22px #075e5425}
+.hero{position:relative;background:radial-gradient(ellipse at 78% 12%,#1d7764 0%,transparent 38%),linear-gradient(118deg,#082f2b 0%,#0d5145 56%,#126b58 100%)}
+.hero:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.13;background-image:linear-gradient(#bce8d522 1px,transparent 1px),linear-gradient(90deg,#bce8d522 1px,transparent 1px);background-size:42px 42px;mask-image:linear-gradient(90deg,transparent,#000)}
+.heroGrid{position:relative;min-height:520px}
+.hero h1{color:#f5fff9;letter-spacing:-1.3px}
+.hero h1 em{color:#8ce0bb}
+.heroText p{color:#c3ddd2;font-size:15px;max-width:530px}
+.heroText .eyebrow{color:#a7e8c8;background:#ffffff12;border:1px solid #ffffff20;border-radius:999px;padding:8px 13px}
+.searchbox{height:72px;border:1px solid #d8e9df;box-shadow:0 18px 48px #001c1740;border-radius:19px;padding:9px 10px 9px 18px}
+.searchbox:focus-within{border-color:#69c99f;box-shadow:0 0 0 4px #74d4a322,0 18px 48px #001c1740}
+.searchbox input{font-size:14px;color:#183d35}
+.searchbox input::placeholder{color:#9aaea4}
+.searchbox button{padding:14px 25px;border-radius:13px;background:linear-gradient(135deg,#087d68,#0b9a78);transition:transform .18s,box-shadow .18s}
+.trust{color:#d2e7dc}
+.trust svg{color:#8ce0bb}
+.heroArt{filter:drop-shadow(0 25px 35px #001d1730)}
+.orb{width:330px;height:330px;background:radial-gradient(circle at 35% 28%,#e0f8e9,#9dd8ba 62%,#65b994);box-shadow:inset -18px -20px 50px #145b4930,0 0 0 16px #ffffff0b,0 0 0 34px #ffffff08}
+.mainCard{border:1px solid #ffffffb8;box-shadow:0 26px 70px #001c1745;transform:rotate(-2deg)}
+.floatCard{box-shadow:0 16px 38px #001c1738;border:1px solid #e8f4ec}
+.section{padding-top:76px;padding-bottom:78px}
+.sectionHead{gap:20px}
+.sectionHead .eyebrow{letter-spacing:.1px}
+.section h2,.features h2,.cta h2{letter-spacing:-.4px}
+.serviceDiscovery{margin-top:34px;padding:42px 38px 48px;border:1px solid #e4eee8;border-radius:27px;background:linear-gradient(155deg,#fff 0%,#f8fcf9 100%);box-shadow:0 18px 55px #173f2d08}
+.serviceDiscovery .sectionHead{margin-bottom:28px}
+.serviceDiscovery .sectionHead p{margin:8px 0 0;color:#7a9186;font-size:13px;line-height:1.9}
+.serviceCardGrid{gap:16px}
+.serviceLevelCard{min-height:158px;padding:19px;border-radius:19px;border-color:#e2ece5;background:#fff;box-shadow:0 5px 18px #153d2d08;transition:transform .2s,border-color .2s,box-shadow .2s}
+.serviceLevelCard:hover{transform:translateY(-4px);border-color:#9bd4b6;box-shadow:0 15px 32px #164c3b14}
+.serviceLevelCard.selected{border:1.5px solid #07866e;background:linear-gradient(145deg,#f0faf4,#fff);box-shadow:0 0 0 3px #0a947711}
+.serviceLevelIcon,.catIcon{width:46px;height:46px;border-radius:15px;background:#e8f6ee;color:#087c67}
+.serviceLevelCard b{font-size:14px;color:#244b40}
+.serviceLevelCard small{color:#16846a;font-weight:600}
+.serviceCatalogCard{min-height:190px}
+.serviceCatalogCard .serviceCardAction{background:linear-gradient(135deg,#087c67,#0c9a78);border-radius:11px;padding:11px 14px}
+.featureBand{background:linear-gradient(180deg,#eff6f1,#f7faf8);border-top:1px solid #e9f1eb;border-bottom:1px solid #e9f1eb}
+.feature{border-color:#e4eee7;box-shadow:0 8px 24px #143d2d08;transition:transform .2s,box-shadow .2s}
+.feature:hover{transform:translateY(-3px);box-shadow:0 15px 30px #143d2d12}
+.serviceGrid{gap:19px}
+.service{background:#fff;border-color:#e2ece5;border-radius:20px;box-shadow:0 5px 18px #143d2d08;transition:transform .22s,box-shadow .22s,border-color .22s}
+.service:hover{transform:translateY(-5px);border-color:#c8e2d2;box-shadow:0 18px 36px #143d2d14}
+.servicePic{height:128px;position:relative;overflow:hidden;background:radial-gradient(circle at 70% 20%,#fff 0%,transparent 36%),linear-gradient(135deg,#d9f0e2,#eef8f0)}
+.servicePic:after{content:"";position:absolute;width:115px;height:115px;border:1px solid #087c671b;border-radius:50%;right:calc(50% - 57px);top:7px;box-shadow:0 0 0 14px #087c6708,0 0 0 28px #087c6705}
+.servicePic svg{position:relative;z-index:1;width:43px;height:43px;stroke-width:1.7}
+.serviceBody{padding:18px}
+.service h3{font-size:15px;color:#21483e;line-height:1.8}
+.service p{font-size:12px;color:#788f84;line-height:1.9}
+.serviceFoot{padding-top:14px;color:#567268}
+.serviceFoot button{font-size:12px}
+.tag{background:#eaf7ef;color:#08795f;font-weight:600}
+.cta{background:radial-gradient(circle at 85% 20%,#167761,transparent 35%),linear-gradient(110deg,#063b34,#075e54);position:relative;overflow:hidden}
+.cta h2{font-size:30px}
+.ctaInner button{border-radius:13px;padding:14px 23px;box-shadow:0 8px 22px #002b2240}
+.empty{border:1px dashed #d7e7dc;border-radius:16px;background:#fbfefc;color:#70877c}
+.appModal{border:1px solid #e6efe8;box-shadow:0 30px 100px #071d1750}
+@media(max-width:850px){.heroGrid{min-height:460px}.serviceDiscovery{padding:30px 24px}.serviceGrid{gap:14px}}
+@media(max-width:600px){.heroGrid{min-height:auto}.heroText{padding:40px 0 8px}.hero h1{font-size:36px;line-height:1.5}.heroText p{font-size:13px}.searchbox{height:62px;padding:7px 8px 7px 12px;gap:7px}.searchbox button{padding:11px 14px;font-size:12px}.heroArt{height:225px;margin-top:8px}.orb{width:190px;height:190px}.mainCard{width:235px;right:calc(50% - 117px);top:16px;padding:17px}.floatCard{bottom:0;left:2px;padding:10px 12px;font-size:11px}.serviceDiscovery{margin-top:18px;padding:24px 14px 28px;border-radius:20px}.serviceDiscovery .sectionHead{margin-bottom:18px}.serviceLevelCard{min-height:132px;padding:13px;border-radius:15px}.serviceCatalogCard{min-height:175px}.serviceGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.servicePic{height:92px}.serviceBody{padding:12px}.service h3{font-size:13px}.serviceFoot{display:block}.serviceFoot button{margin-top:10px}.section{padding-top:48px;padding-bottom:52px}.cta h2{font-size:23px}}
