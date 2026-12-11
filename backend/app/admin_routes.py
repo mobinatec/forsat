@@ -108,7 +108,8 @@ def admin_update_category(
 
 
 class AdminProviderCreate(BaseModel):
-    user_id: UUID
+    phone: str = Field(min_length=8, max_length=20, pattern=r"^\\+[1-9]\\d{7,14}$")
+    full_name: str | None = Field(default=None, max_length=160)
     headline: str = Field(min_length=3, max_length=180)
     bio: str | None = Field(default=None, max_length=5000)
 
@@ -159,14 +160,12 @@ def admin_create_provider(
     db: Session = Depends(get_db),
     _admin: User = Depends(require_admin),
 ):
-    user = db.get(User, payload.user_id)
-    if user is None:
-        raise HTTPException(status_code=404, detail="Provider user not found.")
-    if user.role != "provider":
-        raise HTTPException(status_code=409, detail="Selected user is not registered as a provider.")
-    existing = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == user.id))
-    if existing is not None:
-        raise HTTPException(status_code=409, detail="Provider profile already exists.")
+    user = db.scalar(select(User).where(User.phone == payload.phone))
+    if user is not None:
+        raise HTTPException(status_code=409, detail="A user with this phone number already exists.")
+    user = User(phone=payload.phone, full_name=payload.full_name, role="provider")
+    db.add(user)
+    db.flush()
     profile = ProviderProfile(user_id=user.id, headline=payload.headline, bio=payload.bio)
     db.add(profile)
     db.commit()
