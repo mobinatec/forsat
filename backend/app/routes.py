@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -143,7 +143,7 @@ def accept_immediate_order(order_id: UUID, db: Session = Depends(get_db), curren
         Service.provider_id == provider.id,
         Service.category_id == order.category_id,
         Service.is_active.is_(True),
-        or_(Order.taxonomy_service_id.is_(None), Service.catalog_service_id == Order.taxonomy_service_id),
+        or_(order.taxonomy_service_id is None, Service.catalog_service_id == order.taxonomy_service_id),
     ).limit(1))
     if has_matching_service is None:
         raise HTTPException(status_code=403, detail="You do not offer an active service in this category.")
@@ -180,7 +180,7 @@ def create_quote(
         Service.provider_id == provider.id,
         Service.category_id == order.category_id,
         Service.is_active.is_(True),
-        or_(Order.taxonomy_service_id.is_(None), Service.catalog_service_id == Order.taxonomy_service_id),
+        or_(order.taxonomy_service_id is None, Service.catalog_service_id == order.taxonomy_service_id),
     ).limit(1))
     if matching_service is None:
         raise HTTPException(status_code=403, detail="You do not offer an active service in this category.")
