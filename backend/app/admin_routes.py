@@ -320,6 +320,122 @@ def list_all_orders(db: Session = Depends(get_db), _admin: User = Depends(requir
     } for order, phone in rows]}
 
 
+
+
+class AdminCustomerCreate(BaseModel):
+    phone: str = Field(min_length=8, max_length=20, pattern=r"^\+[1-9]\d{7,14}$")
+    full_name: str | None = Field(default=None, max_length=160)
+
+
+class AdminCustomerUpdate(BaseModel):
+    full_name: str | None = Field(default=None, max_length=160)
+
+
+class AdminOrderCreate(BaseModel):
+    customer_id: UUID
+    category_id: UUID
+    title: str = Field(min_length=4, max_length=180)
+    description: str | None = Field(default=None, max_length=10000)
+    request_mode: str = Field(default="marketplace", pattern=r"^(marketplace|immediate|selected|scheduled)$")
+
+
+class AdminOrderUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=4, max_length=180)
+    description: str | None = Field(default=None, max_length=10000)
+    status: str | None = Field(default=None, pattern=r"^(draft|open|quoted|accepted|in_progress|completed|cancelled|disputed)$")
+    agreed_price_rial: int | None = Field(default=None, ge=0, le=9_000_000_000_000_000)
+
+
+@router.post("/customers", status_code=201)
+def admin_create_customer(payload: AdminCustomerCreate, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    if db.scalar(select(User.id).where(User.phone == payload.phone)):
+        raise HTTPException(status_code=409, detail="A user with this phone number already exists.")
+    customer = User(phone=payload.phone, full_name=payload.full_name, role="customer")
+    db.add(customer)
+    db.commit()
+    db.refresh(customer)
+    return {"id": str(customer.id), "phone": customer.phone, "full_name": customer.full_name,
+            "orders_count": 0, "created_at": customer.created_at, "is_active": customer.is_active}
+
+
+@router.patch("/customers/{customer_id}")
+def admin_update_customer(customer_id: UUID, payload: AdminCustomerUpdate, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    customer = db.get(User, customer_id)
+    if customer is None or customer.role != "customer":
+        raise HTTPException(status_code=404, detail="Customer not found.")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(customer, field, value)
+    db.commit()
+    db.refresh(customer)
+    count = db.scalar(select(func.count(Order.id)).where(Order.customer_id == customer.id)) or 0
+    return {"id": str(customer.id), "phone": customer.phone, "full_name": customer.full_name,
+            "orders_count": count, "created_at": customer.created_at, "is_active": customer.is_active}
+
+
+@router.delete("/customers/{customer_id}", status_code=204)
+def admin_delete_customer(customer_id: UUID, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    customer = db.get(User, customer_id)
+    if customer is None or customer.role != "customer":
+        raise HTTPException(status_code=404, detail="Customer not found.")
+    has_orders = db.scalar(select(Order.id).where(Order.customer_id == customer.id).limit(1))
+    if has_orders:
+        raise HTTPException(status_code=409, detail="Customer has order history and cannot be deleted.")
+    db.delete(customer)
+    db.commit()
+
+
+@router.post("/orders", status_code=201)
+def admin_create_order(payload: AdminOrderCreate, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    customer = db.get(User, payload.customer_id)
+    category = db.get(Category, payload.category_id)
+    if customer is None or customer.role != "customer":
+        raise HTTPException(status_code=404, detail="Customer not found.")
+    if category is None:
+        raise HTTPException(status_code=404, detail="Category not found.")
+    order = Order(customer_id=customer.id, category_id=category.id, title=payload.title,
+                  description=payload.description, request_mode=payload.request_mode, status="open")
+    db.add(order)
+    db.commit()
+    db.refresh(order)
+    return {"id": str(order.id), "customer_phone": customer.phone, "title": order.title,
+            "description": order.description, "status": order.status, "request_mode": order.request_mode,
+            "scheduled_at": order.scheduled_at, "agreed_price_rial": order.agreed_price_rial,
+            "target_provider_id": None, "assigned_provider_id": None,
+            "location_latitude": None, "location_longitude": None, "created_at": order.created_at}
+
+
+@router.patch("/orders/{order_id}")
+def admin_update_order(order_id: UUID, payload: AdminOrderUpdate, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    order = db.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(order, field, value)
+    db.commit()
+    db.refresh(order)
+    customer = db.get(User, order.customer_id)
+    return {"id": str(order.id), "customer_phone": customer.phone if customer else None, "title": order.title,
+            "description": order.description, "status": order.status, "request_mode": order.request_mode,
+            "scheduled_at": order.scheduled_at, "agreed_price_rial": order.agreed_price_rial,
+            "target_provider_id": str(order.target_provider_id) if order.target_provider_id else None,
+            "assigned_provider_id": str(order.assigned_provider_id) if order.assigned_provider_id else None,
+            "location_latitude": order.location_latitude, "location_longitude": order.location_longitude,
+            "created_at": order.created_at}
+
+
+@router.delete("/orders/{order_id}", status_code=204)
+def admin_delete_order(order_id: UUID, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    order = db.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    has_quotes = db.scalar(select(Quote.id).where(Quote.order_id == order.id).limit(1))
+    has_reviews = db.scalar(select(ProviderReview.id).where(ProviderReview.order_id == order.id).limit(1))
+    if has_quotes or has_reviews:
+        raise HTTPException(status_code=409, detail="Order has quotes or reviews and cannot be deleted.")
+    db.delete(order)
+    db.commit()
+
+
 @router.get("/overview")
 def admin_overview(db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
     return {
