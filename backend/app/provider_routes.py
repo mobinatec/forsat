@@ -129,6 +129,8 @@ def submit_provider_onboarding(
     if len(bio) > 5000:
         raise HTTPException(status_code=422, detail="توضیحات بیش از حد مجاز است.")
     profession_id_raw = data.get("profession_id")
+    if not profession_id_raw:
+        raise HTTPException(status_code=422, detail="انتخاب شغل از فهرست فرصت الزامی است.")
     profession = None
     if profession_id_raw:
         try:
