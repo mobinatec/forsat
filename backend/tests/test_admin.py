@@ -135,3 +135,53 @@ def test_admin_can_view_real_orders_and_customer_cannot():
         db.close()
         Base.metadata.drop_all(engine)
         engine.dispose()
+
+
+def test_catalog_service_used_by_order_cannot_be_deleted():
+    engine = create_engine("sqlite+pysqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+    admin = models.User(phone="+989120009911", role="admin")
+    customer = models.User(phone="+989120009912", role="customer")
+    db.add_all([admin, customer])
+    db.flush()
+    root = models.Category(title="ساختمان", slug="taxonomy-delete-root")
+    db.add(root)
+    db.flush()
+    subcategory = models.Category(title="تأسیسات", slug="taxonomy-delete-sub", parent_id=root.id)
+    db.add(subcategory)
+    db.flush()
+    profession = models.Profession(category_id=subcategory.id, title="لوله‌کش", slug="taxonomy-delete-profession")
+    db.add(profession)
+    db.flush()
+    catalog_service = models.CatalogService(
+        profession_id=profession.id,
+        title="رفع نشتی",
+        slug="taxonomy-delete-service",
+    )
+    db.add(catalog_service)
+    db.flush()
+    order = models.Order(
+        customer_id=customer.id,
+        category_id=subcategory.id,
+        taxonomy_service_id=catalog_service.id,
+        title="رفع نشتی آب",
+    )
+    db.add(order)
+    db.commit()
+
+    def override_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: admin
+    try:
+        with TestClient(app) as client:
+            response = client.delete(f"/api/v1/admin/catalog-services/{catalog_service.id}")
+            assert response.status_code == 409
+            assert db.get(models.CatalogService, catalog_service.id) is not None
+    finally:
+        app.dependency_overrides.clear()
+        db.close()
+        Base.metadata.drop_all(engine)
+        engine.dispose()
