@@ -61,7 +61,9 @@ services:
       options:
         max-size: "10m"
         max-file: "5"
-    networks: [forsat_prod]
+    networks:
+      forsat_prod:
+        aliases: [forsat-prod-api]
 
   web:
     build:
