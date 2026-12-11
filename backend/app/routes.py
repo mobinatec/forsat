@@ -22,6 +22,10 @@ def create_order(
     category = db.get(Category, payload.category_id)
     if category is None or not category.is_active:
         raise HTTPException(status_code=404, detail="Category not found.")
+    if payload.location_geo_unit_id is not None:
+        location_unit = db.get(GeoUnit, payload.location_geo_unit_id)
+        if location_unit is None or not location_unit.is_active:
+            raise HTTPException(status_code=404, detail="محدوده جغرافیایی محل خدمت معتبر یا فعال نیست.")
     service = None
     if payload.service_id is not None:
         service = db.get(Service, payload.service_id)
