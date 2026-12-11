@@ -278,7 +278,7 @@ def create_service(
 def list_services(
     category_id: UUID | None = None,
     pricing_mode: str | None = Query(default=None, pattern=r"^(fixed|quote|hourly|project)$"),
-    q: str | None = Query(default=None, min_length=2, max_length=100),
+    q: str | None = Query(default=None, min_length=1, max_length=100),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -297,18 +297,27 @@ def list_services(
             filters.append(Service.category_id == category_id)
     if pricing_mode is not None:
         filters.append(Service.pricing_mode == pricing_mode)
+    search_query = select(Service).join(ProviderProfile, ProviderProfile.id == Service.provider_id)
+    count_query = select(func.count(Service.id)).join(ProviderProfile, ProviderProfile.id == Service.provider_id)
     if q is not None:
         term = f"%{q.strip()}%"
-        filters.append(or_(Service.title.ilike(term), Service.description.ilike(term)))
+        search_query = search_query.join(Category, Category.id == Service.category_id).outerjoin(
+            CatalogService, CatalogService.id == Service.catalog_service_id
+        ).outerjoin(Profession, Profession.id == CatalogService.profession_id)
+        count_query = count_query.join(Category, Category.id == Service.category_id).outerjoin(
+            CatalogService, CatalogService.id == Service.catalog_service_id
+        ).outerjoin(Profession, Profession.id == CatalogService.profession_id)
+        filters.append(or_(
+            Service.title.ilike(term),
+            Service.description.ilike(term),
+            Category.title.ilike(term),
+            CatalogService.title.ilike(term),
+            Profession.title.ilike(term),
+        ))
 
-    total = db.scalar(
-        select(func.count(Service.id))
-        .join(ProviderProfile, ProviderProfile.id == Service.provider_id)
-        .where(*filters)
-    ) or 0
+    total = db.scalar(count_query.where(*filters)) or 0
     items = db.scalars(
-        select(Service)
-        .join(ProviderProfile, ProviderProfile.id == Service.provider_id)
+        search_query
         .where(*filters)
         .order_by(Service.created_at.desc(), Service.title)
         .offset((page - 1) * page_size)
@@ -605,7 +614,7 @@ def list_assigned_provider_orders(db: Session = Depends(get_db), current_user: U
 
 @router.get("/providers")
 def list_public_providers(
-    q: str | None = Query(default=None, min_length=2, max_length=100),
+    q: str | None = Query(default=None, min_length=1, max_length=100),
     db: Session = Depends(get_db),
 ):
     filters = [
