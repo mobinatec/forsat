@@ -813,3 +813,45 @@ def test_provider_cannot_change_profession_while_linked_service_conflicts(client
     response = client.patch("/api/v1/providers/me/profession", json={"profession_id": str(second.id)})
     assert response.status_code == 409
     assert db_session.get(models.ProviderProfile, profile.id).profession_id == first.id
+
+
+def test_provider_can_list_and_delete_only_own_service_areas(client, db_session, provider):
+    provider_user, profile = provider
+    area = models.ProviderServiceArea(
+        provider_id=profile.id,
+        radius_meters=10000,
+        center_latitude=35.7,
+        center_longitude=51.4,
+    )
+    db_session.add(area)
+    db_session.commit()
+    area_id = area.id
+
+    authenticate_as(provider_user)
+    listed = client.get("/api/v1/providers/me/service-areas")
+    assert listed.status_code == 200
+    assert [item["id"] for item in listed.json()["items"]] == [str(area_id)]
+
+    deleted = client.delete(f"/api/v1/providers/me/service-areas/{area_id}")
+    assert deleted.status_code == 204
+    assert db_session.get(models.ProviderServiceArea, area_id) is None
+
+
+def test_provider_cannot_delete_another_providers_service_area(client, db_session, provider):
+    _, owner_profile = provider
+    area = models.ProviderServiceArea(
+        provider_id=owner_profile.id,
+        radius_meters=10000,
+        center_latitude=35.7,
+        center_longitude=51.4,
+    )
+    db_session.add(area)
+    other_user = make_user(db_session, "+989120000099")
+    db_session.add(models.ProviderProfile(user_id=other_user.id))
+    db_session.commit()
+    area_id = area.id
+
+    authenticate_as(other_user)
+    response = client.delete(f"/api/v1/providers/me/service-areas/{area_id}")
+    assert response.status_code == 404
+    assert db_session.get(models.ProviderServiceArea, area_id) is not None

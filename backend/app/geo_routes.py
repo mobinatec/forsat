@@ -233,3 +233,16 @@ def add_provider_service_area(payload: ServiceAreaInput, db: Session = Depends(g
     return {"id": str(item.id), "geo_unit_id": str(item.geo_unit_id) if item.geo_unit_id else None,
             "radius_meters": item.radius_meters, "center_latitude": item.center_latitude,
             "center_longitude": item.center_longitude, "is_active": item.is_active}
+
+
+@router.delete("/providers/me/service-areas/{area_id}", status_code=204)
+def delete_provider_service_area(area_id: UUID, db: Session = Depends(get_db),
+                                 current_user: User = Depends(get_current_user)):
+    provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if provider is None:
+        raise HTTPException(status_code=403, detail="پروفایل متخصص لازم است.")
+    item = db.get(ProviderServiceArea, area_id)
+    if item is None or item.provider_id != provider.id:
+        raise HTTPException(status_code=404, detail="محدوده فعالیت پیدا نشد.")
+    db.delete(item)
+    db.commit()
