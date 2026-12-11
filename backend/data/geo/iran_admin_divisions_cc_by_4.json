@@ -1,0 +1,4613 @@
+{
+  "source": "Open Admin Data",
+  "source_url": "https://github.com/open-admin-data/iran-administrative-divisions",
+  "license": "CC-BY-4.0",
+  "attribution": "Data from Open Admin Data (https://openadmindata.org/ir/), licensed CC-BY-4.0. Cite https://github.com/open-admin-data/iran-administrative-divisions",
+  "retrieved": "2026-12-11",
+  "coverage": {
+    "provinces": 31,
+    "counties": 429
+  },
+  "units": [
+    {
+      "code": "IR001",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "البرز",
+      "normalized_name": "البرز",
+      "english_name": "Alborz",
+      "latitude": 35.946,
+      "longitude": 50.906
+    },
+    {
+      "code": "IR002",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "اردبیل",
+      "normalized_name": "اردبیل",
+      "english_name": "Ardabil",
+      "latitude": 38.407,
+      "longitude": 47.986
+    },
+    {
+      "code": "IR003",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "بوشهر",
+      "normalized_name": "بوشهر",
+      "english_name": "Bushehr",
+      "latitude": 28.785,
+      "longitude": 51.504
+    },
+    {
+      "code": "IR004",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "چهارمحال و بختیاری",
+      "normalized_name": "چهارمحال و بختیاری",
+      "english_name": "Chaharmahal and Bakhtiari",
+      "latitude": 31.979,
+      "longitude": 50.81
+    },
+    {
+      "code": "IR005",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "آذربایجان شرقی",
+      "normalized_name": "آذربایجان شرقی",
+      "english_name": "East Azerbaijan",
+      "latitude": 38.086,
+      "longitude": 46.692
+    },
+    {
+      "code": "IR006",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "فارس",
+      "normalized_name": "فارس",
+      "english_name": "Fars",
+      "latitude": 29.358,
+      "longitude": 53.318
+    },
+    {
+      "code": "IR007",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "گیلان",
+      "normalized_name": "گیلان",
+      "english_name": "Gilan",
+      "latitude": 37.509,
+      "longitude": 49.019
+    },
+    {
+      "code": "IR008",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "گلستان",
+      "normalized_name": "گلستان",
+      "english_name": "Golestan",
+      "latitude": 37.313,
+      "longitude": 54.894
+    },
+    {
+      "code": "IR009",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "همدان",
+      "normalized_name": "همدان",
+      "english_name": "Hamadan",
+      "latitude": 34.87,
+      "longitude": 48.559
+    },
+    {
+      "code": "IR010",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "هرمزگان",
+      "normalized_name": "هرمزگان",
+      "english_name": "Hormozgan",
+      "latitude": 27.142,
+      "longitude": 55.033
+    },
+    {
+      "code": "IR011",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "ایلام",
+      "normalized_name": "ایلام",
+      "english_name": "Ilam",
+      "latitude": 33.043,
+      "longitude": 46.872
+    },
+    {
+      "code": "IR012",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "اصفهان",
+      "normalized_name": "اصفهان",
+      "english_name": "Isfahan",
+      "latitude": 32.609,
+      "longitude": 52.048
+    },
+    {
+      "code": "IR013",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "کرمان",
+      "normalized_name": "کرمان",
+      "english_name": "Kerman",
+      "latitude": 29.233,
+      "longitude": 57.339
+    },
+    {
+      "code": "IR014",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "کرمانشاه",
+      "normalized_name": "کرمانشاه",
+      "english_name": "Kermanshah",
+      "latitude": 34.487,
+      "longitude": 46.809
+    },
+    {
+      "code": "IR015",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "خوزستان",
+      "normalized_name": "خوزستان",
+      "english_name": "Khuzestan",
+      "latitude": 31.464,
+      "longitude": 48.992
+    },
+    {
+      "code": "IR016",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "کهگیلویه و بویراحمد",
+      "normalized_name": "کهگیلویه و بویراحمد",
+      "english_name": "Kohgiluyeh and Boyer-Ahmad",
+      "latitude": 30.703,
+      "longitude": 51.095
+    },
+    {
+      "code": "IR017",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "کردستان",
+      "normalized_name": "کردستان",
+      "english_name": "Kurdistan",
+      "latitude": 35.601,
+      "longitude": 47.006
+    },
+    {
+      "code": "IR018",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "لرستان",
+      "normalized_name": "لرستان",
+      "english_name": "Lorestan",
+      "latitude": 33.516,
+      "longitude": 48.322
+    },
+    {
+      "code": "IR019",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "مرکزی",
+      "normalized_name": "مرکزی",
+      "english_name": "Markazi",
+      "latitude": 34.477,
+      "longitude": 49.582
+    },
+    {
+      "code": "IR020",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "مازندران",
+      "normalized_name": "مازندران",
+      "english_name": "Mazandaran",
+      "latitude": 36.363,
+      "longitude": 52.368
+    },
+    {
+      "code": "IR021",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "خراسان شمالی",
+      "normalized_name": "خراسان شمالی",
+      "english_name": "North Khorasan",
+      "latitude": 37.433,
+      "longitude": 57.179
+    },
+    {
+      "code": "IR022",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "قزوین",
+      "normalized_name": "قزوین",
+      "english_name": "Qazvin",
+      "latitude": 36.109,
+      "longitude": 50.039
+    },
+    {
+      "code": "IR023",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "قم",
+      "normalized_name": "قم",
+      "english_name": "Qom",
+      "latitude": 34.667,
+      "longitude": 51.002
+    },
+    {
+      "code": "IR024",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "خراسان رضوی",
+      "normalized_name": "خراسان رضوی",
+      "english_name": "Razavi Khorasan",
+      "latitude": 35.779,
+      "longitude": 59.03
+    },
+    {
+      "code": "IR025",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "سمنان",
+      "normalized_name": "سمنان",
+      "english_name": "Semnan",
+      "latitude": 35.787,
+      "longitude": 54.968
+    },
+    {
+      "code": "IR026",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "سیستان و بلوچستان",
+      "normalized_name": "سیستان و بلوچستان",
+      "english_name": "Sistan and Baluchestan",
+      "latitude": 28.273,
+      "longitude": 60.861
+    },
+    {
+      "code": "IR027",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "خراسان جنوبی",
+      "normalized_name": "خراسان جنوبی",
+      "english_name": "South Khorasan",
+      "latitude": 32.802,
+      "longitude": 58.239
+    },
+    {
+      "code": "IR028",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "تهران",
+      "normalized_name": "تهران",
+      "english_name": "Tehran",
+      "latitude": 35.502,
+      "longitude": 51.327
+    },
+    {
+      "code": "IR029",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "آذربایجان غربی",
+      "normalized_name": "آذربایجان غربی",
+      "english_name": "West Azerbaijan",
+      "latitude": 37.875,
+      "longitude": 44.7
+    },
+    {
+      "code": "IR030",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "یزد",
+      "normalized_name": "یزد",
+      "english_name": "Yazd",
+      "latitude": 31.483,
+      "longitude": 54.416
+    },
+    {
+      "code": "IR031",
+      "parent_code": null,
+      "unit_type": "province",
+      "name": "زنجان",
+      "normalized_name": "زنجان",
+      "english_name": "Zanjan",
+      "latitude": 36.401,
+      "longitude": 48.422
+    },
+    {
+      "code": "IR015001",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان آبادان",
+      "normalized_name": "شهرستان آبادان",
+      "english_name": "Abadan",
+      "latitude": 30.216,
+      "longitude": 48.665
+    },
+    {
+      "code": "IR006001",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان آباده",
+      "normalized_name": "شهرستان آباده",
+      "english_name": "Abadeh",
+      "latitude": 31.221,
+      "longitude": 52.415
+    },
+    {
+      "code": "IR030001",
+      "parent_code": "IR030",
+      "unit_type": "county",
+      "name": "شهرستان ابرکوه",
+      "normalized_name": "شهرستان ابرکوه",
+      "english_name": "Abarkuh",
+      "latitude": 31.127,
+      "longitude": 53.34
+    },
+    {
+      "code": "IR020001",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان عباس آباد",
+      "normalized_name": "شهرستان عباس آباد",
+      "english_name": "Abbasabad",
+      "latitude": 36.638,
+      "longitude": 51.152
+    },
+    {
+      "code": "IR011001",
+      "parent_code": "IR011",
+      "unit_type": "county",
+      "name": "شهرستان آبدانان",
+      "normalized_name": "شهرستان آبدانان",
+      "english_name": "Abdanan",
+      "latitude": 32.857,
+      "longitude": 47.526
+    },
+    {
+      "code": "IR031001",
+      "parent_code": "IR031",
+      "unit_type": "county",
+      "name": "شهرستان ابهر",
+      "normalized_name": "شهرستان ابهر",
+      "english_name": "Abhar",
+      "latitude": 36.134,
+      "longitude": 49.165
+    },
+    {
+      "code": "IR010001",
+      "parent_code": "IR010",
+      "unit_type": "county",
+      "name": "شهرستان ابوموسی",
+      "normalized_name": "شهرستان ابوموسی",
+      "english_name": "Abumusa",
+      "latitude": 25.913,
+      "longitude": 54.525
+    },
+    {
+      "code": "IR022001",
+      "parent_code": "IR022",
+      "unit_type": "county",
+      "name": "شهرستان آبیک",
+      "normalized_name": "شهرستان آبیک",
+      "english_name": "Abyek",
+      "latitude": 36.08,
+      "longitude": 50.318
+    },
+    {
+      "code": "IR015002",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان آغاجاری",
+      "normalized_name": "شهرستان آغاجاری",
+      "english_name": "Aghajari",
+      "latitude": 30.747,
+      "longitude": 49.91
+    },
+    {
+      "code": "IR005001",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان اهر",
+      "normalized_name": "شهرستان اهر",
+      "english_name": "Ahar",
+      "latitude": 38.695,
+      "longitude": 47.358
+    },
+    {
+      "code": "IR015003",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان اهواز",
+      "normalized_name": "شهرستان اهواز",
+      "english_name": "Ahvaz",
+      "latitude": 31.334,
+      "longitude": 48.864
+    },
+    {
+      "code": "IR005002",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان عجبشیر",
+      "normalized_name": "شهرستان عجبشیر",
+      "english_name": "Ajabshir",
+      "latitude": 37.546,
+      "longitude": 45.985
+    },
+    {
+      "code": "IR022002",
+      "parent_code": "IR022",
+      "unit_type": "county",
+      "name": "شهرستان البرز",
+      "normalized_name": "شهرستان البرز",
+      "english_name": "Alborz",
+      "latitude": 36.215,
+      "longitude": 50.119
+    },
+    {
+      "code": "IR008001",
+      "parent_code": "IR008",
+      "unit_type": "county",
+      "name": "شهرستان علی آباد",
+      "normalized_name": "شهرستان علی آباد",
+      "english_name": "Aliabad",
+      "latitude": 36.832,
+      "longitude": 54.91
+    },
+    {
+      "code": "IR018001",
+      "parent_code": "IR018",
+      "unit_type": "county",
+      "name": "شهرستان الیگودرز",
+      "normalized_name": "شهرستان الیگودرز",
+      "english_name": "Aligudarz",
+      "latitude": 33.146,
+      "longitude": 49.387
+    },
+    {
+      "code": "IR007001",
+      "parent_code": "IR007",
+      "unit_type": "county",
+      "name": "شهرستان املش",
+      "normalized_name": "شهرستان املش",
+      "english_name": "Amlash",
+      "latitude": 36.956,
+      "longitude": 50.116
+    },
+    {
+      "code": "IR020002",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان آمل",
+      "normalized_name": "شهرستان آمل",
+      "english_name": "Amol",
+      "latitude": 36.193,
+      "longitude": 52.344
+    },
+    {
+      "code": "IR013001",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان انار",
+      "normalized_name": "شهرستان انار",
+      "english_name": "Anar",
+      "latitude": 30.815,
+      "longitude": 55.318
+    },
+    {
+      "code": "IR013002",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان عنبرآباد",
+      "normalized_name": "شهرستان عنبرآباد",
+      "english_name": "Anbarabad",
+      "latitude": 28.441,
+      "longitude": 58.119
+    },
+    {
+      "code": "IR015004",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان اندیکا",
+      "normalized_name": "شهرستان اندیکا",
+      "english_name": "Andika",
+      "latitude": 32.32,
+      "longitude": 49.596
+    },
+    {
+      "code": "IR015005",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان اندیمشک",
+      "normalized_name": "شهرستان اندیمشک",
+      "english_name": "Andimeshk",
+      "latitude": 32.637,
+      "longitude": 48.205
+    },
+    {
+      "code": "IR008002",
+      "parent_code": "IR008",
+      "unit_type": "county",
+      "name": "شهرستان آق قلا",
+      "normalized_name": "شهرستان آق قلا",
+      "english_name": "Aqqala",
+      "latitude": 37.187,
+      "longitude": 54.526
+    },
+    {
+      "code": "IR025001",
+      "parent_code": "IR025",
+      "unit_type": "county",
+      "name": "شهرستان آرادان",
+      "normalized_name": "شهرستان آرادان",
+      "english_name": "Aradan",
+      "latitude": 34.926,
+      "longitude": 52.634
+    },
+    {
+      "code": "IR019001",
+      "parent_code": "IR019",
+      "unit_type": "county",
+      "name": "شهرستان اراک",
+      "normalized_name": "شهرستان اراک",
+      "english_name": "Arak",
+      "latitude": 34.144,
+      "longitude": 49.881
+    },
+    {
+      "code": "IR012001",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان آران وبیدگل",
+      "normalized_name": "شهرستان آران وبیدگل",
+      "english_name": "Aran-o-Bidgol",
+      "latitude": 34.141,
+      "longitude": 51.87
+    },
+    {
+      "code": "IR002001",
+      "parent_code": "IR002",
+      "unit_type": "county",
+      "name": "شهرستان اردبیل",
+      "normalized_name": "شهرستان اردبیل",
+      "english_name": "Ardabil",
+      "latitude": 38.287,
+      "longitude": 48.147
+    },
+    {
+      "code": "IR004001",
+      "parent_code": "IR004",
+      "unit_type": "county",
+      "name": "شهرستان اردل",
+      "normalized_name": "شهرستان اردل",
+      "english_name": "Ardal",
+      "latitude": 31.914,
+      "longitude": 50.34
+    },
+    {
+      "code": "IR030002",
+      "parent_code": "IR030",
+      "unit_type": "county",
+      "name": "شهرستان اردکان",
+      "normalized_name": "شهرستان اردکان",
+      "english_name": "Ardekan",
+      "latitude": 32.703,
+      "longitude": 54.953
+    },
+    {
+      "code": "IR012002",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان اردستان",
+      "normalized_name": "شهرستان اردستان",
+      "english_name": "Ardestan",
+      "latitude": 33.653,
+      "longitude": 52.669
+    },
+    {
+      "code": "IR006002",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان ارسنجان",
+      "normalized_name": "شهرستان ارسنجان",
+      "english_name": "Arsanjan",
+      "latitude": 29.831,
+      "longitude": 53.392
+    },
+    {
+      "code": "IR013003",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان ارزوئیه",
+      "normalized_name": "شهرستان ارزوئیه",
+      "english_name": "Arzuiyeh",
+      "latitude": 28.472,
+      "longitude": 56.556
+    },
+    {
+      "code": "IR009001",
+      "parent_code": "IR009",
+      "unit_type": "county",
+      "name": "شهرستان اسدآباد",
+      "normalized_name": "شهرستان اسدآباد",
+      "english_name": "Asadabad",
+      "latitude": 34.787,
+      "longitude": 48.038
+    },
+    {
+      "code": "IR003001",
+      "parent_code": "IR003",
+      "unit_type": "county",
+      "name": "شهرستان عسلویه",
+      "normalized_name": "شهرستان عسلویه",
+      "english_name": "Asaluyeh",
+      "latitude": 27.488,
+      "longitude": 52.682
+    },
+    {
+      "code": "IR030003",
+      "parent_code": "IR030",
+      "unit_type": "county",
+      "name": "شهرستان اشکذر",
+      "normalized_name": "شهرستان اشکذر",
+      "english_name": "Ashkezar",
+      "latitude": 31.986,
+      "longitude": 53.974
+    },
+    {
+      "code": "IR019002",
+      "parent_code": "IR019",
+      "unit_type": "county",
+      "name": "شهرستان آشتیان",
+      "normalized_name": "شهرستان آشتیان",
+      "english_name": "Ashtian",
+      "latitude": 34.441,
+      "longitude": 50.021
+    },
+    {
+      "code": "IR007002",
+      "parent_code": "IR007",
+      "unit_type": "county",
+      "name": "شهرستان آستانه اشرفیه",
+      "normalized_name": "شهرستان آستانه اشرفیه",
+      "english_name": "Astane-ye-Ashrafiyeh",
+      "latitude": 37.333,
+      "longitude": 50.004
+    },
+    {
+      "code": "IR007003",
+      "parent_code": "IR007",
+      "unit_type": "county",
+      "name": "شهرستان آستارا",
+      "normalized_name": "شهرستان آستارا",
+      "english_name": "Astara",
+      "latitude": 38.353,
+      "longitude": 48.727
+    },
+    {
+      "code": "IR022003",
+      "parent_code": "IR022",
+      "unit_type": "county",
+      "name": "شهرستان آوج",
+      "normalized_name": "شهرستان آوج",
+      "english_name": "Avaj",
+      "latitude": 35.69,
+      "longitude": 49.197
+    },
+    {
+      "code": "IR008003",
+      "parent_code": "IR008",
+      "unit_type": "county",
+      "name": "شهرستان آزادشهر",
+      "normalized_name": "شهرستان آزادشهر",
+      "english_name": "Azadshahr",
+      "latitude": 36.996,
+      "longitude": 55.405
+    },
+    {
+      "code": "IR005003",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان آذرشهر",
+      "normalized_name": "شهرستان آذرشهر",
+      "english_name": "Azarshahr",
+      "latitude": 37.732,
+      "longitude": 45.94
+    },
+    {
+      "code": "IR018002",
+      "parent_code": "IR018",
+      "unit_type": "county",
+      "name": "شهرستان ازنا",
+      "normalized_name": "شهرستان ازنا",
+      "english_name": "Azna",
+      "latitude": 33.49,
+      "longitude": 49.429
+    },
+    {
+      "code": "IR020003",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان بابل",
+      "normalized_name": "شهرستان بابل",
+      "english_name": "Babol",
+      "latitude": 36.273,
+      "longitude": 52.634
+    },
+    {
+      "code": "IR020004",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان بابلسر",
+      "normalized_name": "شهرستان بابلسر",
+      "english_name": "Babolsar",
+      "latitude": 36.658,
+      "longitude": 52.699
+    },
+    {
+      "code": "IR011002",
+      "parent_code": "IR011",
+      "unit_type": "county",
+      "name": "شهرستان بدره",
+      "normalized_name": "شهرستان بدره",
+      "english_name": "Badre",
+      "latitude": 33.316,
+      "longitude": 47.032
+    },
+    {
+      "code": "IR030004",
+      "parent_code": "IR030",
+      "unit_type": "county",
+      "name": "شهرستان بافق",
+      "normalized_name": "شهرستان بافق",
+      "english_name": "Bafq",
+      "latitude": 31.646,
+      "longitude": 55.468
+    },
+    {
+      "code": "IR013004",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان بافت",
+      "normalized_name": "شهرستان بافت",
+      "english_name": "Baft",
+      "latitude": 29.044,
+      "longitude": 56.502
+    },
+    {
+      "code": "IR015006",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان باغملک",
+      "normalized_name": "شهرستان باغملک",
+      "english_name": "Baghmalek",
+      "latitude": 31.467,
+      "longitude": 49.941
+    },
+    {
+      "code": "IR030005",
+      "parent_code": "IR030",
+      "unit_type": "county",
+      "name": "شهرستان بهاباد",
+      "normalized_name": "شهرستان بهاباد",
+      "english_name": "Bahabad",
+      "latitude": 32.016,
+      "longitude": 56.067
+    },
+    {
+      "code": "IR009002",
+      "parent_code": "IR009",
+      "unit_type": "county",
+      "name": "شهرستان بهار",
+      "normalized_name": "شهرستان بهار",
+      "english_name": "Bahar",
+      "latitude": 34.962,
+      "longitude": 48.351
+    },
+    {
+      "code": "IR028001",
+      "parent_code": "IR028",
+      "unit_type": "county",
+      "name": "شهرستان بهارستان",
+      "normalized_name": "شهرستان بهارستان",
+      "english_name": "Baharestan",
+      "latitude": 35.531,
+      "longitude": 51.173
+    },
+    {
+      "code": "IR016001",
+      "parent_code": "IR016",
+      "unit_type": "county",
+      "name": "شهرستان بهمئی",
+      "normalized_name": "شهرستان بهمئی",
+      "english_name": "Bahmai",
+      "latitude": 30.984,
+      "longitude": 50.079
+    },
+    {
+      "code": "IR024001",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان بجستان",
+      "normalized_name": "شهرستان بجستان",
+      "english_name": "Bajestan",
+      "latitude": 34.586,
+      "longitude": 58.046
+    },
+    {
+      "code": "IR024002",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان باخرز",
+      "normalized_name": "شهرستان باخرز",
+      "english_name": "Bakharz",
+      "latitude": 35.055,
+      "longitude": 60.276
+    },
+    {
+      "code": "IR013005",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان بم",
+      "normalized_name": "شهرستان بم",
+      "english_name": "Bam",
+      "latitude": 29.079,
+      "longitude": 58.202
+    },
+    {
+      "code": "IR010002",
+      "parent_code": "IR010",
+      "unit_type": "county",
+      "name": "شهرستان بندرعباس",
+      "normalized_name": "شهرستان بندرعباس",
+      "english_name": "Bandar-Abbas",
+      "latitude": 27.468,
+      "longitude": 56.317
+    },
+    {
+      "code": "IR007004",
+      "parent_code": "IR007",
+      "unit_type": "county",
+      "name": "شهرستان بندر انزلی",
+      "normalized_name": "شهرستان بندر انزلی",
+      "english_name": "Bandar-e-Anzali",
+      "latitude": 37.473,
+      "longitude": 49.369
+    },
+    {
+      "code": "IR008004",
+      "parent_code": "IR008",
+      "unit_type": "county",
+      "name": "شهرستان بندر گز",
+      "normalized_name": "شهرستان بندر گز",
+      "english_name": "Bandar-e-Gaz",
+      "latitude": 36.735,
+      "longitude": 53.959
+    },
+    {
+      "code": "IR008014",
+      "parent_code": "IR008",
+      "unit_type": "county",
+      "name": "شهرستان ترکمن",
+      "normalized_name": "شهرستان ترکمن",
+      "english_name": "Bandar-e-Torkaman",
+      "latitude": 36.898,
+      "longitude": 54.156
+    },
+    {
+      "code": "IR010003",
+      "parent_code": "IR010",
+      "unit_type": "county",
+      "name": "شهرستان بندر لنگه",
+      "normalized_name": "شهرستان بندر لنگه",
+      "english_name": "Bandar-Lengeh",
+      "latitude": 26.814,
+      "longitude": 54.528
+    },
+    {
+      "code": "IR017001",
+      "parent_code": "IR017",
+      "unit_type": "county",
+      "name": "شهرستان بانه",
+      "normalized_name": "شهرستان بانه",
+      "english_name": "Baneh",
+      "latitude": 36.022,
+      "longitude": 45.79
+    },
+    {
+      "code": "IR024003",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان بردسکن",
+      "normalized_name": "شهرستان بردسکن",
+      "english_name": "Bardaskan",
+      "latitude": 35.136,
+      "longitude": 57.436
+    },
+    {
+      "code": "IR013006",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان بردسیر",
+      "normalized_name": "شهرستان بردسیر",
+      "english_name": "Bardsir",
+      "latitude": 29.793,
+      "longitude": 56.707
+    },
+    {
+      "code": "IR010004",
+      "parent_code": "IR010",
+      "unit_type": "county",
+      "name": "شهرستان بشاگرد",
+      "normalized_name": "شهرستان بشاگرد",
+      "english_name": "Bashagard",
+      "latitude": 26.505,
+      "longitude": 58.259
+    },
+    {
+      "code": "IR016002",
+      "parent_code": "IR016",
+      "unit_type": "county",
+      "name": "شهرستان باشت",
+      "normalized_name": "شهرستان باشت",
+      "english_name": "Basht",
+      "latitude": 30.445,
+      "longitude": 51.089
+    },
+    {
+      "code": "IR010005",
+      "parent_code": "IR010",
+      "unit_type": "county",
+      "name": "شهرستان بستک",
+      "normalized_name": "شهرستان بستک",
+      "english_name": "Bastak",
+      "latitude": 27.191,
+      "longitude": 54.587
+    },
+    {
+      "code": "IR006003",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان بوانات",
+      "normalized_name": "شهرستان بوانات",
+      "english_name": "Bavanat",
+      "latitude": 30.268,
+      "longitude": 53.595
+    },
+    {
+      "code": "IR015008",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان باوی",
+      "normalized_name": "شهرستان باوی",
+      "english_name": "Bavi",
+      "latitude": 31.531,
+      "longitude": 48.936
+    },
+    {
+      "code": "IR015009",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان بهبهان",
+      "normalized_name": "شهرستان بهبهان",
+      "english_name": "Behbahan",
+      "latitude": 30.549,
+      "longitude": 50.302
+    },
+    {
+      "code": "IR020005",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان بهشهر",
+      "normalized_name": "شهرستان بهشهر",
+      "english_name": "Behshahr",
+      "latitude": 36.678,
+      "longitude": 53.523
+    },
+    {
+      "code": "IR004002",
+      "parent_code": "IR004",
+      "unit_type": "county",
+      "name": "شهرستان بن",
+      "normalized_name": "شهرستان بن",
+      "english_name": "Ben",
+      "latitude": 32.578,
+      "longitude": 50.616
+    },
+    {
+      "code": "IR017002",
+      "parent_code": "IR017",
+      "unit_type": "county",
+      "name": "شهرستان بیجار",
+      "normalized_name": "شهرستان بیجار",
+      "english_name": "Bijar",
+      "latitude": 35.967,
+      "longitude": 47.663
+    },
+    {
+      "code": "IR002002",
+      "parent_code": "IR002",
+      "unit_type": "county",
+      "name": "شهرستان بیلهسوار",
+      "normalized_name": "شهرستان بیلهسوار",
+      "english_name": "Bilasavar",
+      "latitude": 39.347,
+      "longitude": 47.997
+    },
+    {
+      "code": "IR027001",
+      "parent_code": "IR027",
+      "unit_type": "county",
+      "name": "شهرستان بیرجند",
+      "normalized_name": "شهرستان بیرجند",
+      "english_name": "Birjand",
+      "latitude": 33.074,
+      "longitude": 59.144
+    },
+    {
+      "code": "IR021001",
+      "parent_code": "IR021",
+      "unit_type": "county",
+      "name": "شهرستان بجنورد",
+      "normalized_name": "شهرستان بجنورد",
+      "english_name": "Bojnurd",
+      "latitude": 37.601,
+      "longitude": 57.404
+    },
+    {
+      "code": "IR005004",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان بناب",
+      "normalized_name": "شهرستان بناب",
+      "english_name": "Bonab",
+      "latitude": 37.348,
+      "longitude": 46.058
+    },
+    {
+      "code": "IR012004",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان بوئین ومیاندشت",
+      "normalized_name": "شهرستان بوئین ومیاندشت",
+      "english_name": "Booeino Miyandasht",
+      "latitude": 33.163,
+      "longitude": 50.105
+    },
+    {
+      "code": "IR012003",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان برخوار",
+      "normalized_name": "شهرستان برخوار",
+      "english_name": "Borkhar",
+      "latitude": 33.01,
+      "longitude": 51.768
+    },
+    {
+      "code": "IR004003",
+      "parent_code": "IR004",
+      "unit_type": "county",
+      "name": "شهرستان بروجن",
+      "normalized_name": "شهرستان بروجن",
+      "english_name": "Borujen",
+      "latitude": 31.856,
+      "longitude": 51.134
+    },
+    {
+      "code": "IR018003",
+      "parent_code": "IR018",
+      "unit_type": "county",
+      "name": "شهرستان بروجرد",
+      "normalized_name": "شهرستان بروجرد",
+      "english_name": "Borujerd",
+      "latitude": 33.868,
+      "longitude": 48.791
+    },
+    {
+      "code": "IR027002",
+      "parent_code": "IR027",
+      "unit_type": "county",
+      "name": "شهرستان بشرویه",
+      "normalized_name": "شهرستان بشرویه",
+      "english_name": "Boshruyeh",
+      "latitude": 34.043,
+      "longitude": 57.337
+    },
+    {
+      "code": "IR005005",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان بستان آباد",
+      "normalized_name": "شهرستان بستان آباد",
+      "english_name": "Bostanabad",
+      "latitude": 37.813,
+      "longitude": 46.756
+    },
+    {
+      "code": "IR022004",
+      "parent_code": "IR022",
+      "unit_type": "county",
+      "name": "شهرستان بوئین زهرا",
+      "normalized_name": "شهرستان بوئین زهرا",
+      "english_name": "Buin-Zahra",
+      "latitude": 35.839,
+      "longitude": 49.989
+    },
+    {
+      "code": "IR029002",
+      "parent_code": "IR029",
+      "unit_type": "county",
+      "name": "شهرستان بوکان",
+      "normalized_name": "شهرستان بوکان",
+      "english_name": "Bukan",
+      "latitude": 36.539,
+      "longitude": 46.18
+    },
+    {
+      "code": "IR003002",
+      "parent_code": "IR003",
+      "unit_type": "county",
+      "name": "شهرستان بوشهر",
+      "normalized_name": "شهرستان بوشهر",
+      "english_name": "Bushehr",
+      "latitude": 29.061,
+      "longitude": 51.052
+    },
+    {
+      "code": "IR026001",
+      "parent_code": "IR026",
+      "unit_type": "county",
+      "name": "شهرستان چابهار",
+      "normalized_name": "شهرستان چابهار",
+      "english_name": "Chabahar",
+      "latitude": 25.505,
+      "longitude": 61.202
+    },
+    {
+      "code": "IR012005",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان چادگان",
+      "normalized_name": "شهرستان چادگان",
+      "english_name": "Chadegan",
+      "latitude": 32.75,
+      "longitude": 50.607
+    },
+    {
+      "code": "IR029003",
+      "parent_code": "IR029",
+      "unit_type": "county",
+      "name": "شهرستان چالدران",
+      "normalized_name": "شهرستان چالدران",
+      "english_name": "Chaldoran",
+      "latitude": 39.101,
+      "longitude": 44.447
+    },
+    {
+      "code": "IR020006",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان چالوس",
+      "normalized_name": "شهرستان چالوس",
+      "english_name": "Chalus",
+      "latitude": 36.425,
+      "longitude": 51.251
+    },
+    {
+      "code": "IR016004",
+      "parent_code": "IR016",
+      "unit_type": "county",
+      "name": "شهرستان چرام",
+      "normalized_name": "شهرستان چرام",
+      "english_name": "Charam",
+      "latitude": 30.808,
+      "longitude": 50.879
+    },
+    {
+      "code": "IR005006",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان چاراویماق",
+      "normalized_name": "شهرستان چاراویماق",
+      "english_name": "Charuymaq",
+      "latitude": 37.055,
+      "longitude": 47.148
+    },
+    {
+      "code": "IR029004",
+      "parent_code": "IR029",
+      "unit_type": "county",
+      "name": "شهرستان چایپاره",
+      "normalized_name": "شهرستان چایپاره",
+      "english_name": "Chaypareh",
+      "latitude": 38.876,
+      "longitude": 45.012
+    },
+    {
+      "code": "IR024005",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان چناران",
+      "normalized_name": "شهرستان چناران",
+      "english_name": "Chenaran",
+      "latitude": 36.663,
+      "longitude": 59.047
+    },
+    {
+      "code": "IR014001",
+      "parent_code": "IR014",
+      "unit_type": "county",
+      "name": "شهرستان دالاهو",
+      "normalized_name": "شهرستان دالاهو",
+      "english_name": "Dalaho",
+      "latitude": 34.384,
+      "longitude": 46.275
+    },
+    {
+      "code": "IR026002",
+      "parent_code": "IR026",
+      "unit_type": "county",
+      "name": "شهرستان دلگان",
+      "normalized_name": "شهرستان دلگان",
+      "english_name": "Dalgan",
+      "latitude": 27.41,
+      "longitude": 59.323
+    },
+    {
+      "code": "IR028002",
+      "parent_code": "IR028",
+      "unit_type": "county",
+      "name": "شهرستان دماوند",
+      "normalized_name": "شهرستان دماوند",
+      "english_name": "Damavand",
+      "latitude": 35.618,
+      "longitude": 52.169
+    },
+    {
+      "code": "IR025002",
+      "parent_code": "IR025",
+      "unit_type": "county",
+      "name": "شهرستان دامغان",
+      "normalized_name": "شهرستان دامغان",
+      "english_name": "Damghan",
+      "latitude": 35.396,
+      "longitude": 54.355
+    },
+    {
+      "code": "IR006004",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان داراب",
+      "normalized_name": "شهرستان داراب",
+      "english_name": "Darab",
+      "latitude": 28.485,
+      "longitude": 55.047
+    },
+    {
+      "code": "IR024006",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان درگز",
+      "normalized_name": "شهرستان درگز",
+      "english_name": "Dargaz",
+      "latitude": 37.313,
+      "longitude": 59.081
+    },
+    {
+      "code": "IR027003",
+      "parent_code": "IR027",
+      "unit_type": "county",
+      "name": "شهرستان درمیان",
+      "normalized_name": "شهرستان درمیان",
+      "english_name": "Darmian",
+      "latitude": 32.945,
+      "longitude": 60.154
+    },
+    {
+      "code": "IR011004",
+      "parent_code": "IR011",
+      "unit_type": "county",
+      "name": "شهرستان درهشهر",
+      "normalized_name": "شهرستان درهشهر",
+      "english_name": "Darreh Shahr",
+      "latitude": 33.025,
+      "longitude": 47.562
+    },
+    {
+      "code": "IR015010",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان دشت آزادگان",
+      "normalized_name": "شهرستان دشت آزادگان",
+      "english_name": "Dasht-e-Azadegan",
+      "latitude": 31.738,
+      "longitude": 48.044
+    },
+    {
+      "code": "IR003003",
+      "parent_code": "IR003",
+      "unit_type": "county",
+      "name": "شهرستان دشتستان",
+      "normalized_name": "شهرستان دشتستان",
+      "english_name": "Dashtestan",
+      "latitude": 29.225,
+      "longitude": 51.374
+    },
+    {
+      "code": "IR003004",
+      "parent_code": "IR003",
+      "unit_type": "county",
+      "name": "شهرستان دشتی",
+      "normalized_name": "شهرستان دشتی",
+      "english_name": "Dashti",
+      "latitude": 28.447,
+      "longitude": 51.627
+    },
+    {
+      "code": "IR024007",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان داورزن",
+      "normalized_name": "شهرستان داورزن",
+      "english_name": "Davarzan",
+      "latitude": 36.311,
+      "longitude": 57.077
+    },
+    {
+      "code": "IR003006",
+      "parent_code": "IR003",
+      "unit_type": "county",
+      "name": "شهرستان دیر",
+      "normalized_name": "شهرستان دیر",
+      "english_name": "Dayyer",
+      "latitude": 28.037,
+      "longitude": 51.678
+    },
+    {
+      "code": "IR012006",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان دهاقان",
+      "normalized_name": "شهرستان دهاقان",
+      "english_name": "Dehaghan",
+      "latitude": 32.004,
+      "longitude": 51.595
+    },
+    {
+      "code": "IR017003",
+      "parent_code": "IR017",
+      "unit_type": "county",
+      "name": "شهرستان دهگلان",
+      "normalized_name": "شهرستان دهگلان",
+      "english_name": "Dehgolan",
+      "latitude": 35.356,
+      "longitude": 47.347
+    },
+    {
+      "code": "IR011005",
+      "parent_code": "IR011",
+      "unit_type": "county",
+      "name": "شهرستان دهلران",
+      "normalized_name": "شهرستان دهلران",
+      "english_name": "Dehloran",
+      "latitude": 32.679,
+      "longitude": 47.23
+    },
+    {
+      "code": "IR018004",
+      "parent_code": "IR018",
+      "unit_type": "county",
+      "name": "شهرستان دلفان",
+      "normalized_name": "شهرستان دلفان",
+      "english_name": "Delfan",
+      "latitude": 34.105,
+      "longitude": 47.809
+    },
+    {
+      "code": "IR019003",
+      "parent_code": "IR019",
+      "unit_type": "county",
+      "name": "شهرستان دلیجان",
+      "normalized_name": "شهرستان دلیجان",
+      "english_name": "Delijan",
+      "latitude": 34.025,
+      "longitude": 50.791
+    },
+    {
+      "code": "IR016005",
+      "parent_code": "IR016",
+      "unit_type": "county",
+      "name": "شهرستان دنا",
+      "normalized_name": "شهرستان دنا",
+      "english_name": "Dena",
+      "latitude": 31.003,
+      "longitude": 51.241
+    },
+    {
+      "code": "IR003005",
+      "parent_code": "IR003",
+      "unit_type": "county",
+      "name": "شهرستان دیلم",
+      "normalized_name": "شهرستان دیلم",
+      "english_name": "Deylam",
+      "latitude": 30.021,
+      "longitude": 50.346
+    },
+    {
+      "code": "IR015011",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان دزفول",
+      "normalized_name": "شهرستان دزفول",
+      "english_name": "Dezful",
+      "latitude": 32.485,
+      "longitude": 48.746
+    },
+    {
+      "code": "IR017004",
+      "parent_code": "IR017",
+      "unit_type": "county",
+      "name": "شهرستان دیواندره",
+      "normalized_name": "شهرستان دیواندره",
+      "english_name": "Divandarreh",
+      "latitude": 35.97,
+      "longitude": 46.982
+    },
+    {
+      "code": "IR018006",
+      "parent_code": "IR018",
+      "unit_type": "county",
+      "name": "شهرستان دورود",
+      "normalized_name": "شهرستان دورود",
+      "english_name": "Dorud",
+      "latitude": 33.521,
+      "longitude": 49.119
+    },
+    {
+      "code": "IR018005",
+      "parent_code": "IR018",
+      "unit_type": "county",
+      "name": "شهرستان دوره",
+      "normalized_name": "شهرستان دوره",
+      "english_name": "Doureh",
+      "latitude": 33.606,
+      "longitude": 47.964
+    },
+    {
+      "code": "IR031002",
+      "parent_code": "IR031",
+      "unit_type": "county",
+      "name": "شهرستان ایجرود",
+      "normalized_name": "شهرستان ایجرود",
+      "english_name": "Eejrud",
+      "latitude": 36.326,
+      "longitude": 48.156
+    },
+    {
+      "code": "IR006005",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان اقلید",
+      "normalized_name": "شهرستان اقلید",
+      "english_name": "Eqlid",
+      "latitude": 30.726,
+      "longitude": 52.358
+    },
+    {
+      "code": "IR021002",
+      "parent_code": "IR021",
+      "unit_type": "county",
+      "name": "شهرستان اسفراین",
+      "normalized_name": "شهرستان اسفراین",
+      "english_name": "Esfarayen",
+      "latitude": 36.934,
+      "longitude": 57.491
+    },
+    {
+      "code": "IR001001",
+      "parent_code": "IR001",
+      "unit_type": "county",
+      "name": "شهرستان اشتهارد",
+      "normalized_name": "شهرستان اشتهارد",
+      "english_name": "Eshtehard",
+      "latitude": 35.701,
+      "longitude": 50.493
+    },
+    {
+      "code": "IR006006",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان استهبان",
+      "normalized_name": "شهرستان استهبان",
+      "english_name": "Estahban",
+      "latitude": 29.181,
+      "longitude": 53.856
+    },
+    {
+      "code": "IR011006",
+      "parent_code": "IR011",
+      "unit_type": "county",
+      "name": "شهرستان ایوان",
+      "normalized_name": "شهرستان ایوان",
+      "english_name": "Eyvan",
+      "latitude": 33.856,
+      "longitude": 46.235
+    },
+    {
+      "code": "IR013007",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان فهرج",
+      "normalized_name": "شهرستان فهرج",
+      "english_name": "Fahraj",
+      "latitude": 29.166,
+      "longitude": 59.195
+    },
+    {
+      "code": "IR012007",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان فلاورجان",
+      "normalized_name": "شهرستان فلاورجان",
+      "english_name": "Falavarjan",
+      "latitude": 32.519,
+      "longitude": 51.536
+    },
+    {
+      "code": "IR009003",
+      "parent_code": "IR009",
+      "unit_type": "county",
+      "name": "شهرستان فامنین",
+      "normalized_name": "شهرستان فامنین",
+      "english_name": "Famenin",
+      "latitude": 35.046,
+      "longitude": 49.098
+    },
+    {
+      "code": "IR026003",
+      "parent_code": "IR026",
+      "unit_type": "county",
+      "name": "شهرستان فنوج",
+      "normalized_name": "شهرستان فنوج",
+      "english_name": "Fanouj",
+      "latitude": 26.719,
+      "longitude": 59.478
+    },
+    {
+      "code": "IR019004",
+      "parent_code": "IR019",
+      "unit_type": "county",
+      "name": "شهرستان فراهان",
+      "normalized_name": "شهرستان فراهان",
+      "english_name": "Farahan",
+      "latitude": 34.621,
+      "longitude": 49.631
+    },
+    {
+      "code": "IR006007",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان فراشبند",
+      "normalized_name": "شهرستان فراشبند",
+      "english_name": "Farashband",
+      "latitude": 28.601,
+      "longitude": 52.268
+    },
+    {
+      "code": "IR001002",
+      "parent_code": "IR001",
+      "unit_type": "county",
+      "name": "شهرستان فردیس",
+      "normalized_name": "شهرستان فردیس",
+      "english_name": "Fardis",
+      "latitude": 35.736,
+      "longitude": 50.962
+    },
+    {
+      "code": "IR012008",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان فریدن",
+      "normalized_name": "شهرستان فریدن",
+      "english_name": "Faridan",
+      "latitude": 32.962,
+      "longitude": 50.376
+    },
+    {
+      "code": "IR024008",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان فریمان",
+      "normalized_name": "شهرستان فریمان",
+      "english_name": "Fariman",
+      "latitude": 35.729,
+      "longitude": 59.922
+    },
+    {
+      "code": "IR021003",
+      "parent_code": "IR021",
+      "unit_type": "county",
+      "name": "شهرستان فاروج",
+      "normalized_name": "شهرستان فاروج",
+      "english_name": "Faroj",
+      "latitude": 37.273,
+      "longitude": 58.28
+    },
+    {
+      "code": "IR004004",
+      "parent_code": "IR004",
+      "unit_type": "county",
+      "name": "شهرستان فارسان",
+      "normalized_name": "شهرستان فارسان",
+      "english_name": "Farsan",
+      "latitude": 32.22,
+      "longitude": 50.569
+    },
+    {
+      "code": "IR013008",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان فاریاب",
+      "normalized_name": "شهرستان فاریاب",
+      "english_name": "Faryab",
+      "latitude": 28.19,
+      "longitude": 57.221
+    },
+    {
+      "code": "IR006008",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان فسا",
+      "normalized_name": "شهرستان فسا",
+      "english_name": "Fasa",
+      "latitude": 28.967,
+      "longitude": 53.818
+    },
+    {
+      "code": "IR027004",
+      "parent_code": "IR027",
+      "unit_type": "county",
+      "name": "شهرستان فردوس",
+      "normalized_name": "شهرستان فردوس",
+      "english_name": "Ferdows",
+      "latitude": 33.974,
+      "longitude": 58.04
+    },
+    {
+      "code": "IR020007",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان فریدونکنار",
+      "normalized_name": "شهرستان فریدونکنار",
+      "english_name": "Feredunkenar",
+      "latitude": 36.645,
+      "longitude": 52.526
+    },
+    {
+      "code": "IR012009",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان فریدون شهر",
+      "normalized_name": "شهرستان فریدون شهر",
+      "english_name": "Fereydunshahr",
+      "latitude": 32.851,
+      "longitude": 50.032
+    },
+    {
+      "code": "IR006009",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان فیروزآباد",
+      "normalized_name": "شهرستان فیروزآباد",
+      "english_name": "Firuzabad",
+      "latitude": 28.862,
+      "longitude": 52.632
+    },
+    {
+      "code": "IR024009",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان فیروزه",
+      "normalized_name": "شهرستان فیروزه",
+      "english_name": "Firuzeh",
+      "latitude": 36.35,
+      "longitude": 58.452
+    },
+    {
+      "code": "IR028003",
+      "parent_code": "IR028",
+      "unit_type": "county",
+      "name": "شهرستان فیروزکوه",
+      "normalized_name": "شهرستان فیروزکوه",
+      "english_name": "Firuzkuh",
+      "latitude": 35.637,
+      "longitude": 52.703
+    },
+    {
+      "code": "IR007005",
+      "parent_code": "IR007",
+      "unit_type": "county",
+      "name": "شهرستان فومن",
+      "normalized_name": "شهرستان فومن",
+      "english_name": "Fuman",
+      "latitude": 37.175,
+      "longitude": 49.141
+    },
+    {
+      "code": "IR016006",
+      "parent_code": "IR016",
+      "unit_type": "county",
+      "name": "شهرستان گچساران",
+      "normalized_name": "شهرستان گچساران",
+      "english_name": "Gachsaran",
+      "latitude": 30.285,
+      "longitude": 50.801
+    },
+    {
+      "code": "IR008005",
+      "parent_code": "IR008",
+      "unit_type": "county",
+      "name": "شهرستان گالیکش",
+      "normalized_name": "شهرستان گالیکش",
+      "english_name": "Galikash",
+      "latitude": 37.328,
+      "longitude": 55.688
+    },
+    {
+      "code": "IR020008",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان گلوگاه",
+      "normalized_name": "شهرستان گلوگاه",
+      "english_name": "Galugah",
+      "latitude": 36.703,
+      "longitude": 53.759
+    },
+    {
+      "code": "IR003007",
+      "parent_code": "IR003",
+      "unit_type": "county",
+      "name": "شهرستان گناوه",
+      "normalized_name": "شهرستان گناوه",
+      "english_name": "Ganaveh",
+      "latitude": 29.534,
+      "longitude": 50.673
+    },
+    {
+      "code": "IR025003",
+      "parent_code": "IR025",
+      "unit_type": "county",
+      "name": "شهرستان گرمسار",
+      "normalized_name": "شهرستان گرمسار",
+      "english_name": "Garmsar",
+      "latitude": 34.99,
+      "longitude": 52.241
+    },
+    {
+      "code": "IR006010",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان گراش",
+      "normalized_name": "شهرستان گراش",
+      "english_name": "Gerash",
+      "latitude": 27.624,
+      "longitude": 53.633
+    },
+    {
+      "code": "IR021004",
+      "parent_code": "IR021",
+      "unit_type": "county",
+      "name": "شهرستان گرمه",
+      "normalized_name": "شهرستان گرمه",
+      "english_name": "Germeh",
+      "latitude": 37.109,
+      "longitude": 56.173
+    },
+    {
+      "code": "IR002003",
+      "parent_code": "IR002",
+      "unit_type": "county",
+      "name": "شهرستان گرمی",
+      "normalized_name": "شهرستان گرمی",
+      "english_name": "Germi",
+      "latitude": 39.027,
+      "longitude": 47.922
+    },
+    {
+      "code": "IR013009",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان قلعهگنج",
+      "normalized_name": "شهرستان قلعهگنج",
+      "english_name": "Ghaleye-Ganj",
+      "latitude": 27.195,
+      "longitude": 58.47
+    },
+    {
+      "code": "IR026013",
+      "parent_code": "IR026",
+      "unit_type": "county",
+      "name": "شهرستان قصرقند",
+      "normalized_name": "شهرستان قصرقند",
+      "english_name": "Ghasre Ghand",
+      "latitude": 26.116,
+      "longitude": 60.812
+    },
+    {
+      "code": "IR014003",
+      "parent_code": "IR014",
+      "unit_type": "county",
+      "name": "شهرستان گیلانغرب",
+      "normalized_name": "شهرستان گیلانغرب",
+      "english_name": "Gilan-e-Gharb",
+      "latitude": 34.062,
+      "longitude": 46.042
+    },
+    {
+      "code": "IR012010",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان گلپایگان",
+      "normalized_name": "شهرستان گلپایگان",
+      "english_name": "Golpayegan",
+      "latitude": 33.453,
+      "longitude": 50.291
+    },
+    {
+      "code": "IR008006",
+      "parent_code": "IR008",
+      "unit_type": "county",
+      "name": "شهرستان گمیشان",
+      "normalized_name": "شهرستان گمیشان",
+      "english_name": "Gomishan",
+      "latitude": 37.145,
+      "longitude": 54.17
+    },
+    {
+      "code": "IR024010",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان گناباد",
+      "normalized_name": "شهرستان گناباد",
+      "english_name": "Gonabad",
+      "latitude": 34.413,
+      "longitude": 58.83
+    },
+    {
+      "code": "IR008007",
+      "parent_code": "IR008",
+      "unit_type": "county",
+      "name": "شهرستان گنبد کاووس",
+      "normalized_name": "شهرستان گنبد کاووس",
+      "english_name": "Gonbad-e-Kavus",
+      "latitude": 37.588,
+      "longitude": 55.059
+    },
+    {
+      "code": "IR008008",
+      "parent_code": "IR008",
+      "unit_type": "county",
+      "name": "شهرستان گرگان",
+      "normalized_name": "شهرستان گرگان",
+      "english_name": "Gorgan",
+      "latitude": 36.738,
+      "longitude": 54.501
+    },
+    {
+      "code": "IR015012",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان گتوند",
+      "normalized_name": "شهرستان گتوند",
+      "english_name": "Guotvand",
+      "latitude": 32.252,
+      "longitude": 48.801
+    },
+    {
+      "code": "IR015013",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان هفتکل",
+      "normalized_name": "شهرستان هفتکل",
+      "english_name": "Haftgol",
+      "latitude": 31.536,
+      "longitude": 49.405
+    },
+    {
+      "code": "IR010006",
+      "parent_code": "IR010",
+      "unit_type": "county",
+      "name": "شهرستان حاجیآباد",
+      "normalized_name": "شهرستان حاجیآباد",
+      "english_name": "Hajiabad",
+      "latitude": 28.299,
+      "longitude": 55.731
+    },
+    {
+      "code": "IR009004",
+      "parent_code": "IR009",
+      "unit_type": "county",
+      "name": "شهرستان همدان",
+      "normalized_name": "شهرستان همدان",
+      "english_name": "Hamadan",
+      "latitude": 34.836,
+      "longitude": 48.775
+    },
+    {
+      "code": "IR015014",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان حمیدیه",
+      "normalized_name": "شهرستان حمیدیه",
+      "english_name": "Hamidieh",
+      "latitude": 31.504,
+      "longitude": 48.495
+    },
+    {
+      "code": "IR026004",
+      "parent_code": "IR026",
+      "unit_type": "county",
+      "name": "شهرستان هامون",
+      "normalized_name": "شهرستان هامون",
+      "english_name": "Hamoun",
+      "latitude": 30.551,
+      "longitude": 61.251
+    },
+    {
+      "code": "IR014004",
+      "parent_code": "IR014",
+      "unit_type": "county",
+      "name": "شهرستان هرسین",
+      "normalized_name": "شهرستان هرسین",
+      "english_name": "Harsin",
+      "latitude": 34.34,
+      "longitude": 47.515
+    },
+    {
+      "code": "IR005007",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان هشترود",
+      "normalized_name": "شهرستان هشترود",
+      "english_name": "Hashtrud",
+      "latitude": 37.397,
+      "longitude": 46.941
+    },
+    {
+      "code": "IR015015",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان هندیجان",
+      "normalized_name": "شهرستان هندیجان",
+      "english_name": "Hendijan",
+      "latitude": 30.294,
+      "longitude": 49.842
+    },
+    {
+      "code": "IR005008",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان هریس",
+      "normalized_name": "شهرستان هریس",
+      "english_name": "Heris",
+      "latitude": 38.232,
+      "longitude": 46.893
+    },
+    {
+      "code": "IR026005",
+      "parent_code": "IR026",
+      "unit_type": "county",
+      "name": "شهرستان هیرمند",
+      "normalized_name": "شهرستان هیرمند",
+      "english_name": "Hirmand",
+      "latitude": 31.175,
+      "longitude": 61.683
+    },
+    {
+      "code": "IR015016",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان هویزه",
+      "normalized_name": "شهرستان هویزه",
+      "english_name": "Hoveizeh",
+      "latitude": 31.339,
+      "longitude": 47.981
+    },
+    {
+      "code": "IR011007",
+      "parent_code": "IR011",
+      "unit_type": "county",
+      "name": "شهرستان ایلام",
+      "normalized_name": "شهرستان ایلام",
+      "english_name": "Ilam",
+      "latitude": 33.611,
+      "longitude": 46.061
+    },
+    {
+      "code": "IR026006",
+      "parent_code": "IR026",
+      "unit_type": "county",
+      "name": "شهرستان ایرانشهر",
+      "normalized_name": "شهرستان ایرانشهر",
+      "english_name": "Iranshahr",
+      "latitude": 27.74,
+      "longitude": 60.163
+    },
+    {
+      "code": "IR012011",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان اصفهان",
+      "normalized_name": "شهرستان اصفهان",
+      "english_name": "Isfahan",
+      "latitude": 32.254,
+      "longitude": 52.506
+    },
+    {
+      "code": "IR014002",
+      "parent_code": "IR014",
+      "unit_type": "county",
+      "name": "شهرستان اسلام آبادغرب",
+      "normalized_name": "شهرستان اسلام آبادغرب",
+      "english_name": "Islamabad-e-Gharb",
+      "latitude": 34.043,
+      "longitude": 46.652
+    },
+    {
+      "code": "IR028005",
+      "parent_code": "IR028",
+      "unit_type": "county",
+      "name": "شهرستان اسلامشهر",
+      "normalized_name": "شهرستان اسلامشهر",
+      "english_name": "Islamshahr",
+      "latitude": 35.58,
+      "longitude": 51.253
+    },
+    {
+      "code": "IR015017",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان ایذه",
+      "normalized_name": "شهرستان ایذه",
+      "english_name": "Izeh",
+      "latitude": 31.89,
+      "longitude": 49.935
+    },
+    {
+      "code": "IR006011",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان جهرم",
+      "normalized_name": "شهرستان جهرم",
+      "english_name": "Jahrom",
+      "latitude": 28.707,
+      "longitude": 53.253
+    },
+    {
+      "code": "IR021005",
+      "parent_code": "IR021",
+      "unit_type": "county",
+      "name": "شهرستان جاجرم",
+      "normalized_name": "شهرستان جاجرم",
+      "english_name": "Jajrom",
+      "latitude": 37.03,
+      "longitude": 56.698
+    },
+    {
+      "code": "IR003008",
+      "parent_code": "IR003",
+      "unit_type": "county",
+      "name": "شهرستان جم",
+      "normalized_name": "شهرستان جم",
+      "english_name": "Jam",
+      "latitude": 27.92,
+      "longitude": 52.264
+    },
+    {
+      "code": "IR010007",
+      "parent_code": "IR010",
+      "unit_type": "county",
+      "name": "شهرستان جاسک",
+      "normalized_name": "شهرستان جاسک",
+      "english_name": "Jask",
+      "latitude": 25.838,
+      "longitude": 58.2
+    },
+    {
+      "code": "IR014005",
+      "parent_code": "IR014",
+      "unit_type": "county",
+      "name": "شهرستان جوانرود",
+      "normalized_name": "شهرستان جوانرود",
+      "english_name": "Javanrud",
+      "latitude": 34.861,
+      "longitude": 46.311
+    },
+    {
+      "code": "IR013010",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان جیرفت",
+      "normalized_name": "شهرستان جیرفت",
+      "english_name": "Jiroft",
+      "latitude": 28.728,
+      "longitude": 57.504
+    },
+    {
+      "code": "IR024011",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان جغتای",
+      "normalized_name": "شهرستان جغتای",
+      "english_name": "Joghatai",
+      "latitude": 36.652,
+      "longitude": 57.024
+    },
+    {
+      "code": "IR005009",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان جلفا",
+      "normalized_name": "شهرستان جلفا",
+      "english_name": "Jolfa",
+      "latitude": 38.822,
+      "longitude": 45.959
+    },
+    {
+      "code": "IR024012",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان جوین",
+      "normalized_name": "شهرستان جوین",
+      "english_name": "Jowayin",
+      "latitude": 36.61,
+      "longitude": 57.555
+    },
+    {
+      "code": "IR020010",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان جویبار",
+      "normalized_name": "شهرستان جویبار",
+      "english_name": "Juybar",
+      "latitude": 36.677,
+      "longitude": 52.91
+    },
+    {
+      "code": "IR009005",
+      "parent_code": "IR009",
+      "unit_type": "county",
+      "name": "شهرستان کبودرآهنگ",
+      "normalized_name": "شهرستان کبودرآهنگ",
+      "english_name": "Kabudarahang",
+      "latitude": 35.338,
+      "longitude": 48.37
+    },
+    {
+      "code": "IR013011",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان کهنوج",
+      "normalized_name": "شهرستان کهنوج",
+      "english_name": "Kahnuj",
+      "latitude": 27.851,
+      "longitude": 57.65
+    },
+    {
+      "code": "IR024013",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان کلات",
+      "normalized_name": "شهرستان کلات",
+      "english_name": "Kalat",
+      "latitude": 36.851,
+      "longitude": 59.952
+    },
+    {
+      "code": "IR005010",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان کلیبر",
+      "normalized_name": "شهرستان کلیبر",
+      "english_name": "Kalibar",
+      "latitude": 38.951,
+      "longitude": 47.097
+    },
+    {
+      "code": "IR017006",
+      "parent_code": "IR017",
+      "unit_type": "county",
+      "name": "شهرستان کامیاران",
+      "normalized_name": "شهرستان کامیاران",
+      "english_name": "Kamyaran",
+      "latitude": 34.947,
+      "longitude": 46.854
+    },
+    {
+      "code": "IR003009",
+      "parent_code": "IR003",
+      "unit_type": "county",
+      "name": "شهرستان کنگان",
+      "normalized_name": "شهرستان کنگان",
+      "english_name": "Kangan",
+      "latitude": 27.771,
+      "longitude": 52.193
+    },
+    {
+      "code": "IR014006",
+      "parent_code": "IR014",
+      "unit_type": "county",
+      "name": "شهرستان کنگاور",
+      "normalized_name": "شهرستان کنگاور",
+      "english_name": "Kangavar",
+      "latitude": 34.452,
+      "longitude": 47.964
+    },
+    {
+      "code": "IR001003",
+      "parent_code": "IR001",
+      "unit_type": "county",
+      "name": "شهرستان کرج",
+      "normalized_name": "شهرستان کرج",
+      "english_name": "Karaj",
+      "latitude": 35.936,
+      "longitude": 51.101
+    },
+    {
+      "code": "IR015018",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان کارون",
+      "normalized_name": "شهرستان کارون",
+      "english_name": "Karoun",
+      "latitude": 31.082,
+      "longitude": 48.591
+    },
+    {
+      "code": "IR012012",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان کاشان",
+      "normalized_name": "شهرستان کاشان",
+      "english_name": "Kashan",
+      "latitude": 33.973,
+      "longitude": 51.256
+    },
+    {
+      "code": "IR024014",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان کاشمر",
+      "normalized_name": "شهرستان کاشمر",
+      "english_name": "Kashmar",
+      "latitude": 35.417,
+      "longitude": 58.524
+    },
+    {
+      "code": "IR006012",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان کوار",
+      "normalized_name": "شهرستان کوار",
+      "english_name": "Kavar",
+      "latitude": 29.208,
+      "longitude": 52.712
+    },
+    {
+      "code": "IR006013",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان کازرون",
+      "normalized_name": "شهرستان کازرون",
+      "english_name": "Kazerun",
+      "latitude": 29.501,
+      "longitude": 51.677
+    },
+    {
+      "code": "IR020011",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان کلاردشت",
+      "normalized_name": "شهرستان کلاردشت",
+      "english_name": "Kelardasht",
+      "latitude": 36.42,
+      "longitude": 51.066
+    },
+    {
+      "code": "IR013012",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان کرمان",
+      "normalized_name": "شهرستان کرمان",
+      "english_name": "Kerman",
+      "latitude": 30.516,
+      "longitude": 58.006
+    },
+    {
+      "code": "IR014007",
+      "parent_code": "IR014",
+      "unit_type": "county",
+      "name": "شهرستان کرمانشاه",
+      "normalized_name": "شهرستان کرمانشاه",
+      "english_name": "Kermanshah",
+      "latitude": 34.298,
+      "longitude": 46.993
+    },
+    {
+      "code": "IR024015",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان خواف",
+      "normalized_name": "شهرستان خواف",
+      "english_name": "Khaf",
+      "latitude": 34.452,
+      "longitude": 60.046
+    },
+    {
+      "code": "IR024016",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان خلیل آباد",
+      "normalized_name": "شهرستان خلیل آباد",
+      "english_name": "Khalilabad",
+      "latitude": 35.179,
+      "longitude": 58.22
+    },
+    {
+      "code": "IR002004",
+      "parent_code": "IR002",
+      "unit_type": "county",
+      "name": "شهرستان خلخال",
+      "normalized_name": "شهرستان خلخال",
+      "english_name": "Khalkhal",
+      "latitude": 37.489,
+      "longitude": 48.475
+    },
+    {
+      "code": "IR010008",
+      "parent_code": "IR010",
+      "unit_type": "county",
+      "name": "شهرستان خمیر",
+      "normalized_name": "شهرستان خمیر",
+      "english_name": "Khamir",
+      "latitude": 27.224,
+      "longitude": 55.513
+    },
+    {
+      "code": "IR012013",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان خوانسار",
+      "normalized_name": "شهرستان خوانسار",
+      "english_name": "Khansar",
+      "latitude": 33.249,
+      "longitude": 50.448
+    },
+    {
+      "code": "IR026007",
+      "parent_code": "IR026",
+      "unit_type": "county",
+      "name": "شهرستان خاش",
+      "normalized_name": "شهرستان خاش",
+      "english_name": "Khash",
+      "latitude": 28.192,
+      "longitude": 61.54
+    },
+    {
+      "code": "IR030006",
+      "parent_code": "IR030",
+      "unit_type": "county",
+      "name": "شهرستان خاتم",
+      "normalized_name": "شهرستان خاتم",
+      "english_name": "Khatam",
+      "latitude": 30.303,
+      "longitude": 54.16
+    },
+    {
+      "code": "IR006014",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان خرامه",
+      "normalized_name": "شهرستان خرامه",
+      "english_name": "Kherameh",
+      "latitude": 29.518,
+      "longitude": 53.299
+    },
+    {
+      "code": "IR005011",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان خداآفرین",
+      "normalized_name": "شهرستان خداآفرین",
+      "english_name": "Khodaafarin",
+      "latitude": 39.081,
+      "longitude": 46.944
+    },
+    {
+      "code": "IR031003",
+      "parent_code": "IR031",
+      "unit_type": "county",
+      "name": "شهرستان خدابنده",
+      "normalized_name": "شهرستان خدابنده",
+      "english_name": "Khodabandeh",
+      "latitude": 35.99,
+      "longitude": 48.414
+    },
+    {
+      "code": "IR019005",
+      "parent_code": "IR019",
+      "unit_type": "county",
+      "name": "شهرستان خمین",
+      "normalized_name": "شهرستان خمین",
+      "english_name": "Khomein",
+      "latitude": 33.663,
+      "longitude": 50.019
+    },
+    {
+      "code": "IR012014",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان خمینی شهر",
+      "normalized_name": "شهرستان خمینی شهر",
+      "english_name": "Khomeinishahr",
+      "latitude": 32.685,
+      "longitude": 51.525
+    },
+    {
+      "code": "IR019006",
+      "parent_code": "IR019",
+      "unit_type": "county",
+      "name": "شهرستان خنداب",
+      "normalized_name": "شهرستان خنداب",
+      "english_name": "Khondab",
+      "latitude": 34.381,
+      "longitude": 49.146
+    },
+    {
+      "code": "IR006015",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان خنج",
+      "normalized_name": "شهرستان خنج",
+      "english_name": "Khonj",
+      "latitude": 27.973,
+      "longitude": 53.007
+    },
+    {
+      "code": "IR012015",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان خوروبیابانک",
+      "normalized_name": "شهرستان خوروبیابانک",
+      "english_name": "Khorobiyabanak",
+      "latitude": 33.673,
+      "longitude": 54.988
+    },
+    {
+      "code": "IR018007",
+      "parent_code": "IR018",
+      "unit_type": "county",
+      "name": "شهرستان خرمآباد",
+      "normalized_name": "شهرستان خرمآباد",
+      "english_name": "Khorramabad",
+      "latitude": 33.4,
+      "longitude": 48.56
+    },
+    {
+      "code": "IR006016",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان خرمبید",
+      "normalized_name": "شهرستان خرمبید",
+      "english_name": "Khorrambid",
+      "latitude": 30.546,
+      "longitude": 53.13
+    },
+    {
+      "code": "IR031004",
+      "parent_code": "IR031",
+      "unit_type": "county",
+      "name": "شهرستان خرمدره",
+      "normalized_name": "شهرستان خرمدره",
+      "english_name": "Khorramdarreh",
+      "latitude": 36.295,
+      "longitude": 49.184
+    },
+    {
+      "code": "IR015019",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان خرمشهر",
+      "normalized_name": "شهرستان خرمشهر",
+      "english_name": "Khorramshahr",
+      "latitude": 30.65,
+      "longitude": 48.176
+    },
+    {
+      "code": "IR024017",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان خوشاب",
+      "normalized_name": "شهرستان خوشاب",
+      "english_name": "Khoshab",
+      "latitude": 36.57,
+      "longitude": 58.059
+    },
+    {
+      "code": "IR029005",
+      "parent_code": "IR029",
+      "unit_type": "county",
+      "name": "شهرستان خوی",
+      "normalized_name": "شهرستان خوی",
+      "english_name": "Khoy",
+      "latitude": 38.649,
+      "longitude": 44.761
+    },
+    {
+      "code": "IR027006",
+      "parent_code": "IR027",
+      "unit_type": "county",
+      "name": "شهرستان خوسف",
+      "normalized_name": "شهرستان خوسف",
+      "english_name": "Khusf",
+      "latitude": 32.336,
+      "longitude": 58.707
+    },
+    {
+      "code": "IR004005",
+      "parent_code": "IR004",
+      "unit_type": "county",
+      "name": "شهرستان کیار",
+      "normalized_name": "شهرستان کیار",
+      "english_name": "Kiaar",
+      "latitude": 31.931,
+      "longitude": 50.691
+    },
+    {
+      "code": "IR016007",
+      "parent_code": "IR016",
+      "unit_type": "county",
+      "name": "شهرستان کهگیلویه",
+      "normalized_name": "شهرستان کهگیلویه",
+      "english_name": "Kohgeluyeh",
+      "latitude": 31.022,
+      "longitude": 50.598
+    },
+    {
+      "code": "IR008009",
+      "parent_code": "IR008",
+      "unit_type": "county",
+      "name": "شهرستان کلاله",
+      "normalized_name": "شهرستان کلاله",
+      "english_name": "Kolaleh",
+      "latitude": 37.571,
+      "longitude": 55.613
+    },
+    {
+      "code": "IR019007",
+      "parent_code": "IR019",
+      "unit_type": "county",
+      "name": "شهرستان کمیجان",
+      "normalized_name": "شهرستان کمیجان",
+      "english_name": "Komeijan",
+      "latitude": 34.745,
+      "longitude": 49.288
+    },
+    {
+      "code": "IR026008",
+      "parent_code": "IR026",
+      "unit_type": "county",
+      "name": "شهرستان کنارک",
+      "normalized_name": "شهرستان کنارک",
+      "english_name": "Konarak",
+      "latitude": 25.646,
+      "longitude": 59.983
+    },
+    {
+      "code": "IR008010",
+      "parent_code": "IR008",
+      "unit_type": "county",
+      "name": "شهرستان کردکوی",
+      "normalized_name": "شهرستان کردکوی",
+      "english_name": "Kordkuy",
+      "latitude": 36.686,
+      "longitude": 54.203
+    },
+    {
+      "code": "IR002005",
+      "parent_code": "IR002",
+      "unit_type": "county",
+      "name": "شهرستان کوثر",
+      "normalized_name": "شهرستان کوثر",
+      "english_name": "Kowsar",
+      "latitude": 37.715,
+      "longitude": 48.253
+    },
+    {
+      "code": "IR013013",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان کوهبنان",
+      "normalized_name": "شهرستان کوهبنان",
+      "english_name": "Kuhbonan",
+      "latitude": 31.36,
+      "longitude": 56.19
+    },
+    {
+      "code": "IR018008",
+      "parent_code": "IR018",
+      "unit_type": "county",
+      "name": "شهرستان کوهدشت",
+      "normalized_name": "شهرستان کوهدشت",
+      "english_name": "Kuhdasht",
+      "latitude": 33.589,
+      "longitude": 47.38
+    },
+    {
+      "code": "IR004006",
+      "parent_code": "IR004",
+      "unit_type": "county",
+      "name": "شهرستان کوهرنگ",
+      "normalized_name": "شهرستان کوهرنگ",
+      "english_name": "Kuhrang",
+      "latitude": 32.405,
+      "longitude": 50.112
+    },
+    {
+      "code": "IR007006",
+      "parent_code": "IR007",
+      "unit_type": "county",
+      "name": "شهرستان لاهیجان",
+      "normalized_name": "شهرستان لاهیجان",
+      "english_name": "Lahijan",
+      "latitude": 37.237,
+      "longitude": 50.038
+    },
+    {
+      "code": "IR015020",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان لالی",
+      "normalized_name": "شهرستان لالی",
+      "english_name": "Lali",
+      "latitude": 32.394,
+      "longitude": 49.139
+    },
+    {
+      "code": "IR006017",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان لامرد",
+      "normalized_name": "شهرستان لامرد",
+      "english_name": "Lamerd",
+      "latitude": 27.473,
+      "longitude": 53.34
+    },
+    {
+      "code": "IR016008",
+      "parent_code": "IR016",
+      "unit_type": "county",
+      "name": "شهرستان لنده",
+      "normalized_name": "شهرستان لنده",
+      "english_name": "Landeh",
+      "latitude": 30.978,
+      "longitude": 50.359
+    },
+    {
+      "code": "IR007007",
+      "parent_code": "IR007",
+      "unit_type": "county",
+      "name": "شهرستان لنگرود",
+      "normalized_name": "شهرستان لنگرود",
+      "english_name": "Langrud",
+      "latitude": 37.133,
+      "longitude": 50.156
+    },
+    {
+      "code": "IR006018",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان لارستان",
+      "normalized_name": "شهرستان لارستان",
+      "english_name": "Larestan",
+      "latitude": 27.835,
+      "longitude": 54.611
+    },
+    {
+      "code": "IR012016",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان لنجان",
+      "normalized_name": "شهرستان لنجان",
+      "english_name": "Lenjan",
+      "latitude": 32.376,
+      "longitude": 51.213
+    },
+    {
+      "code": "IR004007",
+      "parent_code": "IR004",
+      "unit_type": "county",
+      "name": "شهرستان لردگان",
+      "normalized_name": "شهرستان لردگان",
+      "english_name": "Lordegan",
+      "latitude": 31.456,
+      "longitude": 50.794
+    },
+    {
+      "code": "IR029006",
+      "parent_code": "IR029",
+      "unit_type": "county",
+      "name": "شهرستان مهاباد",
+      "normalized_name": "شهرستان مهاباد",
+      "english_name": "Mahabad",
+      "latitude": 36.658,
+      "longitude": 45.772
+    },
+    {
+      "code": "IR019008",
+      "parent_code": "IR019",
+      "unit_type": "county",
+      "name": "شهرستان محلات",
+      "normalized_name": "شهرستان محلات",
+      "english_name": "Mahallat",
+      "latitude": 33.889,
+      "longitude": 50.426
+    },
+    {
+      "code": "IR020012",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان محمودآباد",
+      "normalized_name": "شهرستان محمودآباد",
+      "english_name": "Mahmudabad",
+      "latitude": 36.61,
+      "longitude": 52.323
+    },
+    {
+      "code": "IR031005",
+      "parent_code": "IR031",
+      "unit_type": "county",
+      "name": "شهرستان ماه نشان",
+      "normalized_name": "شهرستان ماه نشان",
+      "english_name": "Mahneshan",
+      "latitude": 36.643,
+      "longitude": 47.637
+    },
+    {
+      "code": "IR015007",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان بندر ماهشهر",
+      "normalized_name": "شهرستان بندر ماهشهر",
+      "english_name": "Mahshahr",
+      "latitude": 30.53,
+      "longitude": 49.257
+    },
+    {
+      "code": "IR024018",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان مه ولات",
+      "normalized_name": "شهرستان مه ولات",
+      "english_name": "Mahvelat",
+      "latitude": 35.058,
+      "longitude": 58.655
+    },
+    {
+      "code": "IR029007",
+      "parent_code": "IR029",
+      "unit_type": "county",
+      "name": "شهرستان ماکو",
+      "normalized_name": "شهرستان ماکو",
+      "english_name": "Maku",
+      "latitude": 39.458,
+      "longitude": 44.627
+    },
+    {
+      "code": "IR028006",
+      "parent_code": "IR028",
+      "unit_type": "county",
+      "name": "شهرستان ملارد",
+      "normalized_name": "شهرستان ملارد",
+      "english_name": "Malard",
+      "latitude": 35.604,
+      "longitude": 50.653
+    },
+    {
+      "code": "IR009006",
+      "parent_code": "IR009",
+      "unit_type": "county",
+      "name": "شهرستان ملایر",
+      "normalized_name": "شهرستان ملایر",
+      "english_name": "Malayer",
+      "latitude": 34.338,
+      "longitude": 48.706
+    },
+    {
+      "code": "IR005012",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان ملکان",
+      "normalized_name": "شهرستان ملکان",
+      "english_name": "Malekan",
+      "latitude": 37.115,
+      "longitude": 46.232
+    },
+    {
+      "code": "IR011008",
+      "parent_code": "IR011",
+      "unit_type": "county",
+      "name": "شهرستان ملکشاهی",
+      "normalized_name": "شهرستان ملکشاهی",
+      "english_name": "Malekshahi",
+      "latitude": 33.288,
+      "longitude": 46.628
+    },
+    {
+      "code": "IR006019",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان ممسنی",
+      "normalized_name": "شهرستان ممسنی",
+      "english_name": "Mamasani",
+      "latitude": 30.072,
+      "longitude": 51.423
+    },
+    {
+      "code": "IR021006",
+      "parent_code": "IR021",
+      "unit_type": "county",
+      "name": "شهرستان مانه وسملقان",
+      "normalized_name": "شهرستان مانه وسملقان",
+      "english_name": "Maneh-o-Samalqan",
+      "latitude": 37.732,
+      "longitude": 56.71
+    },
+    {
+      "code": "IR013014",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان منوجان",
+      "normalized_name": "شهرستان منوجان",
+      "english_name": "Manujan",
+      "latitude": 27.368,
+      "longitude": 57.62
+    },
+    {
+      "code": "IR005013",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان مراغه",
+      "normalized_name": "شهرستان مراغه",
+      "english_name": "Maragheh",
+      "latitude": 37.377,
+      "longitude": 46.397
+    },
+    {
+      "code": "IR005014",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان مرند",
+      "normalized_name": "شهرستان مرند",
+      "english_name": "Marand",
+      "latitude": 38.586,
+      "longitude": 45.657
+    },
+    {
+      "code": "IR008011",
+      "parent_code": "IR008",
+      "unit_type": "county",
+      "name": "شهرستان مراوهتپه",
+      "normalized_name": "شهرستان مراوهتپه",
+      "english_name": "Maravehtapeh",
+      "latitude": 37.817,
+      "longitude": 55.873
+    },
+    {
+      "code": "IR017007",
+      "parent_code": "IR017",
+      "unit_type": "county",
+      "name": "شهرستان مریوان",
+      "normalized_name": "شهرستان مریوان",
+      "english_name": "Marivan",
+      "latitude": 35.588,
+      "longitude": 46.37
+    },
+    {
+      "code": "IR006020",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان مرودشت",
+      "normalized_name": "شهرستان مرودشت",
+      "english_name": "Marvdasht",
+      "latitude": 30.159,
+      "longitude": 52.686
+    },
+    {
+      "code": "IR007008",
+      "parent_code": "IR007",
+      "unit_type": "county",
+      "name": "شهرستان ماسال",
+      "normalized_name": "شهرستان ماسال",
+      "english_name": "Masal",
+      "latitude": 37.396,
+      "longitude": 48.991
+    },
+    {
+      "code": "IR024019",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان مشهد",
+      "normalized_name": "شهرستان مشهد",
+      "english_name": "Mashhad",
+      "latitude": 36.341,
+      "longitude": 59.871
+    },
+    {
+      "code": "IR015021",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان مسجدسلیمان",
+      "normalized_name": "شهرستان مسجدسلیمان",
+      "english_name": "Masjed-Soleyman",
+      "latitude": 32.003,
+      "longitude": 49.297
+    },
+    {
+      "code": "IR025004",
+      "parent_code": "IR025",
+      "unit_type": "county",
+      "name": "شهرستان مهدی شهر",
+      "normalized_name": "شهرستان مهدی شهر",
+      "english_name": "Mehdishahr",
+      "latitude": 35.887,
+      "longitude": 53.308
+    },
+    {
+      "code": "IR006021",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان مهر",
+      "normalized_name": "شهرستان مهر",
+      "english_name": "Mehr",
+      "latitude": 27.681,
+      "longitude": 52.673
+    },
+    {
+      "code": "IR011009",
+      "parent_code": "IR011",
+      "unit_type": "county",
+      "name": "شهرستان مهران",
+      "normalized_name": "شهرستان مهران",
+      "english_name": "Mehran",
+      "latitude": 33.261,
+      "longitude": 46.287
+    },
+    {
+      "code": "IR026009",
+      "parent_code": "IR026",
+      "unit_type": "county",
+      "name": "شهرستان مهرستان",
+      "normalized_name": "شهرستان مهرستان",
+      "english_name": "Mehrestan",
+      "latitude": 27.015,
+      "longitude": 61.462
+    },
+    {
+      "code": "IR030007",
+      "parent_code": "IR030",
+      "unit_type": "county",
+      "name": "شهرستان مهریز",
+      "normalized_name": "شهرستان مهریز",
+      "english_name": "Mehriz",
+      "latitude": 31.381,
+      "longitude": 54.698
+    },
+    {
+      "code": "IR002006",
+      "parent_code": "IR002",
+      "unit_type": "county",
+      "name": "شهرستان مشگینشهر",
+      "normalized_name": "شهرستان مشگینشهر",
+      "english_name": "Meshginshahr",
+      "latitude": 38.543,
+      "longitude": 47.779
+    },
+    {
+      "code": "IR025005",
+      "parent_code": "IR025",
+      "unit_type": "county",
+      "name": "شهرستان میامی",
+      "normalized_name": "شهرستان میامی",
+      "english_name": "Meyami",
+      "latitude": 36.738,
+      "longitude": 55.956
+    },
+    {
+      "code": "IR030008",
+      "parent_code": "IR030",
+      "unit_type": "county",
+      "name": "شهرستان میبد",
+      "normalized_name": "شهرستان میبد",
+      "english_name": "Meybod",
+      "latitude": 31.96,
+      "longitude": 53.374
+    },
+    {
+      "code": "IR029008",
+      "parent_code": "IR029",
+      "unit_type": "county",
+      "name": "شهرستان میاندوآب",
+      "normalized_name": "شهرستان میاندوآب",
+      "english_name": "Miandoab",
+      "latitude": 37.007,
+      "longitude": 46.589
+    },
+    {
+      "code": "IR020013",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان میاندورود",
+      "normalized_name": "شهرستان میاندورود",
+      "english_name": "Miandorud",
+      "latitude": 36.623,
+      "longitude": 53.214
+    },
+    {
+      "code": "IR005015",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان میانه",
+      "normalized_name": "شهرستان میانه",
+      "english_name": "Mianeh",
+      "latitude": 37.486,
+      "longitude": 47.689
+    },
+    {
+      "code": "IR010009",
+      "parent_code": "IR010",
+      "unit_type": "county",
+      "name": "شهرستان میناب",
+      "normalized_name": "شهرستان میناب",
+      "english_name": "Minab",
+      "latitude": 26.959,
+      "longitude": 57.437
+    },
+    {
+      "code": "IR008012",
+      "parent_code": "IR008",
+      "unit_type": "county",
+      "name": "شهرستان مینودشت",
+      "normalized_name": "شهرستان مینودشت",
+      "english_name": "Minudasht",
+      "latitude": 37.146,
+      "longitude": 55.448
+    },
+    {
+      "code": "IR026010",
+      "parent_code": "IR026",
+      "unit_type": "county",
+      "name": "شهرستان میرجاوه",
+      "normalized_name": "شهرستان میرجاوه",
+      "english_name": "Mirjaveh",
+      "latitude": 28.86,
+      "longitude": 61.205
+    },
+    {
+      "code": "IR012017",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان مبارکه",
+      "normalized_name": "شهرستان مبارکه",
+      "english_name": "Mobarakeh",
+      "latitude": 32.278,
+      "longitude": 51.509
+    },
+    {
+      "code": "IR009007",
+      "parent_code": "IR009",
+      "unit_type": "county",
+      "name": "شهرستان نهاوند",
+      "normalized_name": "شهرستان نهاوند",
+      "english_name": "Nahavand",
+      "latitude": 34.218,
+      "longitude": 48.247
+    },
+    {
+      "code": "IR012018",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان نائین",
+      "normalized_name": "شهرستان نائین",
+      "english_name": "Nain",
+      "latitude": 33.389,
+      "longitude": 53.936
+    },
+    {
+      "code": "IR012019",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان نجف آباد",
+      "normalized_name": "شهرستان نجف آباد",
+      "english_name": "Najafabad",
+      "latitude": 32.906,
+      "longitude": 51.13
+    },
+    {
+      "code": "IR002007",
+      "parent_code": "IR002",
+      "unit_type": "county",
+      "name": "شهرستان نمین",
+      "normalized_name": "شهرستان نمین",
+      "english_name": "Namin",
+      "latitude": 38.387,
+      "longitude": 48.428
+    },
+    {
+      "code": "IR029009",
+      "parent_code": "IR029",
+      "unit_type": "county",
+      "name": "شهرستان نقده",
+      "normalized_name": "شهرستان نقده",
+      "english_name": "Naqadeh",
+      "latitude": 36.953,
+      "longitude": 45.453
+    },
+    {
+      "code": "IR012020",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان نطنز",
+      "normalized_name": "شهرستان نطنز",
+      "english_name": "Natanz",
+      "latitude": 33.587,
+      "longitude": 51.766
+    },
+    {
+      "code": "IR001004",
+      "parent_code": "IR001",
+      "unit_type": "county",
+      "name": "شهرستان نظرآباد",
+      "normalized_name": "شهرستان نظرآباد",
+      "english_name": "Nazarabad",
+      "latitude": 35.903,
+      "longitude": 50.522
+    },
+    {
+      "code": "IR027007",
+      "parent_code": "IR027",
+      "unit_type": "county",
+      "name": "شهرستان نهبندان",
+      "normalized_name": "شهرستان نهبندان",
+      "english_name": "Nehbandan",
+      "latitude": 31.433,
+      "longitude": 59.645
+    },
+    {
+      "code": "IR020014",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان نکا",
+      "normalized_name": "شهرستان نکا",
+      "english_name": "Neka",
+      "latitude": 36.589,
+      "longitude": 53.403
+    },
+    {
+      "code": "IR006022",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان نی ریز",
+      "normalized_name": "شهرستان نی ریز",
+      "english_name": "Neyriz",
+      "latitude": 29.312,
+      "longitude": 54.561
+    },
+    {
+      "code": "IR026011",
+      "parent_code": "IR026",
+      "unit_type": "county",
+      "name": "شهرستان نیکشهر",
+      "normalized_name": "شهرستان نیکشهر",
+      "english_name": "Nikshahr",
+      "latitude": 26.451,
+      "longitude": 60.197
+    },
+    {
+      "code": "IR026012",
+      "parent_code": "IR026",
+      "unit_type": "county",
+      "name": "شهرستان نیمروز",
+      "normalized_name": "شهرستان نیمروز",
+      "english_name": "Nimrouz",
+      "latitude": 30.948,
+      "longitude": 60.666
+    },
+    {
+      "code": "IR002008",
+      "parent_code": "IR002",
+      "unit_type": "county",
+      "name": "شهرستان نیر",
+      "normalized_name": "شهرستان نیر",
+      "english_name": "Nir",
+      "latitude": 38,
+      "longitude": 48.109
+    },
+    {
+      "code": "IR024020",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان نیشابور",
+      "normalized_name": "شهرستان نیشابور",
+      "english_name": "Nishapur",
+      "latitude": 36.272,
+      "longitude": 58.866
+    },
+    {
+      "code": "IR013015",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان نرماشیر",
+      "normalized_name": "شهرستان نرماشیر",
+      "english_name": "Normashir",
+      "latitude": 29.253,
+      "longitude": 58.751
+    },
+    {
+      "code": "IR020019",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان سوادکوه شمالی",
+      "normalized_name": "شهرستان سوادکوه شمالی",
+      "english_name": "Northern Savadkooh",
+      "latitude": 36.253,
+      "longitude": 52.846
+    },
+    {
+      "code": "IR020015",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان نوشهر",
+      "normalized_name": "شهرستان نوشهر",
+      "english_name": "Noshahr",
+      "latitude": 36.466,
+      "longitude": 51.597
+    },
+    {
+      "code": "IR020016",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان نور",
+      "normalized_name": "شهرستان نور",
+      "english_name": "Nur",
+      "latitude": 36.322,
+      "longitude": 52.004
+    },
+    {
+      "code": "IR015022",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان امیدیه",
+      "normalized_name": "شهرستان امیدیه",
+      "english_name": "Omidiyeh",
+      "latitude": 30.792,
+      "longitude": 49.694
+    },
+    {
+      "code": "IR029001",
+      "parent_code": "IR029",
+      "unit_type": "county",
+      "name": "شهرستان اشنویه",
+      "normalized_name": "شهرستان اشنویه",
+      "english_name": "Oshnaviyeh",
+      "latitude": 37.09,
+      "longitude": 45.014
+    },
+    {
+      "code": "IR005016",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان اسکو",
+      "normalized_name": "شهرستان اسکو",
+      "english_name": "Osku",
+      "latitude": 37.865,
+      "longitude": 45.535
+    },
+    {
+      "code": "IR028007",
+      "parent_code": "IR028",
+      "unit_type": "county",
+      "name": "شهرستان پاکدشت",
+      "normalized_name": "شهرستان پاکدشت",
+      "english_name": "Pakdasht",
+      "latitude": 35.443,
+      "longitude": 51.777
+    },
+    {
+      "code": "IR028008",
+      "parent_code": "IR028",
+      "unit_type": "county",
+      "name": "شهرستان پردیس",
+      "normalized_name": "شهرستان پردیس",
+      "english_name": "Pardis",
+      "latitude": 35.67,
+      "longitude": 51.786
+    },
+    {
+      "code": "IR002009",
+      "parent_code": "IR002",
+      "unit_type": "county",
+      "name": "شهرستان پارس آباد",
+      "normalized_name": "شهرستان پارس آباد",
+      "english_name": "Parsabad",
+      "latitude": 39.462,
+      "longitude": 47.56
+    },
+    {
+      "code": "IR010010",
+      "parent_code": "IR010",
+      "unit_type": "county",
+      "name": "شهرستان پارسیان",
+      "normalized_name": "شهرستان پارسیان",
+      "english_name": "Parsian",
+      "latitude": 27.138,
+      "longitude": 53.176
+    },
+    {
+      "code": "IR006023",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان پاسارگاد",
+      "normalized_name": "شهرستان پاسارگاد",
+      "english_name": "Pasargad",
+      "latitude": 30.141,
+      "longitude": 53.133
+    },
+    {
+      "code": "IR014008",
+      "parent_code": "IR014",
+      "unit_type": "county",
+      "name": "شهرستان پاوه",
+      "normalized_name": "شهرستان پاوه",
+      "english_name": "Paveh",
+      "latitude": 35.095,
+      "longitude": 46.288
+    },
+    {
+      "code": "IR029010",
+      "parent_code": "IR029",
+      "unit_type": "county",
+      "name": "شهرستان پیرانشهر",
+      "normalized_name": "شهرستان پیرانشهر",
+      "english_name": "Piranshahr",
+      "latitude": 36.672,
+      "longitude": 45.291
+    },
+    {
+      "code": "IR028009",
+      "parent_code": "IR028",
+      "unit_type": "county",
+      "name": "شهرستان پیشوا",
+      "normalized_name": "شهرستان پیشوا",
+      "english_name": "Pishva",
+      "latitude": 35.328,
+      "longitude": 51.752
+    },
+    {
+      "code": "IR029011",
+      "parent_code": "IR029",
+      "unit_type": "county",
+      "name": "شهرستان پلدشت",
+      "normalized_name": "شهرستان پلدشت",
+      "english_name": "Poldasht",
+      "latitude": 39.262,
+      "longitude": 45.018
+    },
+    {
+      "code": "IR018009",
+      "parent_code": "IR018",
+      "unit_type": "county",
+      "name": "شهرستان پلدختر",
+      "normalized_name": "شهرستان پلدختر",
+      "english_name": "Poldokhtar",
+      "latitude": 33.06,
+      "longitude": 47.983
+    },
+    {
+      "code": "IR020009",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان قائمشهر",
+      "normalized_name": "شهرستان قائمشهر",
+      "english_name": "Qaemshahr",
+      "latitude": 36.467,
+      "longitude": 52.881
+    },
+    {
+      "code": "IR027005",
+      "parent_code": "IR027",
+      "unit_type": "county",
+      "name": "شهرستان قائنات",
+      "normalized_name": "شهرستان قائنات",
+      "english_name": "Qaen",
+      "latitude": 33.657,
+      "longitude": 59.013
+    },
+    {
+      "code": "IR028004",
+      "parent_code": "IR028",
+      "unit_type": "county",
+      "name": "شهرستان قرچک",
+      "normalized_name": "شهرستان قرچک",
+      "english_name": "Qarchak",
+      "latitude": 35.417,
+      "longitude": 51.572
+    },
+    {
+      "code": "IR014009",
+      "parent_code": "IR014",
+      "unit_type": "county",
+      "name": "شهرستان قصر شیرین",
+      "normalized_name": "شهرستان قصر شیرین",
+      "english_name": "Qasr-e-Shirin",
+      "latitude": 34.203,
+      "longitude": 45.618
+    },
+    {
+      "code": "IR022005",
+      "parent_code": "IR022",
+      "unit_type": "county",
+      "name": "شهرستان قزوین",
+      "normalized_name": "شهرستان قزوین",
+      "english_name": "Qazvin",
+      "latitude": 36.454,
+      "longitude": 49.922
+    },
+    {
+      "code": "IR010011",
+      "parent_code": "IR010",
+      "unit_type": "county",
+      "name": "شهرستان قشم",
+      "normalized_name": "شهرستان قشم",
+      "english_name": "Qeshm",
+      "latitude": 26.769,
+      "longitude": 55.909
+    },
+    {
+      "code": "IR006024",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان قیروکارزین",
+      "normalized_name": "شهرستان قیروکارزین",
+      "english_name": "Qir-o-Karzin",
+      "latitude": 28.328,
+      "longitude": 52.982
+    },
+    {
+      "code": "IR023001",
+      "parent_code": "IR023",
+      "unit_type": "county",
+      "name": "شهرستان قم",
+      "normalized_name": "شهرستان قم",
+      "english_name": "Qom",
+      "latitude": 34.667,
+      "longitude": 51.002
+    },
+    {
+      "code": "IR017005",
+      "parent_code": "IR017",
+      "unit_type": "county",
+      "name": "شهرستان قروه",
+      "normalized_name": "شهرستان قروه",
+      "english_name": "Qorveh",
+      "latitude": 35.25,
+      "longitude": 47.806
+    },
+    {
+      "code": "IR024021",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان قوچان",
+      "normalized_name": "شهرستان قوچان",
+      "english_name": "Quchan",
+      "latitude": 37.146,
+      "longitude": 58.58
+    },
+    {
+      "code": "IR013016",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان رابر",
+      "normalized_name": "شهرستان رابر",
+      "english_name": "Rabar",
+      "latitude": 29.172,
+      "longitude": 56.989
+    },
+    {
+      "code": "IR013017",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان رفسنجان",
+      "normalized_name": "شهرستان رفسنجان",
+      "english_name": "Rafsanjan",
+      "latitude": 30.573,
+      "longitude": 55.89
+    },
+    {
+      "code": "IR015023",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان رامهرمز",
+      "normalized_name": "شهرستان رامهرمز",
+      "english_name": "Ramhormoz",
+      "latitude": 31.216,
+      "longitude": 49.655
+    },
+    {
+      "code": "IR008013",
+      "parent_code": "IR008",
+      "unit_type": "county",
+      "name": "شهرستان رامیان",
+      "normalized_name": "شهرستان رامیان",
+      "english_name": "Ramian",
+      "latitude": 36.966,
+      "longitude": 55.103
+    },
+    {
+      "code": "IR020017",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان رامسر",
+      "normalized_name": "شهرستان رامسر",
+      "english_name": "Ramsar",
+      "latitude": 36.77,
+      "longitude": 50.539
+    },
+    {
+      "code": "IR015024",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان رامشیر",
+      "normalized_name": "شهرستان رامشیر",
+      "english_name": "Ramshir",
+      "latitude": 30.954,
+      "longitude": 49.381
+    },
+    {
+      "code": "IR007009",
+      "parent_code": "IR007",
+      "unit_type": "county",
+      "name": "شهرستان رشت",
+      "normalized_name": "شهرستان رشت",
+      "english_name": "Rasht",
+      "latitude": 37.241,
+      "longitude": 49.653
+    },
+    {
+      "code": "IR024022",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان رشتخوار",
+      "normalized_name": "شهرستان رشتخوار",
+      "english_name": "Rashtkhar",
+      "latitude": 34.804,
+      "longitude": 59.239
+    },
+    {
+      "code": "IR014010",
+      "parent_code": "IR014",
+      "unit_type": "county",
+      "name": "شهرستان روانسر",
+      "normalized_name": "شهرستان روانسر",
+      "english_name": "Ravansar",
+      "latitude": 34.767,
+      "longitude": 46.644
+    },
+    {
+      "code": "IR013018",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان راور",
+      "normalized_name": "شهرستان راور",
+      "english_name": "Ravar",
+      "latitude": 31.263,
+      "longitude": 57.108
+    },
+    {
+      "code": "IR009008",
+      "parent_code": "IR009",
+      "unit_type": "county",
+      "name": "شهرستان رزن",
+      "normalized_name": "شهرستان رزن",
+      "english_name": "Razan",
+      "latitude": 35.459,
+      "longitude": 48.932
+    },
+    {
+      "code": "IR021007",
+      "parent_code": "IR021",
+      "unit_type": "county",
+      "name": "شهرستان رازوجرگلان",
+      "normalized_name": "شهرستان رازوجرگلان",
+      "english_name": "Razo Jalgelan",
+      "latitude": 38.07,
+      "longitude": 56.991
+    },
+    {
+      "code": "IR028011",
+      "parent_code": "IR028",
+      "unit_type": "county",
+      "name": "شهرستان ری",
+      "normalized_name": "شهرستان ری",
+      "english_name": "Rey",
+      "latitude": 35.362,
+      "longitude": 51.217
+    },
+    {
+      "code": "IR007010",
+      "parent_code": "IR007",
+      "unit_type": "county",
+      "name": "شهرستان رضوانشهر",
+      "normalized_name": "شهرستان رضوانشهر",
+      "english_name": "Rezvanshahr",
+      "latitude": 37.534,
+      "longitude": 48.969
+    },
+    {
+      "code": "IR013019",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان ریگان",
+      "normalized_name": "شهرستان ریگان",
+      "english_name": "Rigan",
+      "latitude": 28.471,
+      "longitude": 58.819
+    },
+    {
+      "code": "IR028012",
+      "parent_code": "IR028",
+      "unit_type": "county",
+      "name": "شهرستان رباط کریم",
+      "normalized_name": "شهرستان رباط کریم",
+      "english_name": "Robat-Karim",
+      "latitude": 35.49,
+      "longitude": 51.022
+    },
+    {
+      "code": "IR018010",
+      "parent_code": "IR018",
+      "unit_type": "county",
+      "name": "شهرستان رومشکان",
+      "normalized_name": "شهرستان رومشکان",
+      "english_name": "Romeshkan",
+      "latitude": 33.256,
+      "longitude": 47.436
+    },
+    {
+      "code": "IR006025",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان رستم",
+      "normalized_name": "شهرستان رستم",
+      "english_name": "Rostam",
+      "latitude": 30.425,
+      "longitude": 51.386
+    },
+    {
+      "code": "IR013020",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان رودبار جنوب",
+      "normalized_name": "شهرستان رودبار جنوب",
+      "english_name": "Roudbar-e-Jonub",
+      "latitude": 27.857,
+      "longitude": 58.428
+    },
+    {
+      "code": "IR010012",
+      "parent_code": "IR010",
+      "unit_type": "county",
+      "name": "شهرستان رودان",
+      "normalized_name": "شهرستان رودان",
+      "english_name": "Rudan",
+      "latitude": 27.547,
+      "longitude": 57.158
+    },
+    {
+      "code": "IR007011",
+      "parent_code": "IR007",
+      "unit_type": "county",
+      "name": "شهرستان رودبار",
+      "normalized_name": "شهرستان رودبار",
+      "english_name": "Rudbar",
+      "latitude": 36.823,
+      "longitude": 49.569
+    },
+    {
+      "code": "IR007012",
+      "parent_code": "IR007",
+      "unit_type": "county",
+      "name": "شهرستان رودسر",
+      "normalized_name": "شهرستان رودسر",
+      "english_name": "Rudsar",
+      "latitude": 36.914,
+      "longitude": 50.358
+    },
+    {
+      "code": "IR024023",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان سبزوار",
+      "normalized_name": "شهرستان سبزوار",
+      "english_name": "Sabzevar",
+      "latitude": 35.956,
+      "longitude": 57.471
+    },
+    {
+      "code": "IR014011",
+      "parent_code": "IR014",
+      "unit_type": "county",
+      "name": "شهرستان صحنه",
+      "normalized_name": "شهرستان صحنه",
+      "english_name": "Sahneh",
+      "latitude": 34.564,
+      "longitude": 47.576
+    },
+    {
+      "code": "IR029012",
+      "parent_code": "IR029",
+      "unit_type": "county",
+      "name": "شهرستان سلماس",
+      "normalized_name": "شهرستان سلماس",
+      "english_name": "Salmas",
+      "latitude": 38.106,
+      "longitude": 44.696
+    },
+    {
+      "code": "IR004008",
+      "parent_code": "IR004",
+      "unit_type": "county",
+      "name": "شهرستان سامان",
+      "normalized_name": "شهرستان سامان",
+      "english_name": "Saman",
+      "latitude": 32.551,
+      "longitude": 50.9
+    },
+    {
+      "code": "IR017008",
+      "parent_code": "IR017",
+      "unit_type": "county",
+      "name": "شهرستان سنندج",
+      "normalized_name": "شهرستان سنندج",
+      "english_name": "Sannandaj",
+      "latitude": 35.368,
+      "longitude": 46.827
+    },
+    {
+      "code": "IR017009",
+      "parent_code": "IR017",
+      "unit_type": "county",
+      "name": "شهرستان سقز",
+      "normalized_name": "شهرستان سقز",
+      "english_name": "Saqqez",
+      "latitude": 36.122,
+      "longitude": 46.36
+    },
+    {
+      "code": "IR005017",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان سراب",
+      "normalized_name": "شهرستان سراب",
+      "english_name": "Sarab",
+      "latitude": 37.996,
+      "longitude": 47.457
+    },
+    {
+      "code": "IR024024",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان سرخس",
+      "normalized_name": "شهرستان سرخس",
+      "english_name": "Sarakhs",
+      "latitude": 36.271,
+      "longitude": 60.786
+    },
+    {
+      "code": "IR026014",
+      "parent_code": "IR026",
+      "unit_type": "county",
+      "name": "شهرستان سراوان",
+      "normalized_name": "شهرستان سراوان",
+      "english_name": "Saravan",
+      "latitude": 27.329,
+      "longitude": 62.462
+    },
+    {
+      "code": "IR027008",
+      "parent_code": "IR027",
+      "unit_type": "county",
+      "name": "شهرستان سرایان",
+      "normalized_name": "شهرستان سرایان",
+      "english_name": "Sarayan",
+      "latitude": 33.338,
+      "longitude": 58.292
+    },
+    {
+      "code": "IR026015",
+      "parent_code": "IR026",
+      "unit_type": "county",
+      "name": "شهرستان سرباز",
+      "normalized_name": "شهرستان سرباز",
+      "english_name": "Sarbaz",
+      "latitude": 26.436,
+      "longitude": 61.551
+    },
+    {
+      "code": "IR027009",
+      "parent_code": "IR027",
+      "unit_type": "county",
+      "name": "شهرستان سربیشه",
+      "normalized_name": "شهرستان سربیشه",
+      "english_name": "Sarbisheh",
+      "latitude": 32.472,
+      "longitude": 60.048
+    },
+    {
+      "code": "IR029013",
+      "parent_code": "IR029",
+      "unit_type": "county",
+      "name": "شهرستان سردشت",
+      "normalized_name": "شهرستان سردشت",
+      "english_name": "Sardasht",
+      "latitude": 36.221,
+      "longitude": 45.497
+    },
+    {
+      "code": "IR002010",
+      "parent_code": "IR002",
+      "unit_type": "county",
+      "name": "شهرستان سرعین",
+      "normalized_name": "شهرستان سرعین",
+      "english_name": "Sareyn",
+      "latitude": 38.183,
+      "longitude": 48.02
+    },
+    {
+      "code": "IR020018",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان ساری",
+      "normalized_name": "شهرستان ساری",
+      "english_name": "Sari",
+      "latitude": 36.394,
+      "longitude": 53.246
+    },
+    {
+      "code": "IR014013",
+      "parent_code": "IR014",
+      "unit_type": "county",
+      "name": "شهرستان سرپل ذهاب",
+      "normalized_name": "شهرستان سرپل ذهاب",
+      "english_name": "Sarpol-e-Zahab",
+      "latitude": 34.53,
+      "longitude": 45.834
+    },
+    {
+      "code": "IR017010",
+      "parent_code": "IR017",
+      "unit_type": "county",
+      "name": "شهرستان سروآباد",
+      "normalized_name": "شهرستان سروآباد",
+      "english_name": "Sarvabad",
+      "latitude": 35.22,
+      "longitude": 46.41
+    },
+    {
+      "code": "IR006026",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان سروستان",
+      "normalized_name": "شهرستان سروستان",
+      "english_name": "Sarvestan",
+      "latitude": 29.232,
+      "longitude": 53.11
+    },
+    {
+      "code": "IR020020",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان سوادکوه",
+      "normalized_name": "شهرستان سوادکوه",
+      "english_name": "Savadkuh",
+      "latitude": 36.09,
+      "longitude": 52.942
+    },
+    {
+      "code": "IR019009",
+      "parent_code": "IR019",
+      "unit_type": "county",
+      "name": "شهرستان ساوه",
+      "normalized_name": "شهرستان ساوه",
+      "english_name": "Saveh",
+      "latitude": 35.086,
+      "longitude": 50.093
+    },
+    {
+      "code": "IR001005",
+      "parent_code": "IR001",
+      "unit_type": "county",
+      "name": "شهرستان ساوجبلاغ",
+      "normalized_name": "شهرستان ساوجبلاغ",
+      "english_name": "Savojbolagh",
+      "latitude": 35.934,
+      "longitude": 50.818
+    },
+    {
+      "code": "IR018011",
+      "parent_code": "IR018",
+      "unit_type": "county",
+      "name": "شهرستان سلسله",
+      "normalized_name": "شهرستان سلسله",
+      "english_name": "Selseleh",
+      "latitude": 33.834,
+      "longitude": 48.108
+    },
+    {
+      "code": "IR012022",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان سمیرم",
+      "normalized_name": "شهرستان سمیرم",
+      "english_name": "Semirom",
+      "latitude": 31.265,
+      "longitude": 51.648
+    },
+    {
+      "code": "IR025006",
+      "parent_code": "IR025",
+      "unit_type": "county",
+      "name": "شهرستان سمنان",
+      "normalized_name": "شهرستان سمنان",
+      "english_name": "Semnan",
+      "latitude": 35.106,
+      "longitude": 53.831
+    },
+    {
+      "code": "IR006027",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان سپیدان",
+      "normalized_name": "شهرستان سپیدان",
+      "english_name": "Sepidan",
+      "latitude": 30.202,
+      "longitude": 52.043
+    },
+    {
+      "code": "IR005018",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان شبستر",
+      "normalized_name": "شهرستان شبستر",
+      "english_name": "Shabestar",
+      "latitude": 38.241,
+      "longitude": 45.827
+    },
+    {
+      "code": "IR015025",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان شادگان",
+      "normalized_name": "شهرستان شادگان",
+      "english_name": "Shadegan",
+      "latitude": 30.647,
+      "longitude": 48.628
+    },
+    {
+      "code": "IR007013",
+      "parent_code": "IR007",
+      "unit_type": "county",
+      "name": "شهرستان شفت",
+      "normalized_name": "شهرستان شفت",
+      "english_name": "Shaft",
+      "latitude": 37.136,
+      "longitude": 49.429
+    },
+    {
+      "code": "IR029014",
+      "parent_code": "IR029",
+      "unit_type": "county",
+      "name": "شهرستان شاهیندژ",
+      "normalized_name": "شهرستان شاهیندژ",
+      "english_name": "Shahindej",
+      "latitude": 36.664,
+      "longitude": 46.708
+    },
+    {
+      "code": "IR012023",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان شاهین شهرومیمه",
+      "normalized_name": "شهرستان شاهین شهرومیمه",
+      "english_name": "Shahinshahro Meymeh",
+      "latitude": 33.24,
+      "longitude": 51.173
+    },
+    {
+      "code": "IR013021",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان شهربابک",
+      "normalized_name": "شهرستان شهربابک",
+      "english_name": "Shahr-e-Babak",
+      "latitude": 30.256,
+      "longitude": 55.09
+    },
+    {
+      "code": "IR028010",
+      "parent_code": "IR028",
+      "unit_type": "county",
+      "name": "شهرستان قدس",
+      "normalized_name": "شهرستان قدس",
+      "english_name": "Shahr-e Qods",
+      "latitude": 35.704,
+      "longitude": 51.102
+    },
+    {
+      "code": "IR004009",
+      "parent_code": "IR004",
+      "unit_type": "county",
+      "name": "شهرستان شهرکرد",
+      "normalized_name": "شهرستان شهرکرد",
+      "english_name": "Shahrekord",
+      "latitude": 32.294,
+      "longitude": 50.87
+    },
+    {
+      "code": "IR012021",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان شهرضا",
+      "normalized_name": "شهرستان شهرضا",
+      "english_name": "Shahreza",
+      "latitude": 31.896,
+      "longitude": 51.871
+    },
+    {
+      "code": "IR028013",
+      "parent_code": "IR028",
+      "unit_type": "county",
+      "name": "شهرستان شهریار",
+      "normalized_name": "شهرستان شهریار",
+      "english_name": "Shahriar",
+      "latitude": 35.597,
+      "longitude": 51.049
+    },
+    {
+      "code": "IR025008",
+      "parent_code": "IR025",
+      "unit_type": "county",
+      "name": "شهرستان شاهرود",
+      "normalized_name": "شهرستان شاهرود",
+      "english_name": "Shahrud",
+      "latitude": 35.575,
+      "longitude": 55.857
+    },
+    {
+      "code": "IR019010",
+      "parent_code": "IR019",
+      "unit_type": "county",
+      "name": "شهرستان شازند",
+      "normalized_name": "شهرستان شازند",
+      "english_name": "Shazand",
+      "latitude": 33.909,
+      "longitude": 49.32
+    },
+    {
+      "code": "IR028014",
+      "parent_code": "IR028",
+      "unit_type": "county",
+      "name": "شهرستان شمیرانات",
+      "normalized_name": "شهرستان شمیرانات",
+      "english_name": "Shemiranat",
+      "latitude": 35.959,
+      "longitude": 51.607
+    },
+    {
+      "code": "IR006028",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان شیراز",
+      "normalized_name": "شهرستان شیراز",
+      "english_name": "Shiraz",
+      "latitude": 29.569,
+      "longitude": 52.492
+    },
+    {
+      "code": "IR021008",
+      "parent_code": "IR021",
+      "unit_type": "county",
+      "name": "شهرستان شیروان",
+      "normalized_name": "شهرستان شیروان",
+      "english_name": "Shirvan",
+      "latitude": 37.503,
+      "longitude": 57.984
+    },
+    {
+      "code": "IR011003",
+      "parent_code": "IR011",
+      "unit_type": "county",
+      "name": "شهرستان چرداول",
+      "normalized_name": "شهرستان چرداول",
+      "english_name": "Shirvan-o-Chardavol",
+      "latitude": 33.79,
+      "longitude": 47.14
+    },
+    {
+      "code": "IR029015",
+      "parent_code": "IR029",
+      "unit_type": "county",
+      "name": "شهرستان شوط",
+      "normalized_name": "شهرستان شوط",
+      "english_name": "Showt",
+      "latitude": 39.152,
+      "longitude": 44.855
+    },
+    {
+      "code": "IR015026",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان شوش",
+      "normalized_name": "شهرستان شوش",
+      "english_name": "Shush",
+      "latitude": 32.093,
+      "longitude": 48.134
+    },
+    {
+      "code": "IR015027",
+      "parent_code": "IR015",
+      "unit_type": "county",
+      "name": "شهرستان شوشتر",
+      "normalized_name": "شهرستان شوشتر",
+      "english_name": "Shushtar",
+      "latitude": 31.873,
+      "longitude": 48.917
+    },
+    {
+      "code": "IR007014",
+      "parent_code": "IR007",
+      "unit_type": "county",
+      "name": "شهرستان سیاهکل",
+      "normalized_name": "شهرستان سیاهکل",
+      "english_name": "Siahkal",
+      "latitude": 36.943,
+      "longitude": 49.874
+    },
+    {
+      "code": "IR026016",
+      "parent_code": "IR026",
+      "unit_type": "county",
+      "name": "شهرستان سیب وسوران",
+      "normalized_name": "شهرستان سیب وسوران",
+      "english_name": "Sibo Soran",
+      "latitude": 27.217,
+      "longitude": 62.095
+    },
+    {
+      "code": "IR020021",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان سیمرغ",
+      "normalized_name": "شهرستان سیمرغ",
+      "english_name": "Simorgh",
+      "latitude": 36.581,
+      "longitude": 52.816
+    },
+    {
+      "code": "IR010013",
+      "parent_code": "IR010",
+      "unit_type": "county",
+      "name": "شهرستان سیریک",
+      "normalized_name": "شهرستان سیریک",
+      "english_name": "Sirik",
+      "latitude": 26.529,
+      "longitude": 57.219
+    },
+    {
+      "code": "IR013022",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان سیرجان",
+      "normalized_name": "شهرستان سیرجان",
+      "english_name": "Sirjan",
+      "latitude": 29.352,
+      "longitude": 55.661
+    },
+    {
+      "code": "IR011010",
+      "parent_code": "IR011",
+      "unit_type": "county",
+      "name": "شهرستان سیروان",
+      "normalized_name": "شهرستان سیروان",
+      "english_name": "Sirvan",
+      "latitude": 33.597,
+      "longitude": 46.704
+    },
+    {
+      "code": "IR014012",
+      "parent_code": "IR014",
+      "unit_type": "county",
+      "name": "شهرستان ثلاث باباجانی",
+      "normalized_name": "شهرستان ثلاث باباجانی",
+      "english_name": "Solas-e-Babajani",
+      "latitude": 34.819,
+      "longitude": 45.994
+    },
+    {
+      "code": "IR031006",
+      "parent_code": "IR031",
+      "unit_type": "county",
+      "name": "شهرستان سلطانیه",
+      "normalized_name": "شهرستان سلطانیه",
+      "english_name": "Soltanieh",
+      "latitude": 36.481,
+      "longitude": 48.766
+    },
+    {
+      "code": "IR007015",
+      "parent_code": "IR007",
+      "unit_type": "county",
+      "name": "شهرستان صومعه سرا",
+      "normalized_name": "شهرستان صومعه سرا",
+      "english_name": "Some'e-Sara",
+      "latitude": 37.378,
+      "longitude": 49.347
+    },
+    {
+      "code": "IR014014",
+      "parent_code": "IR014",
+      "unit_type": "county",
+      "name": "شهرستان سنقر",
+      "normalized_name": "شهرستان سنقر",
+      "english_name": "Sonqor",
+      "latitude": 34.854,
+      "longitude": 47.438
+    },
+    {
+      "code": "IR025009",
+      "parent_code": "IR025",
+      "unit_type": "county",
+      "name": "شهرستان سرخه",
+      "normalized_name": "شهرستان سرخه",
+      "english_name": "Sorkheh",
+      "latitude": 34.99,
+      "longitude": 53.162
+    },
+    {
+      "code": "IR027010",
+      "parent_code": "IR027",
+      "unit_type": "county",
+      "name": "شهرستان طبس",
+      "normalized_name": "شهرستان طبس",
+      "english_name": "Tabas",
+      "latitude": 33.393,
+      "longitude": 56.545
+    },
+    {
+      "code": "IR005019",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان تبریز",
+      "normalized_name": "شهرستان تبریز",
+      "english_name": "Tabriz",
+      "latitude": 38.105,
+      "longitude": 46.157
+    },
+    {
+      "code": "IR019011",
+      "parent_code": "IR019",
+      "unit_type": "county",
+      "name": "شهرستان تفرش",
+      "normalized_name": "شهرستان تفرش",
+      "english_name": "Tafresh",
+      "latitude": 34.788,
+      "longitude": 49.892
+    },
+    {
+      "code": "IR030009",
+      "parent_code": "IR030",
+      "unit_type": "county",
+      "name": "شهرستان تفت",
+      "normalized_name": "شهرستان تفت",
+      "english_name": "Taft",
+      "latitude": 31.441,
+      "longitude": 53.794
+    },
+    {
+      "code": "IR029016",
+      "parent_code": "IR029",
+      "unit_type": "county",
+      "name": "شهرستان تکاب",
+      "normalized_name": "شهرستان تکاب",
+      "english_name": "Takab",
+      "latitude": 36.542,
+      "longitude": 47.104
+    },
+    {
+      "code": "IR022006",
+      "parent_code": "IR022",
+      "unit_type": "county",
+      "name": "شهرستان تاکستان",
+      "normalized_name": "شهرستان تاکستان",
+      "english_name": "Takestan",
+      "latitude": 36.015,
+      "longitude": 49.58
+    },
+    {
+      "code": "IR001006",
+      "parent_code": "IR001",
+      "unit_type": "county",
+      "name": "شهرستان طالقان",
+      "normalized_name": "شهرستان طالقان",
+      "english_name": "Taleghan",
+      "latitude": 36.222,
+      "longitude": 50.772
+    },
+    {
+      "code": "IR007016",
+      "parent_code": "IR007",
+      "unit_type": "county",
+      "name": "شهرستان طوالش",
+      "normalized_name": "شهرستان طوالش",
+      "english_name": "Talesh",
+      "latitude": 37.899,
+      "longitude": 48.752
+    },
+    {
+      "code": "IR003010",
+      "parent_code": "IR003",
+      "unit_type": "county",
+      "name": "شهرستان تنگستان",
+      "normalized_name": "شهرستان تنگستان",
+      "english_name": "Tangestan",
+      "latitude": 28.71,
+      "longitude": 51.542
+    },
+    {
+      "code": "IR031007",
+      "parent_code": "IR031",
+      "unit_type": "county",
+      "name": "شهرستان طارم",
+      "normalized_name": "شهرستان طارم",
+      "english_name": "Tarom",
+      "latitude": 36.927,
+      "longitude": 48.882
+    },
+    {
+      "code": "IR024025",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان تایباد",
+      "normalized_name": "شهرستان تایباد",
+      "english_name": "Taybad",
+      "latitude": 34.782,
+      "longitude": 60.662
+    },
+    {
+      "code": "IR028015",
+      "parent_code": "IR028",
+      "unit_type": "county",
+      "name": "شهرستان تهران",
+      "normalized_name": "شهرستان تهران",
+      "english_name": "Tehran",
+      "latitude": 35.729,
+      "longitude": 51.408
+    },
+    {
+      "code": "IR012024",
+      "parent_code": "IR012",
+      "unit_type": "county",
+      "name": "شهرستان تیران وکرون",
+      "normalized_name": "شهرستان تیران وکرون",
+      "english_name": "Tiran-o-Korun",
+      "latitude": 32.784,
+      "longitude": 51.041
+    },
+    {
+      "code": "IR020022",
+      "parent_code": "IR020",
+      "unit_type": "county",
+      "name": "شهرستان تنکابن",
+      "normalized_name": "شهرستان تنکابن",
+      "english_name": "Tonekabon",
+      "latitude": 36.569,
+      "longitude": 50.809
+    },
+    {
+      "code": "IR024026",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان تربت حیدریه",
+      "normalized_name": "شهرستان تربت حیدریه",
+      "english_name": "Torbat-e-Heydarieh",
+      "latitude": 35.406,
+      "longitude": 59.058
+    },
+    {
+      "code": "IR024027",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان تربت جام",
+      "normalized_name": "شهرستان تربت جام",
+      "english_name": "Torbat-e-Jam",
+      "latitude": 35.45,
+      "longitude": 60.623
+    },
+    {
+      "code": "IR024004",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان بینالود",
+      "normalized_name": "شهرستان بینالود",
+      "english_name": "Torghabe-o-Shandiz",
+      "latitude": 36.286,
+      "longitude": 59.282
+    },
+    {
+      "code": "IR009009",
+      "parent_code": "IR009",
+      "unit_type": "county",
+      "name": "شهرستان تویسرکان",
+      "normalized_name": "شهرستان تویسرکان",
+      "english_name": "Tuyserkan",
+      "latitude": 34.553,
+      "longitude": 48.311
+    },
+    {
+      "code": "IR029017",
+      "parent_code": "IR029",
+      "unit_type": "county",
+      "name": "شهرستان ارومیه",
+      "normalized_name": "شهرستان ارومیه",
+      "english_name": "Urumia",
+      "latitude": 37.64,
+      "longitude": 44.903
+    },
+    {
+      "code": "IR028016",
+      "parent_code": "IR028",
+      "unit_type": "county",
+      "name": "شهرستان ورامین",
+      "normalized_name": "شهرستان ورامین",
+      "english_name": "Varamin",
+      "latitude": 35.14,
+      "longitude": 51.73
+    },
+    {
+      "code": "IR005020",
+      "parent_code": "IR005",
+      "unit_type": "county",
+      "name": "شهرستان ورزقان",
+      "normalized_name": "شهرستان ورزقان",
+      "english_name": "Varzaqan",
+      "latitude": 38.585,
+      "longitude": 46.447
+    },
+    {
+      "code": "IR016003",
+      "parent_code": "IR016",
+      "unit_type": "county",
+      "name": "شهرستان بویراحمد",
+      "normalized_name": "شهرستان بویراحمد",
+      "english_name": "Yasooj",
+      "latitude": 30.907,
+      "longitude": 51.051
+    },
+    {
+      "code": "IR030010",
+      "parent_code": "IR030",
+      "unit_type": "county",
+      "name": "شهرستان یزد",
+      "normalized_name": "شهرستان یزد",
+      "english_name": "Yazd",
+      "latitude": 31.943,
+      "longitude": 54.462
+    },
+    {
+      "code": "IR026017",
+      "parent_code": "IR026",
+      "unit_type": "county",
+      "name": "شهرستان زابل",
+      "normalized_name": "شهرستان زابل",
+      "english_name": "Zabol",
+      "latitude": 31.032,
+      "longitude": 61.589
+    },
+    {
+      "code": "IR026019",
+      "parent_code": "IR026",
+      "unit_type": "county",
+      "name": "شهرستان زاهدان",
+      "normalized_name": "شهرستان زاهدان",
+      "english_name": "Zahedan",
+      "latitude": 29.661,
+      "longitude": 60.248
+    },
+    {
+      "code": "IR031008",
+      "parent_code": "IR031",
+      "unit_type": "county",
+      "name": "شهرستان زنجان",
+      "normalized_name": "شهرستان زنجان",
+      "english_name": "Zanjan",
+      "latitude": 36.851,
+      "longitude": 48.247
+    },
+    {
+      "code": "IR013023",
+      "parent_code": "IR013",
+      "unit_type": "county",
+      "name": "شهرستان زرند",
+      "normalized_name": "شهرستان زرند",
+      "english_name": "Zarand",
+      "latitude": 30.916,
+      "longitude": 56.408
+    },
+    {
+      "code": "IR019012",
+      "parent_code": "IR019",
+      "unit_type": "county",
+      "name": "شهرستان زرندیه",
+      "normalized_name": "شهرستان زرندیه",
+      "english_name": "Zarandieh",
+      "latitude": 35.333,
+      "longitude": 50.308
+    },
+    {
+      "code": "IR006029",
+      "parent_code": "IR006",
+      "unit_type": "county",
+      "name": "شهرستان زریندشت",
+      "normalized_name": "شهرستان زریندشت",
+      "english_name": "Zarrindasht",
+      "latitude": 28.3,
+      "longitude": 54.486
+    },
+    {
+      "code": "IR024028",
+      "parent_code": "IR024",
+      "unit_type": "county",
+      "name": "شهرستان زاوه",
+      "normalized_name": "شهرستان زاوه",
+      "english_name": "Zave",
+      "latitude": 35.262,
+      "longitude": 59.72
+    },
+    {
+      "code": "IR026018",
+      "parent_code": "IR026",
+      "unit_type": "county",
+      "name": "شهرستان زهک",
+      "normalized_name": "شهرستان زهک",
+      "english_name": "Zehak",
+      "latitude": 30.794,
+      "longitude": 61.629
+    },
+    {
+      "code": "IR027011",
+      "parent_code": "IR027",
+      "unit_type": "county",
+      "name": "شهرستان زیرکوه",
+      "normalized_name": "شهرستان زیرکوه",
+      "english_name": "Zirkouh",
+      "latitude": 33.543,
+      "longitude": 60.123
+    }
+  ]
+}
