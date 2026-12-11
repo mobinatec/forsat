@@ -18,3 +18,21 @@ DATABASE_URL='postgresql+psycopg://...' python scripts/import_geo_units.py
 This seed is **not** a complete gazetteer of every district, city, village, Tehran municipal region or neighborhood. It must not be presented as complete. The database schema supports those additional unit types and polygon boundaries, but those records require a separately sourced and licensed dataset and validation against current official Iranian administrative records.
 
 Do not infer a city, village or neighborhood from a county centroid. Do not treat centroids as precise service addresses. Customer addresses and GPS coordinates are separate data, and provider live location is retained only with explicit consent and a 15-minute expiry.
+
+## Importing boundary polygons
+
+The migration creates `geo_unit_boundaries` with a PostGIS MultiPolygon column and GiST index. Boundary files are deliberately not bundled with the name/centroid seed: they have independent sources, freshness and licensing requirements.
+
+For a licensed GeoJSON file, map its source identifier to `geo_units.code` and run:
+
+```bash
+cd backend
+DATABASE_URL='postgresql+psycopg://...' \
+GEOJSON_PATH=/path/to/boundaries.geojson \
+GEO_SOURCE='Publisher / dataset name' \
+GEO_LICENSE='Exact licence identifier' \
+GEO_CODE_FIELD=pcode \
+python scripts/import_geo_boundaries.py
+```
+
+If source codes differ from the reference codes, provide `GEO_CODE_MAP_PATH` pointing to a JSON object mapping source IDs to existing Forsat geo-unit codes. The importer validates that each feature has a matching unit and stores source and licence provenance with the boundary.
