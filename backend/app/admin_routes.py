@@ -147,6 +147,7 @@ def list_provider_verification_queue(
                 "headline": profile.headline,
                 "bio": profile.bio,
                 "verification_status": profile.verification_status,
+                "is_accepting_orders": profile.is_accepting_orders,
                 "created_at": profile.created_at,
             }
             for profile, phone in rows
