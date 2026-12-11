@@ -75,6 +75,22 @@ def list_geo_units(parent_id: UUID | None = None, unit_type: str | None = None,
     return {"items": [_geo_payload(x) for x in rows]}
 
 
+@router.get("/admin/geo/units")
+def admin_list_geo_units(unit_type: str | None = None,
+                         q: str | None = Query(default=None, min_length=2, max_length=100),
+                         db: Session = Depends(get_db),
+                         current_user: User = Depends(get_current_user)):
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="دسترسی مدیر سامانه لازم است.")
+    query = select(GeoUnit)
+    if unit_type:
+        query = query.where(GeoUnit.unit_type == unit_type)
+    if q:
+        query = query.where(GeoUnit.normalized_name.ilike(f"%{q.strip()}%"))
+    rows = db.scalars(query.order_by(GeoUnit.unit_type, GeoUnit.name).limit(2000)).all()
+    return {"items": [_geo_payload(x) | {"is_active": x.is_active} for x in rows]}
+
+
 @router.post("/admin/geo/units", status_code=201)
 def create_geo_unit(payload: GeoUnitInput, db: Session = Depends(get_db),
                     current_user: User = Depends(get_current_user)):
