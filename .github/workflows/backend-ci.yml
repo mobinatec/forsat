@@ -43,6 +43,8 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Apply PostgreSQL/PostGIS migrations
         run: alembic upgrade head
+      - name: Import Iranian province and county reference data
+        run: python -m scripts.import_geo_units
       - name: Run unit and PostGIS integration tests
         run: PYTHONPATH=. pytest -q
 
