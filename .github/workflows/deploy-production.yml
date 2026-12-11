@@ -237,6 +237,14 @@ jobs:
           curl -sS -o /dev/null -w 'HTTP %{http_code}\n' --max-time 8 http://127.0.0.1:58080/ || true
           echo "=== FORSAT WEB NETWORKS ==="
           docker inspect --format='{{range $name, $value := .NetworkSettings.Networks}}{{$name}} {{end}}' forsat-prod-web-1 2>/dev/null || true
+          echo "=== WEB NGINX RUNTIME CONFIG ==="
+          docker exec forsat-prod-web-1 nginx -T 2>&1 | sed -n '/server {/,/^[[:space:]]*}/p' | head -100 || true
+          echo "=== WEB CONTAINER API DNS ==="
+          docker exec forsat-prod-web-1 getent hosts api || true
+          echo "=== API RESPONSE AS SEEN FROM WEB CONTAINER ==="
+          docker exec forsat-prod-web-1 sh -lc 'wget -S -O /dev/null --header="Content-Type: application/json" --post-data="{}" http://api:8000/api/v1/admin-auth/login 2>&1 || true'
+          echo "=== EDGE FORSAT VHOST ROUTING ==="
+          docker exec codesazan-edge-1 nginx -T 2>&1 | grep -n -A45 -B8 "server_name forsat" || true
           echo "=== PUBLIC FORSAT HTTP ==="
           curl -sS -o /dev/null -w 'HTTP %{http_code}\n' --max-time 12 http://forsat.mobinatec.ir/ || true
           echo "=== PUBLIC FORSAT HTTPS (TRUSTED TLS) ==="
