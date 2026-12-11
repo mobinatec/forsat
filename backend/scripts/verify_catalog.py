@@ -22,7 +22,7 @@ def main() -> None:
             "professions": db.scalar(select(func.count()).select_from(Profession).where(Profession.is_active.is_(True))) or 0,
             "catalog_services": db.scalar(select(func.count()).select_from(CatalogService).where(CatalogService.is_active.is_(True))) or 0,
         }
-        profession = db.scalar(select(Profession).where(Profession.is_active.is_(True)).order_by(Profession.sort_order))
+        profession = db.scalar(select(Profession).join(CatalogService, CatalogService.profession_id == Profession.id).where(Profession.is_active.is_(True), CatalogService.is_active.is_(True)).order_by(Profession.sort_order))
         if profession is None:
             raise SystemExit("No active profession exists in the shared database.")
         profession_id = str(profession.id)
