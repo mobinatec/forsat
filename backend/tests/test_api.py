@@ -348,6 +348,16 @@ def test_service_catalog_filters_and_paginates(client, db_session, provider, cat
     assert response.json()["total"] == 1
     assert response.json()["items"][0]["title"] == "تعمیر کولر"
 
+    # Search also matches the service's category, not just the first page's titles.
+    category_match = client.get("/api/v1/services", params={"q": "تعمیرات", "page_size": 100})
+    assert category_match.status_code == 200
+    assert category_match.json()["total"] == 2
+
+    # Short Persian queries are valid search terms.
+    short_match = client.get("/api/v1/services", params={"q": "ت", "page_size": 100})
+    assert short_match.status_code == 200
+    assert short_match.json()["total"] == 2
+
 
 def test_quote_service_rejects_base_price(client, provider, category):
     provider_user, _ = provider
