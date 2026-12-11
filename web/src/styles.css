@@ -27,3 +27,6 @@
 .taxonomyServices article p{margin:5px 0 0;color:var(--muted,#687080);font-size:13px}
 .taxonomyServices article button{flex-shrink:0;border:0;border-radius:10px;background:var(--primary,#315fce);color:#fff;padding:9px 12px;cursor:pointer}
 @media(max-width:600px){.taxonomyBrowser{padding:14px}.taxonomyServices article{align-items:flex-start;flex-direction:column}.taxonomyServices article button{width:100%}}
+
+/* Keep the newly revealed service level visible below the sticky navigation. */
+.serviceLevel[id]{scroll-margin-top:110px}
