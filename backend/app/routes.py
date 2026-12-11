@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import CatalogService, Profession, Category, Order, ProviderProfile, Quote, Service, User
+from app.models import CatalogService, Profession, Category, GeoUnit, Order, ProviderProfile, Quote, Service, User
 from app.schemas import OrderCreate, OrderRead, QuoteCreate, QuoteRead
 from app.security import get_current_user
 
@@ -94,7 +94,7 @@ def list_incoming_provider_orders(db: Session = Depends(get_db), current_user: U
         Service.category_id == Order.category_id,
         Service.is_active.is_(True),
     ).exists()
-    return db.scalars(
+    orders = db.scalars(
         select(Order).where(
             Order.status.in_(["open", "quoted"]),
             eligible_service,
@@ -106,6 +106,19 @@ def list_incoming_provider_orders(db: Session = Depends(get_db), current_user: U
             | ((Order.request_mode.in_(["selected", "scheduled"])) & (Order.target_provider_id == provider.id))
         ).order_by(Order.created_at.asc()).limit(100)
     ).all()
+    # Do not expose a customer's exact address or GPS to every eligible provider.
+    # Precise location is returned only by the assigned-orders endpoint.
+    result = []
+    for order in orders:
+        item = OrderRead.model_validate(order).model_dump(mode="json")
+        item.pop("location_latitude", None)
+        item.pop("location_longitude", None)
+        item.pop("location_address", None)
+        item.pop("location_postal_code", None)
+        area = db.get(GeoUnit, order.location_geo_unit_id) if order.location_geo_unit_id else None
+        item["location_area_name"] = area.name if area else None
+        result.append(item)
+    return result
 
 
 @router.post("/orders/{order_id}/accept", response_model=OrderRead)
