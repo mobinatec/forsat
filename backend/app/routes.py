@@ -97,6 +97,7 @@ def list_incoming_provider_orders(db: Session = Depends(get_db), current_user: U
         Service.provider_id == provider.id,
         Service.category_id == Order.category_id,
         Service.is_active.is_(True),
+        or_(Order.taxonomy_service_id.is_(None), Service.catalog_service_id == Order.taxonomy_service_id),
     ).exists()
     orders = db.scalars(
         select(Order).where(
@@ -142,6 +143,7 @@ def accept_immediate_order(order_id: UUID, db: Session = Depends(get_db), curren
         Service.provider_id == provider.id,
         Service.category_id == order.category_id,
         Service.is_active.is_(True),
+        or_(Order.taxonomy_service_id.is_(None), Service.catalog_service_id == Order.taxonomy_service_id),
     ).limit(1))
     if has_matching_service is None:
         raise HTTPException(status_code=403, detail="You do not offer an active service in this category.")
@@ -178,6 +180,7 @@ def create_quote(
         Service.provider_id == provider.id,
         Service.category_id == order.category_id,
         Service.is_active.is_(True),
+        or_(Order.taxonomy_service_id.is_(None), Service.catalog_service_id == Order.taxonomy_service_id),
     ).limit(1))
     if matching_service is None:
         raise HTTPException(status_code=403, detail="You do not offer an active service in this category.")
