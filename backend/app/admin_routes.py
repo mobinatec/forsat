@@ -459,8 +459,8 @@ def admin_overview(db: Session = Depends(get_db), _admin: User = Depends(require
         "orders_open": db.scalar(select(func.count(Order.id)).where(Order.status.in_(["open", "quoted"]))) or 0,
         "orders_in_progress": db.scalar(select(func.count(Order.id)).where(Order.status == "in_progress")) or 0,
         "orders_completed": db.scalar(select(func.count(Order.id)).where(Order.status == "completed")) or 0,
-        "providers_total": db.scalar(select(func.count(ProviderProfile.id))) or 0,
-        "providers_pending": db.scalar(select(func.count(ProviderProfile.id)).where(ProviderProfile.verification_status == "pending")) or 0,
+        "providers_total": db.scalar(select(func.count(ProviderProfile.id)).where(_real_provider_filter())) or 0,
+        "providers_pending": db.scalar(select(func.count(ProviderProfile.id)).where(ProviderProfile.verification_status == "pending", _real_provider_filter())) or 0,
         "customers_total": db.scalar(select(func.count(User.id)).where(User.role == "customer")) or 0,
     }
 
