@@ -112,7 +112,7 @@ def verify_otp(payload: OtpVerify, db: Session = Depends(get_db)):
         db.flush()
     if user.role == "admin":
         db.commit()
-        raise HTTPException(status_code=403, detail="مدیران باید از ورود ایمیل و رمز عبور استفاده کنند.")
+        raise HTTPException(status_code=403, detail="این حساب از مسیر ورود کاربران قابل استفاده نیست. لطفاً از روش ورود مخصوص حساب خود استفاده کنید.")
     if not user.is_active:
         db.commit()
         raise HTTPException(status_code=403, detail="حساب کاربری شما غیرفعال است. برای پیگیری با پشتیبانی تماس بگیرید.")
