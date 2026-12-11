@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useState} from "react";
 import ProviderDirectory from "./ProviderDirectory";
 import ProviderWorkspace from "./ProviderWorkspace"; import {Search,MapPin,Menu,UserRound,ChevronLeft,Wrench,Car,Monitor,House,BookOpen,Sparkles,ShieldCheck,Clock3,ArrowLeft,Star,Plus,Heart,PackageCheck,LoaderCircle} from "lucide-react";
 type Category={id:string;title:string;slug:string;parent_id:string|null}; type Service={id:string;title:string;description?:string|null;base_price_rial?:number|null;pricing_mode?:string;category_id?:string;provider_id?:string;distance_meters?:number}; type Profession={id:string;title:string;category_id:string}; type CatalogService={id:string;title:string;profession_id:string;description?:string|null};
