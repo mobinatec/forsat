@@ -393,3 +393,27 @@ def delete_portfolio_item(
     db.delete(item)
     db.commit()
     file_path.unlink(missing_ok=True)
+
+
+
+@router.get("/providers/me/services")
+def list_my_services(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if provider is None:
+        raise HTTPException(status_code=403, detail="A provider profile is required.")
+    items = db.scalars(select(Service).where(Service.provider_id == provider.id).order_by(Service.created_at.desc())).all()
+    return {"items": [ServiceRead.model_validate(item).model_dump(mode="json") for item in items]}
+
+
+@router.get("/provider/orders/assigned")
+def list_assigned_provider_orders(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if provider is None:
+        raise HTTPException(status_code=403, detail="A provider profile is required.")
+    items = db.scalars(
+        select(Order).where(
+            Order.assigned_provider_id == provider.id,
+            Order.status.in_(["accepted", "in_progress", "completed", "disputed"]),
+        ).order_by(Order.updated_at.desc()).limit(100)
+    ).all()
+    return {"items": [OrderRead.model_validate(item).model_dump(mode="json") for item in items]}
