@@ -240,9 +240,9 @@ jobs:
           echo "=== WEB NGINX RUNTIME CONFIG ==="
           docker exec forsat-prod-web-1 nginx -T 2>&1 | sed -n '/server {/,/^[[:space:]]*}/p' | head -100 || true
           echo "=== WEB CONTAINER API DNS ==="
-          docker exec forsat-prod-web-1 getent hosts api || true
+          docker exec forsat-prod-web-1 getent hosts forsat-prod-api || true
           echo "=== API RESPONSE AS SEEN FROM WEB CONTAINER ==="
-          docker exec forsat-prod-web-1 sh -lc 'wget -S -O /dev/null --header="Content-Type: application/json" --post-data="{}" http://api:8000/api/v1/admin-auth/login 2>&1 || true'
+          docker exec forsat-prod-web-1 sh -lc 'wget -S -O /dev/null --header="Content-Type: application/json" --post-data="{}" http://forsat-prod-api:8000/api/v1/admin-auth/login 2>&1 || true'
           echo "=== EDGE FORSAT VHOST ROUTING ==="
           docker exec codesazan-edge-1 nginx -T 2>&1 | grep -n -A45 -B8 "server_name forsat" || true
           echo "=== PUBLIC FORSAT HTTP ==="
