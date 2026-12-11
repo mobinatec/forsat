@@ -847,10 +847,11 @@ def test_provider_cannot_delete_another_providers_service_area(client, db_sessio
     )
     db_session.add(area)
     other_user = make_user(db_session, "+989120000099")
+    db_session.add(models.ProviderProfile(user_id=other_user.id))
     db_session.commit()
     area_id = area.id
 
     authenticate_as(other_user)
     response = client.delete(f"/api/v1/providers/me/service-areas/{area_id}")
-    assert response.status_code == 403
+    assert response.status_code == 404
     assert db_session.get(models.ProviderServiceArea, area_id) is not None
