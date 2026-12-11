@@ -169,6 +169,7 @@ jobs:
             echo "FORSAT_ADMIN_PHONE is not configured; secure admin account bootstrap skipped."
           fi
           docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml exec -T api python -m scripts.seed_catalog
+          docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml exec -T api python -m scripts.verify_catalog
           curl --fail --silent http://127.0.0.1:58000/health
           for attempt in $(seq 1 24); do
             web_health="$(docker inspect --format='{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' forsat-prod-web-1 2>/dev/null || true)"
