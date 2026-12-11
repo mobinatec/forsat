@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     admin_login_lockout_minutes: int = 15
     admin_totp_encryption_key: str = ""
     admin_mfa_token_minutes: int = 5
+    admin_mfa_enabled: bool = True
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
