@@ -21,6 +21,12 @@ class Settings(BaseSettings):
     ai_base_url: str = "https://api.openai.com/v1"
     ai_model: str = "gpt-4o-mini"
     media_root: str = "media"
+    admin_login_email: str = "babaairport@yahoo.com"
+    admin_bootstrap_password: str = ""
+    admin_login_max_attempts: int = 5
+    admin_login_lockout_minutes: int = 15
+    admin_totp_encryption_key: str = ""
+    admin_mfa_token_minutes: int = 5
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
