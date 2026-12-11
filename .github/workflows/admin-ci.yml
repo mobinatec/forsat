@@ -7,7 +7,7 @@ on:
       - "admin/**"
       - ".github/workflows/admin-ci.yml"
   push:
-    branches: ["main", "codex/android-release-build", "codex/real-request-flows-admin"]
+    branches: ["main", "codex/android-release-build", "codex/real-request-flows-admin", "fix/admin-login-errors-and-bootstrap"]
     paths:
       - "admin/**"
       - ".github/workflows/admin-ci.yml"
