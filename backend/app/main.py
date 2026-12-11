@@ -20,6 +20,7 @@ app = FastAPI(title="Forsat API", description="پلتفرم جامع سفارش 
 app.include_router(auth_router)
 app.include_router(admin_auth_router)
 app.include_router(admin_router)
+app.include_router(admin_operations_router)
 app.include_router(provider_router)
 app.include_router(location_router)
 app.include_router(assistant_router)
