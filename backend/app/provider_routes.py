@@ -166,8 +166,12 @@ def create_provider_profile(
     existing = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
     if existing is not None:
         raise HTTPException(status_code=409, detail="Provider profile already exists.")
+    profession = db.get(Profession, payload.profession_id) if payload.profession_id else None
+    if payload.profession_id is not None and (profession is None or not profession.is_active):
+        raise HTTPException(status_code=422, detail="Selected profession is not active.")
     profile = ProviderProfile(
         user_id=current_user.id,
+        profession_id=profession.id if profession else None,
         headline=payload.headline,
         bio=payload.bio,
         profession_id=payload.profession_id,
