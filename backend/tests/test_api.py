@@ -762,6 +762,7 @@ def test_provider_onboarding_persists_selected_profession(client, db_session):
     db_session.commit()
     profession = models.Profession(category_id=category.id, title="لوله‌کش", slug="plumber-onboard")
     db_session.add(profession)
+    db_session.flush()
     db_session.add(models.ProviderOnboardingDraft(
         user_id=provider_user.id,
         current_step=4,
