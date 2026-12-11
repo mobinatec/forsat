@@ -63,6 +63,53 @@ def save_provider_onboarding(
     return _onboarding_payload(draft)
 
 
+
+_MAX_ONBOARDING_DOCUMENT_BYTES = 8 * 1024 * 1024
+
+
+@router.post("/providers/me/onboarding/document")
+async def upload_provider_onboarding_document(
+    kind: str = Form(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if kind not in {"national_id", "selfie"}:
+        raise HTTPException(status_code=422, detail="نوع مدرک پشتیبانی نمی‌شود.")
+    content = await file.read(_MAX_ONBOARDING_DOCUMENT_BYTES + 1)
+    if not content or len(content) > _MAX_ONBOARDING_DOCUMENT_BYTES:
+        raise HTTPException(status_code=413, detail="حجم فایل باید کمتر از ۸ مگابایت باشد.")
+    if content.startswith(bytes([255, 216, 255])):
+        extension = ".jpg"
+    elif content.startswith(bytes([137, 80, 78, 71, 13, 10, 26, 10])):
+        extension = ".png"
+    elif len(content) >= 12 and content.startswith(b"RIFF") and content[8:12] == b"WEBP":
+        extension = ".webp"
+    else:
+        raise HTTPException(status_code=415, detail="فقط تصویر JPEG، PNG یا WebP پذیرفته می‌شود.")
+    draft = db.scalar(select(ProviderOnboardingDraft).where(
+        ProviderOnboardingDraft.user_id == current_user.id
+    ).with_for_update())
+    if draft is None:
+        draft = ProviderOnboardingDraft(user_id=current_user.id, current_step=0, data={})
+        db.add(draft)
+        db.flush()
+    if draft.status == "submitted":
+        raise HTTPException(status_code=409, detail="درخواست شما قبلاً ثبت شده است.")
+    # Keep identity documents outside the publicly mounted /media directory.
+    private_root = Path(settings.media_root).parent / "private_onboarding"
+    private_root.mkdir(parents=True, exist_ok=True)
+    file_name = f"{uuid4().hex}{extension}"
+    (private_root / file_name).write_bytes(content)
+    data = dict(draft.data or {})
+    documents = dict(data.get("documents") or {})
+    documents[kind] = file_name
+    data["documents"] = documents
+    draft.data = data
+    db.commit()
+    return {"uploaded": True, "kind": kind}
+
+
 @router.post("/providers/me/onboarding/submit", status_code=status.HTTP_201_CREATED)
 def submit_provider_onboarding(
     db: Session = Depends(get_db),
