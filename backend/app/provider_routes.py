@@ -9,7 +9,7 @@ from app.core import settings
 from app.db import get_db
 from app.models import Category, Order, PortfolioItem, ProviderProfile, ProviderReview, Quote, Service, User
 from app.schemas import (
-    ProviderAvailabilityUpdate, PortfolioItemUpdate, ProviderProfileCreate, ProviderProfileRead, ProviderReviewCreate, ProviderReviewRead, ServiceCreate, ServiceRead, ServiceStatusUpdate,
+    OrderRead, ProviderAvailabilityUpdate, PortfolioItemUpdate, ProviderProfileCreate, ProviderProfileRead, ProviderReviewCreate, ProviderReviewRead, ServiceCreate, ServiceRead, ServiceStatusUpdate,
 )
 from app.security import get_current_user
 
