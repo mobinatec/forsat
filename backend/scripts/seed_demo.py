@@ -4,10 +4,8 @@ This script creates synthetic provider accounts and provider-owned services only
 It never creates customers, orders, quotes, reviews, credentials, or real activity.
 All public demo names end in «نمونه» and bios clearly identify the profiles as demos.
 
-Run explicitly from backend/: FORSAT_SEED_DEMO_DATA=1 python -m scripts.seed_demo
+The script is idempotent and is also called by the production taxonomy bootstrap.
 """
-import os
-
 from sqlalchemy import select, text
 
 from app.db import SessionLocal
@@ -128,8 +126,6 @@ def seed_demo_providers():
 
 
 def main():
-    if os.getenv("FORSAT_SEED_DEMO_DATA") != "1":
-        raise SystemExit("Set FORSAT_SEED_DEMO_DATA=1 to confirm demo data creation.")
     seed_demo_providers()
 
 
