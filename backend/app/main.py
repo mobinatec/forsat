@@ -1,6 +1,7 @@
 from fastapi import Depends, FastAPI
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
+from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -9,7 +10,7 @@ from app.admin_auth import router as admin_auth_router
 from app.auth import router as auth_router
 from app.core import settings
 from app.db import get_db
-from app.models import Category
+from app.models import Category, Profession, CatalogService
 from app.routes import router as orders_router
 from app.provider_routes import router as provider_router
 from app.location_routes import router as location_router
@@ -52,3 +53,24 @@ def list_categories(db: Session = Depends(get_db)) -> dict[str, list[dict]]:
 _media_root = Path(settings.media_root)
 _media_root.mkdir(parents=True, exist_ok=True)
 app.mount("/media", StaticFiles(directory=str(_media_root)), name="media")
+
+
+
+@app.get("/api/v1/professions", tags=["catalog"])
+def list_professions(category_id: UUID, db: Session = Depends(get_db)):
+    rows = db.scalars(
+        select(Profession).where(Profession.category_id == category_id, Profession.is_active.is_(True))
+        .order_by(Profession.sort_order, Profession.title)
+    ).all()
+    return {"items": [{"id": str(x.id), "category_id": str(x.category_id), "title": x.title,
+                       "slug": x.slug, "description": x.description} for x in rows]}
+
+
+@app.get("/api/v1/catalog-services", tags=["catalog"])
+def list_catalog_services(profession_id: UUID, db: Session = Depends(get_db)):
+    rows = db.scalars(
+        select(CatalogService).where(CatalogService.profession_id == profession_id, CatalogService.is_active.is_(True))
+        .order_by(CatalogService.sort_order, CatalogService.title)
+    ).all()
+    return {"items": [{"id": str(x.id), "profession_id": str(x.profession_id), "title": x.title,
+                       "slug": x.slug, "description": x.description} for x in rows]}

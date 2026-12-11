@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
 def request_otp(payload: OtpRequest, db: Session = Depends(get_db)):
     existing_user = db.scalar(select(User).where(User.phone == payload.phone))
     if existing_user is not None and existing_user.role == "admin":
-        raise HTTPException(status_code=403, detail="مدیران باید از ورود ایمیل و رمز عبور استفاده کنند.")
+        raise HTTPException(status_code=403, detail="این حساب از مسیر ورود کاربران قابل استفاده نیست. لطفاً از روش ورود مخصوص حساب خود استفاده کنید.")
     now = datetime.now(timezone.utc)
     is_development = settings.environment.lower() in {"development", "test"}
     debug_delivery = (
@@ -32,7 +32,7 @@ def request_otp(payload: OtpRequest, db: Session = Depends(get_db)):
     ):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="SMS delivery is not configured.",
+            detail="ارسال کد ورود در حال حاضر فعال نیست؛ تنظیمات پیامک سامانه کامل نشده است. لطفاً بعداً دوباره تلاش کنید یا با پشتیبانی تماس بگیرید.",
         )
 
     count = db.scalar(
@@ -42,7 +42,7 @@ def request_otp(payload: OtpRequest, db: Session = Depends(get_db)):
         )
     ) or 0
     if count >= settings.otp_max_requests:
-        raise HTTPException(status_code=429, detail="Too many OTP requests. Try again later.")
+        raise HTTPException(status_code=429, detail="درخواست دریافت کد بیش از حد مجاز است. لطفاً چند دقیقه صبر کنید و دوباره تلاش کنید.")
 
     code = f"{secrets.randbelow(1_000_000):06d}"
     for previous in db.scalars(
@@ -98,7 +98,7 @@ def verify_otp(payload: OtpVerify, db: Session = Depends(get_db)):
     if expires_at <= now:
         raise HTTPException(status_code=400, detail="کد تأیید نامعتبر یا منقضی شده است.")
     if challenge.attempts >= settings.otp_max_attempts:
-        raise HTTPException(status_code=429, detail="تعداد تلاش بیش از حد مجاز است.")
+        raise HTTPException(status_code=429, detail="تعداد دفعات واردکردن کد بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید.")
     if not secrets.compare_digest(challenge.code_hash, hash_otp(payload.phone, payload.code)):
         challenge.attempts += 1
         db.commit()
@@ -112,10 +112,10 @@ def verify_otp(payload: OtpVerify, db: Session = Depends(get_db)):
         db.flush()
     if user.role == "admin":
         db.commit()
-        raise HTTPException(status_code=403, detail="مدیران باید از ورود ایمیل و رمز عبور استفاده کنند.")
+        raise HTTPException(status_code=403, detail="این حساب از مسیر ورود کاربران قابل استفاده نیست. لطفاً از روش ورود مخصوص حساب خود استفاده کنید.")
     if not user.is_active:
         db.commit()
-        raise HTTPException(status_code=403, detail="این حساب کاربری غیرفعال است.")
+        raise HTTPException(status_code=403, detail="حساب کاربری شما غیرفعال است. برای پیگیری با پشتیبانی تماس بگیرید.")
     token = create_access_token(user)
     db.commit()
     return TokenResponse(

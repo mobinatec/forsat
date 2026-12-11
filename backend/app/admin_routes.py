@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
 from app.db import get_db
-from app.models import Category, Order, ProviderProfile, User, Service, Quote, ProviderReview, PortfolioItem
+from app.models import Category, Profession, CatalogService, Order, ProviderProfile, User, Service, Quote, ProviderReview, PortfolioItem
 from app.schemas import AdminProviderReviewUpdate
 from app.security import get_current_user
 
@@ -66,8 +66,12 @@ def admin_create_category(
     db: Session = Depends(get_db),
     _admin: User = Depends(require_admin),
 ):
-    if payload.parent_id and db.get(Category, payload.parent_id) is None:
-        raise HTTPException(status_code=404, detail="Parent category not found.")
+    if payload.parent_id:
+        parent = db.get(Category, payload.parent_id)
+        if parent is None:
+            raise HTTPException(status_code=404, detail="دسته والد پیدا نشد.")
+        if parent.parent_id is not None:
+            raise HTTPException(status_code=422, detail="ساختار دسته‌بندی فقط دو سطح دارد؛ سطح سوم باید به‌عنوان شغل ثبت شود.")
     category = Category(**payload.model_dump())
     db.add(category)
     try:
@@ -92,8 +96,14 @@ def admin_update_category(
     changes = payload.model_dump(exclude_unset=True)
     if changes.get("parent_id") == category.id:
         raise HTTPException(status_code=400, detail="A category cannot be its own parent.")
-    if changes.get("parent_id") and db.get(Category, changes["parent_id"]) is None:
-        raise HTTPException(status_code=404, detail="Parent category not found.")
+    if changes.get("parent_id"):
+        parent = db.get(Category, changes["parent_id"])
+        if parent is None:
+            raise HTTPException(status_code=404, detail="دسته والد پیدا نشد.")
+        if parent.parent_id is not None:
+            raise HTTPException(status_code=422, detail="زیرگروه فقط می‌تواند زیرمجموعه دسته اصلی باشد.")
+        if db.scalar(select(Category.id).where(Category.parent_id == category.id).limit(1)):
+            raise HTTPException(status_code=422, detail="دسته اصلی دارای زیرگروه است و نمی‌تواند به زیرگروه تبدیل شود.")
     for key, value in changes.items():
         setattr(category, key, value)
     try:
@@ -144,8 +154,9 @@ def admin_delete_category(
         raise HTTPException(status_code=404, detail="Category not found.")
     has_children = db.scalar(select(Category.id).where(Category.parent_id == category.id).limit(1))
     has_services = db.scalar(select(Service.id).where(Service.category_id == category.id).limit(1))
+    has_professions = db.scalar(select(Profession.id).where(Profession.category_id == category.id).limit(1))
     has_orders = db.scalar(select(Order.id).where(Order.category_id == category.id).limit(1))
-    if has_children or has_services or has_orders:
+    if has_children or has_services or has_professions or has_orders:
         raise HTTPException(
             status_code=409,
             detail="Category is in use by child categories, services, or orders; move those records first.",
@@ -447,3 +458,147 @@ def admin_overview(db: Session = Depends(get_db), _admin: User = Depends(require
         "providers_pending": db.scalar(select(func.count(ProviderProfile.id)).where(ProviderProfile.verification_status == "pending")) or 0,
         "customers_total": db.scalar(select(func.count(User.id)).where(User.role == "customer")) or 0,
     }
+
+
+
+# Four-level taxonomy administration: category -> subcategory -> profession -> catalog service.
+class TaxonomyCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=180)
+    slug: str = Field(min_length=2, max_length=200, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+    description: str | None = Field(default=None, max_length=4000)
+    parent_id: UUID | None = None
+    sort_order: int = 0
+
+
+class TaxonomyUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=2, max_length=180)
+    slug: str | None = Field(default=None, min_length=2, max_length=200, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+    description: str | None = Field(default=None, max_length=4000)
+    parent_id: UUID | None = None
+    sort_order: int | None = None
+    is_active: bool | None = None
+
+
+def _taxonomy_item(row, parent_key: str | None = None) -> dict:
+    result = {
+        "id": str(row.id), "title": row.title, "slug": row.slug,
+        "description": row.description, "is_active": row.is_active,
+        "sort_order": row.sort_order,
+    }
+    if parent_key:
+        result[parent_key] = str(getattr(row, parent_key)) if getattr(row, parent_key) else None
+    return result
+
+
+@router.get("/taxonomy")
+def admin_taxonomy(db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    categories = db.scalars(select(Category).order_by(Category.sort_order, Category.title)).all()
+    professions = db.scalars(select(Profession).order_by(Profession.sort_order, Profession.title)).all()
+    services = db.scalars(select(CatalogService).order_by(CatalogService.sort_order, CatalogService.title)).all()
+    return {
+        "categories": [_taxonomy_item(x, "parent_id") for x in categories],
+        "professions": [_taxonomy_item(x, "category_id") for x in professions],
+        "services": [_taxonomy_item(x, "profession_id") for x in services],
+    }
+
+
+@router.post("/professions", status_code=201)
+def create_profession(payload: TaxonomyCreate, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    if payload.parent_id is None:
+        raise HTTPException(status_code=422, detail="برای ثبت شغل، زیرگروه را انتخاب کنید.")
+    parent = db.get(Category, payload.parent_id)
+    if parent is None or parent.parent_id is None:
+        raise HTTPException(status_code=422, detail="شغل باید زیرمجموعه یک زیرگروه باشد.")
+    row = Profession(category_id=parent.id, title=payload.title, slug=payload.slug,
+                     description=payload.description, sort_order=payload.sort_order)
+    db.add(row)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="شناسه انگلیسی این شغل قبلاً استفاده شده است.")
+    db.refresh(row)
+    return _taxonomy_item(row, "category_id")
+
+
+@router.patch("/professions/{row_id}")
+def update_profession(row_id: UUID, payload: TaxonomyUpdate, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    row = db.get(Profession, row_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="شغل پیدا نشد.")
+    changes = payload.model_dump(exclude_unset=True)
+    if "parent_id" in changes:
+        parent_id = changes.pop("parent_id")
+        parent = db.get(Category, parent_id) if parent_id else None
+        if parent is None or parent.parent_id is None:
+            raise HTTPException(status_code=422, detail="شغل باید به یک زیرگروه متصل باشد.")
+        row.category_id = parent.id
+    for key, value in changes.items():
+        setattr(row, key, value)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="شناسه انگلیسی تکراری است.")
+    db.refresh(row)
+    return _taxonomy_item(row, "category_id")
+
+
+@router.delete("/professions/{row_id}", status_code=204)
+def delete_profession(row_id: UUID, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    row = db.get(Profession, row_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="شغل پیدا نشد.")
+    if db.scalar(select(CatalogService.id).where(CatalogService.profession_id == row.id).limit(1)):
+        raise HTTPException(status_code=409, detail="ابتدا خدمات وابسته را منتقل یا حذف کنید.")
+    if db.scalar(select(Order.id).where(Order.taxonomy_service_id == row.id).limit(1)):
+        raise HTTPException(status_code=409, detail="این خدمت در سفارش‌های ثبت‌شده استفاده شده و قابل حذف نیست.")
+    db.delete(row)
+    db.commit()
+
+
+@router.post("/catalog-services", status_code=201)
+def create_catalog_service(payload: TaxonomyCreate, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    if payload.parent_id is None or db.get(Profession, payload.parent_id) is None:
+        raise HTTPException(status_code=422, detail="برای ثبت خدمت، شغل مربوط را انتخاب کنید.")
+    row = CatalogService(profession_id=payload.parent_id, title=payload.title, slug=payload.slug,
+                         description=payload.description, sort_order=payload.sort_order)
+    db.add(row)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="شناسه انگلیسی این خدمت قبلاً استفاده شده است.")
+    db.refresh(row)
+    return _taxonomy_item(row, "profession_id")
+
+
+@router.patch("/catalog-services/{row_id}")
+def update_catalog_service(row_id: UUID, payload: TaxonomyUpdate, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    row = db.get(CatalogService, row_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="خدمت پیدا نشد.")
+    changes = payload.model_dump(exclude_unset=True)
+    if "parent_id" in changes:
+        parent_id = changes.pop("parent_id")
+        if parent_id is None or db.get(Profession, parent_id) is None:
+            raise HTTPException(status_code=422, detail="خدمت باید به یک شغل متصل باشد.")
+        row.profession_id = parent_id
+    for key, value in changes.items():
+        setattr(row, key, value)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="شناسه انگلیسی تکراری است.")
+    db.refresh(row)
+    return _taxonomy_item(row, "profession_id")
+
+
+@router.delete("/catalog-services/{row_id}", status_code=204)
+def delete_catalog_service(row_id: UUID, db: Session = Depends(get_db), _admin: User = Depends(require_admin)):
+    row = db.get(CatalogService, row_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="خدمت پیدا نشد.")
+    db.delete(row)
+    db.commit()
