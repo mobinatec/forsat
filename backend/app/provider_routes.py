@@ -11,7 +11,7 @@ from app.core import settings
 from app.db import get_db
 from app.models import Category, Order, PortfolioItem, ProviderOnboardingDraft, ProviderProfile, ProviderReview, Quote, Service, User
 from app.schemas import (
-    ProviderAvailabilityUpdate, PortfolioItemUpdate, ProviderProfileCreate, ProviderProfileRead, ProviderReviewCreate, ProviderReviewRead, ServiceCreate, ServiceRead, ServiceStatusUpdate,
+    OrderRead, ProviderAvailabilityUpdate, PortfolioItemUpdate, ProviderProfileCreate, ProviderProfileRead, ProviderReviewCreate, ProviderReviewRead, ServiceCreate, ServiceRead, ServiceStatusUpdate,
 )
 from app.security import get_current_user
 
@@ -525,3 +525,52 @@ def delete_portfolio_item(
     db.delete(item)
     db.commit()
     file_path.unlink(missing_ok=True)
+
+
+@router.get("/providers/me/services")
+def list_my_services(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if provider is None:
+        raise HTTPException(status_code=403, detail="A provider profile is required.")
+    items = db.scalars(select(Service).where(Service.provider_id == provider.id).order_by(Service.created_at.desc())).all()
+    return {"items": [ServiceRead.model_validate(item).model_dump(mode="json") for item in items]}
+
+
+@router.get("/provider/orders/assigned")
+def list_assigned_provider_orders(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if provider is None:
+        raise HTTPException(status_code=403, detail="A provider profile is required.")
+    items = db.scalars(
+        select(Order).where(
+            Order.assigned_provider_id == provider.id,
+            Order.status.in_(["accepted", "in_progress", "completed", "disputed"]),
+        ).order_by(Order.updated_at.desc()).limit(100)
+    ).all()
+    return {"items": [OrderRead.model_validate(item).model_dump(mode="json") for item in items]}
+
+
+@router.get("/providers")
+def list_public_providers(
+    q: str | None = Query(default=None, min_length=2, max_length=100),
+    db: Session = Depends(get_db),
+):
+    filters = [ProviderProfile.is_verified.is_(True), ProviderProfile.is_accepting_orders.is_(True)]
+    query = select(ProviderProfile, User.full_name).join(User, User.id == ProviderProfile.user_id).where(*filters)
+    if q:
+        term = f"%{q.strip()}%"
+        query = query.where(or_(ProviderProfile.headline.ilike(term), ProviderProfile.bio.ilike(term), User.full_name.ilike(term)))
+    rows = db.execute(query.order_by(ProviderProfile.created_at.desc()).limit(100)).all()
+    result = []
+    for profile, full_name in rows:
+        result.append({
+            "id": str(profile.id),
+            "display_name": full_name or "متخصص فرصت",
+            "headline": profile.headline,
+            "bio": profile.bio,
+            "member_since": profile.created_at,
+            "services_count": db.scalar(select(func.count(Service.id)).where(Service.provider_id == profile.id, Service.is_active.is_(True))) or 0,
+            "review_count": db.scalar(select(func.count(ProviderReview.id)).where(ProviderReview.provider_id == profile.id)) or 0,
+            "average_rating": db.scalar(select(func.avg(ProviderReview.rating)).where(ProviderReview.provider_id == profile.id)),
+        })
+    return {"items": result}
