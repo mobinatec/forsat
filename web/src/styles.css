@@ -97,3 +97,13 @@ body{background:#f7faf8;color:#183d35}
 .appModal{border:1px solid #e6efe8;box-shadow:0 30px 100px #071d1750}
 @media(max-width:850px){.heroGrid{min-height:460px}.serviceDiscovery{padding:30px 24px}.serviceGrid{gap:14px}}
 @media(max-width:600px){.heroGrid{min-height:auto}.heroText{padding:40px 0 8px}.hero h1{font-size:36px;line-height:1.5}.heroText p{font-size:13px}.searchbox{height:62px;padding:7px 8px 7px 12px;gap:7px}.searchbox button{padding:11px 14px;font-size:12px}.heroArt{height:225px;margin-top:8px}.orb{width:190px;height:190px}.mainCard{width:235px;right:calc(50% - 117px);top:16px;padding:17px}.floatCard{bottom:0;left:2px;padding:10px 12px;font-size:11px}.serviceDiscovery{margin-top:18px;padding:24px 14px 28px;border-radius:20px}.serviceDiscovery .sectionHead{margin-bottom:18px}.serviceLevelCard{min-height:132px;padding:13px;border-radius:15px}.serviceCatalogCard{min-height:175px}.serviceGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.servicePic{height:92px}.serviceBody{padding:12px}.service h3{font-size:13px}.serviceFoot{display:block}.serviceFoot button{margin-top:10px}.section{padding-top:48px;padding-bottom:52px}.cta h2{font-size:23px}}
+
+
+/* Customer order quote selection */
+.orderQuoteActions{display:grid;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid #e6eee8}
+.quoteOffer{display:grid;gap:8px;padding:14px;border:1px solid #dcebe1;border-radius:14px;background:linear-gradient(145deg,#f7fcf8,#fff)}
+.quoteOffer>b{color:#08795f;font-size:16px}
+.quoteOffer>small{color:#71877c}
+.quoteOffer>p{margin:0;color:#526b60;line-height:1.9;white-space:pre-wrap}
+.quoteOffer .modalPrimary{justify-self:start;min-width:145px}
+.dangerLink{color:#b54747!important}
