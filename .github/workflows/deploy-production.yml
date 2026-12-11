@@ -37,6 +37,8 @@ jobs:
           ADMIN_LOGIN_EMAIL: ${{ secrets.ADMIN_LOGIN_EMAIL }}
           ADMIN_BOOTSTRAP_PASSWORD: ${{ secrets.ADMIN_BOOTSTRAP_PASSWORD }}
           ADMIN_TOTP_ENCRYPTION_KEY: ${{ secrets.ADMIN_TOTP_ENCRYPTION_KEY }}
+          KAVENEGAR_API_KEY: ${{ secrets.KAVENEGAR_API_KEY }}
+          KAVENEGAR_OTP_TEMPLATE: ${{ secrets.KAVENEGAR_OTP_TEMPLATE }}
         run: |
           set -euo pipefail
           : "${SERVER_HOST:?Missing server host secret}"
@@ -60,6 +62,11 @@ jobs:
             echo "::error::POSTGRES_PASSWORD must be at least 24 URL-safe characters (letters, digits, _ or -)."
             exit 1
           fi
+          if [[ -n "$KAVENEGAR_API_KEY" && -z "$KAVENEGAR_OTP_TEMPLATE" ]] || [[ -z "$KAVENEGAR_API_KEY" && -n "$KAVENEGAR_OTP_TEMPLATE" ]]; then
+            echo "::error::KAVENEGAR_API_KEY and KAVENEGAR_OTP_TEMPLATE must either both be configured or both be empty."
+            exit 1
+          fi
+          if [[ -n "$KAVENEGAR_API_KEY" ]]; then echo "Kavenegar OTP configuration: both secrets supplied."; else echo "Kavenegar OTP configuration: disabled."; fi
 
       - name: Prepare SSH and production environment
         shell: bash
@@ -171,6 +178,7 @@ jobs:
           docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml exec -T api python -m scripts.seed_catalog
           FORSAT_SEED_DEMO_DATA=1 docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml exec -T api python -m scripts.seed_demo
           docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml exec -T api python -m scripts.import_geo_units
+          docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml exec -T api python -c 'from app.core import settings; key=bool(settings.kavenegar_api_key); template=bool(settings.kavenegar_otp_template); print("Kavenegar API key: " + ("configured" if key else "missing") + "; OTP template: " + ("configured" if template else "missing")); raise SystemExit(1 if key != template else 0)'
           docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml exec -T api python -m scripts.verify_catalog
           curl --fail --silent http://127.0.0.1:58000/health
           for attempt in $(seq 1 24); do
@@ -223,7 +231,8 @@ jobs:
           set +e
           echo "=== ADMIN LOGIN CONFIGURATION ==="
           if grep -q '^FORSAT_ADMIN_PHONE=.' /opt/forsat/.env.production 2>/dev/null; then echo "Admin phone: configured"; else echo "Admin phone: missing"; fi
-          if grep -q '^KAVENEGAR_API_KEY=.' /opt/forsat/.env.production 2>/dev/null; then echo "SMS gateway: configured"; else echo "SMS gateway: missing"; fi
+          if grep -q '^KAVENEGAR_API_KEY=.' /opt/forsat/.env.production 2>/dev/null; then echo "SMS gateway key: configured"; else echo "SMS gateway key: missing"; fi
+          if grep -q '^KAVENEGAR_OTP_TEMPLATE=.' /opt/forsat/.env.production 2>/dev/null; then echo "SMS OTP template: configured"; else echo "SMS OTP template: missing"; fi
           echo "=== RUNNING WEB / PROXY CONTAINERS ==="
           docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
           echo "=== DOCKER NETWORKS ==="
