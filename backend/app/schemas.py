@@ -21,6 +21,7 @@ class TokenResponse(BaseModel):
 
 class OrderCreate(BaseModel):
     category_id: UUID
+    taxonomy_service_id: UUID | None = None
     service_id: UUID | None = None
     title: str = Field(min_length=4, max_length=180)
     description: str | None = Field(default=None, max_length=10000)
@@ -37,6 +38,7 @@ class OrderRead(BaseModel):
     id: UUID
     customer_id: UUID
     category_id: UUID
+    taxonomy_service_id: UUID | None
     service_id: UUID | None
     request_mode: str
     target_provider_id: UUID | None
