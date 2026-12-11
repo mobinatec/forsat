@@ -54,16 +54,20 @@ PYTHONPATH=. pytest -q
 - برای استقرار چندنمونه‌ای/مقیاس کشوری، `MEDIA_ROOT` را به فضای شیءگرا (S3-compatible) با CDN، اسکن بدافزار، تبدیل تصویر/ویدئو و سیاست نگهداری متصل کنید. volume محلی برای یک نمونهٔ نمایشی/تک‌سرور مناسب است، نه معماری نهایی توزیع‌شده.
 
 
-## Production service catalog
+## Production service catalog and demo directory
 
-The API does not silently create categories or services. On a new deployment, after database migrations, run the idempotent taxonomy seed once from `backend/`:
+After migrations, deployment idempotently seeds the four-level public taxonomy and 40 clearly labelled demo specialist accounts with provider-owned service listings. Every demo specialist's public name ends in «نمونه» and the profile text states that its identity, history, location, and services are synthetic.
+
+The demo seed creates no customer accounts, orders, quotes, reviews, or fake transactions. Demo accounts have no phone number and cannot log in. The operation is safe to rerun and does not overwrite unrelated user accounts.
+
+To run manually from `backend/`:
 
 ```bash
 python -m scripts.seed_catalog
+python -m scripts.seed_demo
 ```
 
-This creates only the public parent categories and subcategories. It does not create demo users, providers, services, sample orders, or fake activity. Providers must publish real services from the specialist panel before customers can request them. The mobile app deliberately does not fall back to fake catalog IDs, because those UUID-backed IDs are rejected by the order API.
-
+The public directory may show these explicitly labelled profiles for demonstration. They must not be presented as real identity-verified professionals.
 
 ## Request lifecycle and dispatch modes
 

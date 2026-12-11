@@ -331,6 +331,7 @@ def get_public_provider_profile(
         "headline": profile.headline,
         "bio": profile.bio,
         "is_verified": profile.is_verified and profile.verification_status == "approved",
+        "is_demo": bool(profile.bio and "صرفاً نمونه نمایشی سامانه فرصت" in profile.bio),
         "verification_status": profile.verification_status,
         "is_accepting_orders": profile.is_accepting_orders,
         "member_since": profile.created_at,
@@ -557,7 +558,10 @@ def list_public_providers(
     q: str | None = Query(default=None, min_length=2, max_length=100),
     db: Session = Depends(get_db),
 ):
-    filters = [ProviderProfile.is_verified.is_(True), ProviderProfile.is_accepting_orders.is_(True)]
+    filters = [
+        (ProviderProfile.is_verified.is_(True) | ProviderProfile.bio.ilike("%صرفاً نمونه نمایشی سامانه فرصت%")),
+        ProviderProfile.is_accepting_orders.is_(True),
+    ]
     query = select(ProviderProfile, User.full_name).join(User, User.id == ProviderProfile.user_id).where(*filters)
     if q:
         term = f"%{q.strip()}%"
@@ -570,6 +574,7 @@ def list_public_providers(
             "display_name": full_name or "متخصص فرصت",
             "headline": profile.headline,
             "bio": profile.bio,
+            "is_demo": bool(profile.bio and "صرفاً نمونه نمایشی سامانه فرصت" in profile.bio),
             "member_since": profile.created_at,
             "services_count": db.scalar(select(func.count(Service.id)).where(Service.provider_id == profile.id, Service.is_active.is_(True))) or 0,
             "review_count": db.scalar(select(func.count(ProviderReview.id)).where(ProviderReview.provider_id == profile.id)) or 0,
