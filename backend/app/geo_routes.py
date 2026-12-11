@@ -37,8 +37,8 @@ class AddressInput(BaseModel):
 
 
 class LiveLocationInput(BaseModel):
-    latitude: float = Field(ge=-90, le=90)
-    longitude: float = Field(ge=-180, le=180)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
     accuracy_meters: float | None = Field(default=None, ge=0, le=10000)
     consent: bool
 
@@ -52,7 +52,7 @@ class ServiceAreaInput(BaseModel):
 
 def _geo_payload(item: GeoUnit) -> dict:
     return {"id": str(item.id), "parent_id": str(item.parent_id) if item.parent_id else None,
-            "unit_type": item.unit_type, "name": item.name, "code": item.code,
+            "unit_type": item.unit_type, "name": item.name, "name_en": item.name_en, "code": item.code,
             "source": item.source, "source_license": item.source_license,
             "centroid_latitude": item.centroid_latitude, "centroid_longitude": item.centroid_longitude}
 
@@ -149,6 +149,8 @@ def update_provider_live_location(payload: LiveLocationInput, db: Session = Depe
         db.query(ProviderLiveLocation).filter(ProviderLiveLocation.provider_id == provider.id).delete()
         db.commit()
         return {"tracking": False, "message": "ردیابی موقعیت متوقف شد."}
+    if payload.latitude is None or payload.longitude is None:
+        raise HTTPException(status_code=422, detail="برای اشتراک موقعیت، مختصات GPS لازم است.")
     item = db.get(ProviderLiveLocation, provider.id)
     if item is None:
         item = ProviderLiveLocation(provider_id=provider.id, latitude=payload.latitude,
