@@ -89,9 +89,11 @@ def list_professions(category_id: UUID | None = None, db: Session = Depends(get_
 
 @app.get("/api/v1/catalog-services", tags=["catalog"])
 def list_catalog_services(profession_id: UUID, db: Session = Depends(get_db)):
-    rows = db.scalars(
-        select(CatalogService).where(CatalogService.profession_id == profession_id, CatalogService.is_active.is_(True))
+    rows = db.execute(
+        select(CatalogService, Profession).join(Profession, Profession.id == CatalogService.profession_id)
+        .where(CatalogService.profession_id == profession_id, CatalogService.is_active.is_(True), Profession.is_active.is_(True))
         .order_by(CatalogService.sort_order, CatalogService.title)
     ).all()
-    return {"items": [{"id": str(x.id), "profession_id": str(x.profession_id), "title": x.title,
-                       "slug": x.slug, "description": x.description} for x in rows]}
+    return {"items": [{"id": str(service.id), "profession_id": str(service.profession_id), "category_id": str(profession.category_id),
+                       "title": service.title, "slug": service.slug, "description": service.description}
+                      for service, profession in rows]}
