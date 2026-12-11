@@ -483,8 +483,8 @@ class _HomeScreenState extends State<HomeScreen> {
       ]);
       // Never substitute demo IDs for real database IDs. Orders created from demo
       // cards are rejected by the UUID-backed API and appear to the customer as lost requests.
-      final loadedCategories = result[0] as List;
-      final loadedServices = result[1] as List;
+      final loadedCategories = result[0];
+      final loadedServices = result[1];
       if (mounted) setState(() { categories = loadedCategories; services = loadedServices; orders = result[2]; });
     } on ApiException catch (e) {
       if (mounted) setState(() => error = e.message);
