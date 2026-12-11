@@ -44,7 +44,7 @@ export default function GeographyPanel({ token, onNotice }: Props) {
   }), [token]);
 
   async function request(path: string, init: RequestInit = {}) {
-    const response = await fetch((import.meta as any).env.VITE_API_BASE_URL || "" + path, {
+    const response = await fetch(((import.meta as any).env.VITE_API_BASE_URL || "") + path, {
       ...init, headers: { ...headers, ...(init.headers || {}) },
     });
     const data = await response.json().catch(() => ({}));
