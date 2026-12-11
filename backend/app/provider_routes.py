@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core import settings
 from app.db import get_db
-from app.models import Category, Order, PortfolioItem, ProviderOnboardingDraft, ProviderProfile, ProviderReview, ProviderLiveLocation, Quote, Service, User
+from app.models import CatalogService, Category, Profession, Order, PortfolioItem, ProviderOnboardingDraft, ProviderProfile, ProviderReview, ProviderLiveLocation, Quote, Service, User
 from app.schemas import (
     OrderRead, ProviderAvailabilityUpdate, PortfolioItemUpdate, ProviderProfileCreate, ProviderProfileRead, ProviderReviewCreate, ProviderReviewRead, ServiceCreate, ServiceRead, ServiceStatusUpdate,
 )
@@ -128,6 +128,15 @@ def submit_provider_onboarding(
         raise HTTPException(status_code=422, detail="عنوان تخصص باید حداقل ۳ نویسه باشد.")
     if len(bio) > 5000:
         raise HTTPException(status_code=422, detail="توضیحات بیش از حد مجاز است.")
+    profession_id_raw = data.get("profession_id")
+    profession = None
+    if profession_id_raw:
+        try:
+            profession = db.get(Profession, UUID(str(profession_id_raw)))
+        except (TypeError, ValueError):
+            profession = None
+        if profession is None or not profession.is_active:
+            raise HTTPException(status_code=422, detail="شغل انتخاب‌شده معتبر یا فعال نیست.")
     national_id = str(data.get("national_id") or "").strip()
     address = str(data.get("address") or "").strip()
     postal_code = str(data.get("postal_code") or "").strip()
@@ -138,7 +147,7 @@ def submit_provider_onboarding(
     full_name = str(data.get("full_name") or "").strip()
     if full_name:
         current_user.full_name = full_name[:160]
-    profile = ProviderProfile(user_id=current_user.id, headline=headline, bio=bio or None, is_accepting_orders=False)
+    profile = ProviderProfile(user_id=current_user.id, profession_id=profession.id if profession else None, headline=headline, bio=bio or None, is_accepting_orders=False)
     current_user.role = "provider"
     draft.status = "submitted"
     draft.current_step = max(draft.current_step, 5)
@@ -161,6 +170,7 @@ def create_provider_profile(
         user_id=current_user.id,
         headline=payload.headline,
         bio=payload.bio,
+        profession_id=payload.profession_id,
     )
     current_user.role = "provider"
     db.add(profile)
@@ -209,6 +219,16 @@ def create_service(
     category = db.get(Category, payload.category_id)
     if category is None or not category.is_active:
         raise HTTPException(status_code=404, detail="Active category not found.")
+    catalog_service = None
+    if payload.catalog_service_id is not None:
+        catalog_service = db.get(CatalogService, payload.catalog_service_id)
+        if catalog_service is None or not catalog_service.is_active:
+            raise HTTPException(status_code=404, detail="خدمت انتخاب‌شده در فهرست فعال نیست.")
+        profession = db.get(Profession, catalog_service.profession_id)
+        if profession is None or not profession.is_active or profession.category_id != category.id:
+            raise HTTPException(status_code=422, detail="خدمت کاتالوگ با دسته‌بندی انتخاب‌شده هم‌خوانی ندارد.")
+        if provider.profession_id != profession.id:
+            raise HTTPException(status_code=422, detail="ابتدا باید شغل متناظر را در پروفایل متخصص انتخاب کنید.")
     if payload.pricing_mode == "quote" and payload.base_price_rial is not None:
         raise HTTPException(status_code=422, detail="Quote-based services cannot set a base price.")
     if payload.pricing_mode != "quote" and payload.base_price_rial is None:
@@ -216,6 +236,7 @@ def create_service(
     service = Service(
         provider_id=provider.id,
         category_id=category.id,
+        catalog_service_id=catalog_service.id if catalog_service else None,
         title=payload.title,
         description=payload.description,
         pricing_mode=payload.pricing_mode,
