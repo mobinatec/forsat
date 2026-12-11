@@ -9,33 +9,43 @@ branch_labels = None
 depends_on = None
 
 
+def _ensure_link(table: str, column: str, target: str, constraint: str, index: str) -> None:
+    bind = op.get_bind()
+    inspector = sa.inspect(bind)
+    columns = {item["name"] for item in inspector.get_columns(table)}
+    if column not in columns:
+        op.add_column(table, sa.Column(column, postgresql.UUID(as_uuid=True), nullable=True))
+
+    inspector = sa.inspect(bind)
+    foreign_keys = inspector.get_foreign_keys(table)
+    exists = any(
+        fk.get("referred_table") == target
+        and fk.get("constrained_columns") == [column]
+        for fk in foreign_keys
+    )
+    if not exists:
+        op.create_foreign_key(
+            constraint, table, target, [column], ["id"], ondelete="SET NULL"
+        )
+
+    indexes = {item["name"] for item in sa.inspect(bind).get_indexes(table)}
+    if index not in indexes:
+        op.create_index(index, table, [column])
+
+
 def upgrade() -> None:
-    op.add_column(
-        "provider_profiles",
-        sa.Column("profession_id", postgresql.UUID(as_uuid=True), nullable=True),
-    )
-    op.create_foreign_key(
+    _ensure_link(
+        "provider_profiles", "profession_id", "professions",
         "fk_provider_profiles_profession_id_professions",
-        "provider_profiles", "professions", ["profession_id"], ["id"],
-        ondelete="SET NULL",
+        "ix_provider_profiles_profession_id",
     )
-    op.create_index("ix_provider_profiles_profession_id", "provider_profiles", ["profession_id"])
-    op.add_column(
-        "services",
-        sa.Column("catalog_service_id", postgresql.UUID(as_uuid=True), nullable=True),
-    )
-    op.create_foreign_key(
+    _ensure_link(
+        "services", "catalog_service_id", "catalog_services",
         "fk_services_catalog_service_id_catalog_services",
-        "services", "catalog_services", ["catalog_service_id"], ["id"],
-        ondelete="SET NULL",
+        "ix_services_catalog_service_id",
     )
-    op.create_index("ix_services_catalog_service_id", "services", ["catalog_service_id"])
 
 
 def downgrade() -> None:
-    op.drop_index("ix_services_catalog_service_id", table_name="services")
-    op.drop_constraint("fk_services_catalog_service_id_catalog_services", "services", type_="foreignkey")
-    op.drop_column("services", "catalog_service_id")
-    op.drop_index("ix_provider_profiles_profession_id", table_name="provider_profiles")
-    op.drop_constraint("fk_provider_profiles_profession_id_professions", "provider_profiles", type_="foreignkey")
-    op.drop_column("provider_profiles", "profession_id")
+    # Preserve provider taxonomy selections on rollback; schema removal is manual.
+    pass
