@@ -174,7 +174,6 @@ def create_provider_profile(
         profession_id=profession.id if profession else None,
         headline=payload.headline,
         bio=payload.bio,
-        profession_id=payload.profession_id,
     )
     current_user.role = "provider"
     db.add(profile)
