@@ -16,6 +16,7 @@ def upgrade() -> None:
         sa.Column("parent_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("geo_units.id", ondelete="RESTRICT"), nullable=True),
         sa.Column("unit_type", sa.String(32), nullable=False),
         sa.Column("name", sa.String(180), nullable=False),
+        sa.Column("name_en", sa.String(180), nullable=True),
         sa.Column("normalized_name", sa.String(180), nullable=False),
         sa.Column("code", sa.String(80), nullable=True),
         sa.Column("source", sa.String(120), nullable=False),
@@ -29,7 +30,7 @@ def upgrade() -> None:
     op.create_index("ix_geo_units_parent_id", "geo_units", ["parent_id"])
     op.create_index("ix_geo_units_unit_type", "geo_units", ["unit_type"])
     op.create_index("ix_geo_units_normalized_name", "geo_units", ["normalized_name"])
-    op.create_index("ix_geo_units_code", "geo_units", ["code"])
+    op.create_index("ix_geo_units_code", "geo_units", ["code"], unique=True)
 
     op.execute("""
         CREATE TABLE geo_unit_boundaries (
