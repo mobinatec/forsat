@@ -154,8 +154,9 @@ def admin_delete_category(
         raise HTTPException(status_code=404, detail="Category not found.")
     has_children = db.scalar(select(Category.id).where(Category.parent_id == category.id).limit(1))
     has_services = db.scalar(select(Service.id).where(Service.category_id == category.id).limit(1))
+    has_professions = db.scalar(select(Profession.id).where(Profession.category_id == category.id).limit(1))
     has_orders = db.scalar(select(Order.id).where(Order.category_id == category.id).limit(1))
-    if has_children or has_services or has_orders:
+    if has_children or has_services or has_professions or has_orders:
         raise HTTPException(
             status_code=409,
             detail="Category is in use by child categories, services, or orders; move those records first.",
@@ -550,6 +551,8 @@ def delete_profession(row_id: UUID, db: Session = Depends(get_db), _admin: User 
         raise HTTPException(status_code=404, detail="شغل پیدا نشد.")
     if db.scalar(select(CatalogService.id).where(CatalogService.profession_id == row.id).limit(1)):
         raise HTTPException(status_code=409, detail="ابتدا خدمات وابسته را منتقل یا حذف کنید.")
+    if db.scalar(select(Order.id).where(Order.taxonomy_service_id == row.id).limit(1)):
+        raise HTTPException(status_code=409, detail="این خدمت در سفارش‌های ثبت‌شده استفاده شده و قابل حذف نیست.")
     db.delete(row)
     db.commit()
 
