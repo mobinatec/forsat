@@ -343,7 +343,7 @@ def test_service_catalog_filters_and_paginates(client, db_session, provider, cat
         ),
     ])
     db_session.commit()
-    response = client.get("/api/v1/services", params={"q": "تعمیر", "page": 1, "page_size": 5})
+    response = client.get("/api/v1/services", params={"q": "کولر", "page": 1, "page_size": 5})
     assert response.status_code == 200
     assert response.json()["total"] == 1
     assert response.json()["items"][0]["title"] == "تعمیر کولر"
