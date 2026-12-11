@@ -2,7 +2,7 @@
 
 This script creates synthetic provider accounts and provider-owned services only.
 It never creates customers, orders, quotes, reviews, credentials, or real activity.
-All public demo names end in «نمونه» and bios clearly identify the profiles as demos.
+All public demo names end in «نمونه» and bios clearly identify the profiles as demos. Demo accounts have no phone number and cannot log in.
 
 The script is idempotent and is also called by the production taxonomy bootstrap.
 """
@@ -46,13 +46,13 @@ def seed_demo_providers():
         created_providers = 0
         created_services = 0
         for index in range(40):
-            phone = f"+989990000{index + 1:03d}"
+            
             city, longitude, latitude = CITIES[index % len(CITIES)]
-            name = f"{NAMES[index % len(NAMES)]} نمونه"
+            name = f"{NAMES[index % len(NAMES)]} {index + 1:02d} نمونه"
             primary_category = categories[(index * 3) % len(categories)]
-            user = db.scalar(select(User).where(User.phone == phone))
+            user = db.scalar(select(User).where(User.full_name == name, User.role == "provider", User.phone.is_(None)))
             if user is None:
-                user = User(phone=phone, full_name=name, role="provider", is_active=True)
+                user = User(phone=None, full_name=name, role="provider", is_active=True)
                 db.add(user)
                 db.flush()
             else:
