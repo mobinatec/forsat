@@ -3,8 +3,8 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-revision = "0013_location_intelligence"
-down_revision = "0012_order_taxonomy_service"
+revision = "0015_location_intelligence"
+down_revision = "0014_platform_operations"
 branch_labels = None
 depends_on = None
 
