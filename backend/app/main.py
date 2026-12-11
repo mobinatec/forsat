@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.admin_routes import router as admin_router
 from app.admin_auth import router as admin_auth_router
+from app.admin_operations import router as admin_operations_router
 from app.auth import router as auth_router
 from app.core import settings
 from app.db import get_db
