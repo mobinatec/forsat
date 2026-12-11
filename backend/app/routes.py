@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Category, Order, ProviderProfile, Quote, Service, User
+from app.models import CatalogService, Profession, Category, Order, ProviderProfile, Quote, Service, User
 from app.schemas import OrderCreate, OrderRead, QuoteCreate, QuoteRead
 from app.security import get_current_user
 
@@ -27,6 +27,14 @@ def create_order(
         service = db.get(Service, payload.service_id)
         if service is None or not service.is_active or service.category_id != payload.category_id:
             raise HTTPException(status_code=404, detail="Active service not found in this category.")
+    taxonomy_service = None
+    if payload.taxonomy_service_id is not None:
+        taxonomy_service = db.get(CatalogService, payload.taxonomy_service_id)
+        if taxonomy_service is None or not taxonomy_service.is_active:
+            raise HTTPException(status_code=404, detail="خدمت انتخاب‌شده در فهرست فعال نیست.")
+        profession = db.get(Profession, taxonomy_service.profession_id)
+        if profession is None or not profession.is_active or profession.category_id != category.id:
+            raise HTTPException(status_code=422, detail="خدمت انتخاب‌شده با دسته‌بندی درخواست هم‌خوانی ندارد.")
     if payload.target_provider_id is not None and (service is None or service.provider_id != payload.target_provider_id):
         raise HTTPException(status_code=422, detail="Selected specialist does not own this service.")
     if payload.request_mode == "selected" and payload.target_provider_id is None:
@@ -45,6 +53,7 @@ def create_order(
         customer_id=current_user.id,
         category_id=payload.category_id,
         service_id=payload.service_id,
+        taxonomy_service_id=payload.taxonomy_service_id,
         request_mode=payload.request_mode,
         target_provider_id=payload.target_provider_id,
         location_latitude=payload.location_latitude,
