@@ -81,6 +81,7 @@ class QuoteRead(BaseModel):
 
 
 class ProviderProfileCreate(BaseModel):
+    profession_id: UUID | None = None
     headline: str = Field(min_length=3, max_length=180)
     bio: str | None = Field(default=None, max_length=5000)
 
@@ -90,6 +91,7 @@ class ProviderProfileRead(BaseModel):
 
     id: UUID
     user_id: UUID
+    profession_id: UUID | None
     headline: str | None
     bio: str | None
     is_verified: bool
@@ -99,6 +101,7 @@ class ProviderProfileRead(BaseModel):
 
 class ServiceCreate(BaseModel):
     category_id: UUID
+    catalog_service_id: UUID | None = None
     title: str = Field(min_length=3, max_length=180)
     description: str | None = Field(default=None, max_length=10000)
     pricing_mode: str = Field(pattern=r"^(fixed|quote|hourly|project)$")
@@ -111,6 +114,7 @@ class ServiceRead(BaseModel):
     id: UUID
     provider_id: UUID
     category_id: UUID
+    catalog_service_id: UUID | None
     title: str
     description: str | None
     pricing_mode: str
