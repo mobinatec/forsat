@@ -1,6 +1,7 @@
 from fastapi import Depends, FastAPI
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
+from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -56,7 +57,7 @@ app.mount("/media", StaticFiles(directory=str(_media_root)), name="media")
 
 
 @app.get("/api/v1/professions", tags=["catalog"])
-def list_professions(category_id: str, db: Session = Depends(get_db)):
+def list_professions(category_id: UUID, db: Session = Depends(get_db)):
     rows = db.scalars(
         select(Profession).where(Profession.category_id == category_id, Profession.is_active.is_(True))
         .order_by(Profession.sort_order, Profession.title)
@@ -66,7 +67,7 @@ def list_professions(category_id: str, db: Session = Depends(get_db)):
 
 
 @app.get("/api/v1/catalog-services", tags=["catalog"])
-def list_catalog_services(profession_id: str, db: Session = Depends(get_db)):
+def list_catalog_services(profession_id: UUID, db: Session = Depends(get_db)):
     rows = db.scalars(
         select(CatalogService).where(CatalogService.profession_id == profession_id, CatalogService.is_active.is_(True))
         .order_by(CatalogService.sort_order, CatalogService.title)
