@@ -6,6 +6,11 @@ on:
     paths:
       - "mobile/**"
       - ".github/workflows/android-apk.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 
 permissions:
@@ -35,6 +40,12 @@ jobs:
       - name: Install dependencies
         working-directory: mobile
         run: flutter pub get
+      - name: Analyze Dart and Flutter code
+        working-directory: mobile
+        run: flutter analyze --no-fatal-infos
+      - name: Run Flutter tests
+        working-directory: mobile
+        run: flutter test
       - name: Build release APK
         working-directory: mobile
         run: flutter build apk --release --dart-define=API_BASE_URL=https://forsat.mobinatec.ir
