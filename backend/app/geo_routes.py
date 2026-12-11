@@ -55,6 +55,7 @@ def _geo_payload(item: GeoUnit) -> dict:
     return {"id": str(item.id), "parent_id": str(item.parent_id) if item.parent_id else None,
             "unit_type": item.unit_type, "name": item.name, "name_en": item.name_en, "code": item.code,
             "source": item.source, "source_license": item.source_license,
+            "normalized_name": item.normalized_name, "sort_order": item.sort_order,
             "centroid_latitude": item.centroid_latitude, "centroid_longitude": item.centroid_longitude}
 
 
