@@ -58,13 +58,13 @@ PYTHONPATH=. pytest -q
 
 After migrations, deployment idempotently seeds the four-level public taxonomy and 40 clearly labelled demo specialist accounts with provider-owned service listings. Every demo specialist's public name ends in «نمونه» and the profile text states that its identity, history, location, and services are synthetic.
 
-The demo seed creates no customer accounts, orders, quotes, reviews, or fake transactions. Its synthetic phone range is reserved for demo records and is not intended for login. The operation is safe to rerun and does not overwrite unrelated user accounts.
+The demo seed creates no customer accounts, orders, quotes, reviews, or fake transactions. Demo accounts have no phone number and cannot log in. The operation is safe to rerun and does not overwrite unrelated user accounts.
 
 To run manually from `backend/`:
 
 ```bash
 python -m scripts.seed_catalog
-FORSAT_SEED_DEMO_DATA=1 python -m scripts.seed_demo
+python -m scripts.seed_demo
 ```
 
 The public directory may show these explicitly labelled profiles for demonstration. They must not be presented as real identity-verified professionals.
