@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core import settings
 from app.db import get_db
-from app.models import Category, Order, PortfolioItem, ProviderOnboardingDraft, ProviderProfile, ProviderReview, Quote, Service, User
+from app.models import Category, Order, PortfolioItem, ProviderOnboardingDraft, ProviderProfile, ProviderReview, ProviderLiveLocation, Quote, Service, User
 from app.schemas import (
     OrderRead, ProviderAvailabilityUpdate, PortfolioItemUpdate, ProviderProfileCreate, ProviderProfileRead, ProviderReviewCreate, ProviderReviewRead, ServiceCreate, ServiceRead, ServiceStatusUpdate,
 )
@@ -190,6 +190,8 @@ def update_provider_availability(
     if profile is None:
         raise HTTPException(status_code=404, detail="Provider profile not found.")
     profile.is_accepting_orders = payload.is_accepting_orders
+    if not payload.is_accepting_orders:
+        db.query(ProviderLiveLocation).filter(ProviderLiveLocation.provider_id == profile.id).delete()
     db.commit()
     db.refresh(profile)
     return profile
