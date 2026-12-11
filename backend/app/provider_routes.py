@@ -1,19 +1,151 @@
 from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core import settings
 from app.db import get_db
-from app.models import Category, Order, PortfolioItem, ProviderProfile, ProviderReview, Quote, Service, User
+from app.models import Category, Order, PortfolioItem, ProviderOnboardingDraft, ProviderProfile, ProviderReview, Quote, Service, User
 from app.schemas import (
     ProviderAvailabilityUpdate, PortfolioItemUpdate, ProviderProfileCreate, ProviderProfileRead, ProviderReviewCreate, ProviderReviewRead, ServiceCreate, ServiceRead, ServiceStatusUpdate,
 )
 from app.security import get_current_user
 
 router = APIRouter(prefix="/api/v1", tags=["providers-and-services"])
+
+
+class ProviderOnboardingSave(BaseModel):
+    current_step: int = Field(ge=0, le=5)
+    data: dict[str, Any] = Field(default_factory=dict)
+
+
+def _onboarding_payload(draft: ProviderOnboardingDraft | None) -> dict:
+    if draft is None:
+        return {"current_step": 0, "data": {}, "status": "draft"}
+    return {
+        "current_step": draft.current_step,
+        "data": draft.data or {},
+        "status": draft.status,
+        "updated_at": draft.updated_at,
+    }
+
+
+@router.get("/providers/me/onboarding")
+def get_provider_onboarding(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    draft = db.scalar(select(ProviderOnboardingDraft).where(ProviderOnboardingDraft.user_id == current_user.id))
+    return _onboarding_payload(draft)
+
+
+@router.put("/providers/me/onboarding")
+def save_provider_onboarding(
+    payload: ProviderOnboardingSave,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    draft = db.scalar(select(ProviderOnboardingDraft).where(ProviderOnboardingDraft.user_id == current_user.id).with_for_update())
+    if draft is not None and draft.status == "submitted":
+        raise HTTPException(status_code=409, detail="درخواست همکاری شما قبلاً ثبت شده است.")
+    if draft is None:
+        draft = ProviderOnboardingDraft(user_id=current_user.id, current_step=payload.current_step, data=payload.data)
+        db.add(draft)
+    else:
+        draft.current_step = payload.current_step
+        draft.data = {**(draft.data or {}), **payload.data}
+    db.commit()
+    db.refresh(draft)
+    return _onboarding_payload(draft)
+
+
+_MAX_ONBOARDING_DOCUMENT_BYTES = 8 * 1024 * 1024
+
+
+@router.post("/providers/me/onboarding/document")
+async def upload_provider_onboarding_document(
+    kind: str = Form(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if kind not in {"national_id", "selfie"}:
+        raise HTTPException(status_code=422, detail="نوع مدرک پشتیبانی نمی‌شود.")
+    content = await file.read(_MAX_ONBOARDING_DOCUMENT_BYTES + 1)
+    if not content or len(content) > _MAX_ONBOARDING_DOCUMENT_BYTES:
+        raise HTTPException(status_code=413, detail="حجم فایل باید کمتر از ۸ مگابایت باشد.")
+    if content.startswith(bytes([255, 216, 255])):
+        extension = ".jpg"
+    elif content.startswith(bytes([137, 80, 78, 71, 13, 10, 26, 10])):
+        extension = ".png"
+    elif len(content) >= 12 and content.startswith(b"RIFF") and content[8:12] == b"WEBP":
+        extension = ".webp"
+    else:
+        raise HTTPException(status_code=415, detail="فقط تصویر JPEG، PNG یا WebP پذیرفته می‌شود.")
+    draft = db.scalar(select(ProviderOnboardingDraft).where(
+        ProviderOnboardingDraft.user_id == current_user.id
+    ).with_for_update())
+    if draft is None:
+        draft = ProviderOnboardingDraft(user_id=current_user.id, current_step=0, data={})
+        db.add(draft)
+        db.flush()
+    if draft.status == "submitted":
+        raise HTTPException(status_code=409, detail="درخواست شما قبلاً ثبت شده است.")
+    private_root = Path(settings.media_root).parent / "private_onboarding"
+    private_root.mkdir(parents=True, exist_ok=True)
+    file_name = f"{uuid4().hex}{extension}"
+    (private_root / file_name).write_bytes(content)
+    data = dict(draft.data or {})
+    documents = dict(data.get("documents") or {})
+    documents[kind] = file_name
+    data["documents"] = documents
+    draft.data = data
+    db.commit()
+    return {"uploaded": True, "kind": kind}
+
+
+@router.post("/providers/me/onboarding/submit", status_code=status.HTTP_201_CREATED)
+def submit_provider_onboarding(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    draft = db.scalar(select(ProviderOnboardingDraft).where(ProviderOnboardingDraft.user_id == current_user.id).with_for_update())
+    if draft is None:
+        raise HTTPException(status_code=404, detail="پیش‌نویس درخواست همکاری پیدا نشد.")
+    if draft.status == "submitted":
+        raise HTTPException(status_code=409, detail="درخواست همکاری شما قبلاً ثبت شده است.")
+    existing = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="پروفایل متخصص برای این حساب قبلاً ثبت شده است.")
+    data = draft.data or {}
+    headline = str(data.get("headline") or "").strip()
+    bio = str(data.get("bio") or "").strip()
+    if len(headline) < 3:
+        raise HTTPException(status_code=422, detail="عنوان تخصص باید حداقل ۳ نویسه باشد.")
+    if len(bio) > 5000:
+        raise HTTPException(status_code=422, detail="توضیحات بیش از حد مجاز است.")
+    national_id = str(data.get("national_id") or "").strip()
+    address = str(data.get("address") or "").strip()
+    postal_code = str(data.get("postal_code") or "").strip()
+    if not national_id.isdigit() or len(national_id) != 10:
+        raise HTTPException(status_code=422, detail="کد ملی باید ۱۰ رقم باشد.")
+    if len(address) < 8 or not postal_code.isdigit() or len(postal_code) != 10:
+        raise HTTPException(status_code=422, detail="نشانی و کد پستی معتبر الزامی است.")
+    full_name = str(data.get("full_name") or "").strip()
+    if full_name:
+        current_user.full_name = full_name[:160]
+    profile = ProviderProfile(user_id=current_user.id, headline=headline, bio=bio or None, is_accepting_orders=False)
+    current_user.role = "provider"
+    draft.status = "submitted"
+    draft.current_step = max(draft.current_step, 5)
+    db.add(profile)
+    db.commit()
+    db.refresh(profile)
+    return {"status": "submitted", "provider_profile": ProviderProfileRead.model_validate(profile).model_dump(mode="json")}
 
 
 @router.post("/providers/me", response_model=ProviderProfileRead, status_code=status.HTTP_201_CREATED)
