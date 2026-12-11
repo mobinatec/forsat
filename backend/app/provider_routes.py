@@ -614,7 +614,7 @@ def list_assigned_provider_orders(db: Session = Depends(get_db), current_user: U
 
 @router.get("/providers")
 def list_public_providers(
-    q: str | None = Query(default=None, min_length=2, max_length=100),
+    q: str | None = Query(default=None, min_length=1, max_length=100),
     db: Session = Depends(get_db),
 ):
     filters = [
