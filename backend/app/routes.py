@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from math import asin, cos, radians, sin, sqrt
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -6,11 +7,55 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import CatalogService, Profession, Category, GeoUnit, Order, ProviderProfile, Quote, Service, User
+from app.models import CatalogService, Profession, Category, GeoUnit, Order, ProviderProfile, ProviderServiceArea, Quote, Service, User
 from app.schemas import OrderCreate, OrderRead, QuoteCreate, QuoteRead
 from app.security import get_current_user
 
+
 router = APIRouter(prefix="/api/v1", tags=["orders"])
+
+
+def _provider_covers_order(db: Session, provider: ProviderProfile, order: Order) -> bool:
+    """Apply configured coverage areas; providers without areas retain legacy nationwide eligibility."""
+    areas = db.scalars(
+        select(ProviderServiceArea).where(
+            ProviderServiceArea.provider_id == provider.id,
+            ProviderServiceArea.is_active.is_(True),
+        )
+    ).all()
+    if not areas:
+        return True
+
+    for area in areas:
+        if (
+            area.radius_meters is not None
+            and area.center_latitude is not None
+            and area.center_longitude is not None
+            and order.location_latitude is not None
+            and order.location_longitude is not None
+        ):
+            lat1, lon1, lat2, lon2 = map(
+                radians,
+                (area.center_latitude, area.center_longitude,
+                 order.location_latitude, order.location_longitude),
+            )
+            dlat, dlon = lat2 - lat1, lon2 - lon1
+            haversine = sin(dlat / 2) ** 2 + cos(lat1) * cos(lat2) * sin(dlon / 2) ** 2
+            distance_meters = 6_371_000 * 2 * asin(sqrt(min(1.0, haversine)))
+            if distance_meters <= area.radius_meters:
+                return True
+
+        if area.geo_unit_id is not None and order.location_geo_unit_id is not None:
+            current_id = order.location_geo_unit_id
+            visited = set()
+            while current_id is not None and current_id not in visited:
+                if current_id == area.geo_unit_id:
+                    return True
+                visited.add(current_id)
+                unit = db.get(GeoUnit, current_id)
+                current_id = unit.parent_id if unit is not None else None
+
+    return False
 
 
 @router.post("/orders", response_model=OrderRead, status_code=status.HTTP_201_CREATED)
@@ -111,6 +156,8 @@ def list_incoming_provider_orders(db: Session = Depends(get_db), current_user: U
             | ((Order.request_mode.in_(["selected", "scheduled"])) & (Order.target_provider_id == provider.id))
         ).order_by(Order.created_at.asc()).limit(100)
     ).all()
+    # Configured coverage areas restrict matching; providers without areas keep legacy eligibility.
+    orders = [order for order in orders if _provider_covers_order(db, provider, order)]
     # Do not expose a customer's exact address or GPS to every eligible provider.
     # Precise location is returned only by the assigned-orders endpoint.
     result = []
@@ -147,6 +194,8 @@ def accept_immediate_order(order_id: UUID, db: Session = Depends(get_db), curren
     ).limit(1))
     if has_matching_service is None:
         raise HTTPException(status_code=403, detail="You do not offer an active service in this category.")
+    if not _provider_covers_order(db, provider, order):
+        raise HTTPException(status_code=403, detail="This request is outside your service area.")
     order.assigned_provider_id = provider.id
     # The specialist is assigned, but the customer has not approved the final price yet.
     # Keep the order open until the provider submits a quote and the customer accepts it.
@@ -184,6 +233,8 @@ def create_quote(
     ).limit(1))
     if matching_service is None:
         raise HTTPException(status_code=403, detail="You do not offer an active service in this category.")
+    if not _provider_covers_order(db, provider, order):
+        raise HTTPException(status_code=403, detail="This request is outside your service area.")
     if order.status not in {"open", "quoted"}:
         raise HTTPException(status_code=409, detail="This order is not accepting quotes.")
     if order.request_mode == "immediate" and order.assigned_provider_id != provider.id:
