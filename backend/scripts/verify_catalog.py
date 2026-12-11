@@ -70,7 +70,7 @@ def main() -> None:
     print(f"PUBLIC TAXONOMY API COUNTS categories={api_counts[0]} professions_sample={api_counts[1]} services_sample={api_counts[2]}", flush=True)
     if not all(api_counts):
         raise SystemExit("Public taxonomy API returned an empty category, profession, or service list.")
-    providers_api = api_items("/api/v1/providers")
+    providers_api = api_items("/api/v1/providers?" + urlencode({"q": "نمونه"}))
     demo_api_count = sum(1 for item in providers_api if item.get("is_demo") is True)
     print(f"PUBLIC DEMO PROVIDER API COUNT providers={demo_api_count}", flush=True)
     if demo_api_count < 40:
