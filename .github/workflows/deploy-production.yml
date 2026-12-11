@@ -149,9 +149,9 @@ jobs:
           mv .env.production.tmp .env.production
           docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml config --quiet
           docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml up --pull never -d --build
-# Ensure the web container actually loads the freshly built Nginx proxy config.
-docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml up --pull never -d --no-deps --force-recreate web
-docker exec forsat-prod-web-1 nginx -t
+          # Ensure the web container actually loads the freshly built Nginx proxy config.
+          docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml up --pull never -d --no-deps --force-recreate web
+          docker exec forsat-prod-web-1 nginx -t
           for attempt in $(seq 1 36); do
             if curl --fail --silent http://127.0.0.1:58000/health >/dev/null; then
               break
