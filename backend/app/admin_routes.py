@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
 from app.db import get_db
-from app.models import Category, Order, ProviderProfile, User
+from app.models import Category, Order, ProviderProfile, User, Service, Quote, ProviderReview, PortfolioItem
 from app.schemas import AdminProviderReviewUpdate
 from app.security import get_current_user
 
@@ -103,6 +103,121 @@ def admin_update_category(
         raise HTTPException(status_code=409, detail="Category slug already exists.")
     db.refresh(category)
     return _category_dict(category)
+
+
+
+
+class AdminProviderCreate(BaseModel):
+    user_id: UUID
+    headline: str = Field(min_length=3, max_length=180)
+    bio: str | None = Field(default=None, max_length=5000)
+
+
+class AdminProviderUpdate(BaseModel):
+    headline: str | None = Field(default=None, min_length=3, max_length=180)
+    bio: str | None = Field(default=None, max_length=5000)
+
+
+def _provider_dict(profile: ProviderProfile, phone: str | None) -> dict:
+    return {
+        "id": str(profile.id),
+        "user_id": str(profile.user_id),
+        "phone": phone,
+        "headline": profile.headline,
+        "bio": profile.bio,
+        "verification_status": profile.verification_status,
+        "is_verified": profile.is_verified,
+        "is_accepting_orders": profile.is_accepting_orders,
+        "created_at": profile.created_at,
+    }
+
+
+@router.delete("/categories/{category_id}", status_code=204)
+def admin_delete_category(
+    category_id: UUID,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
+    category = db.get(Category, category_id)
+    if category is None:
+        raise HTTPException(status_code=404, detail="Category not found.")
+    has_children = db.scalar(select(Category.id).where(Category.parent_id == category.id).limit(1))
+    has_services = db.scalar(select(Service.id).where(Service.category_id == category.id).limit(1))
+    has_orders = db.scalar(select(Order.id).where(Order.category_id == category.id).limit(1))
+    if has_children or has_services or has_orders:
+        raise HTTPException(
+            status_code=409,
+            detail="Category is in use by child categories, services, or orders; move those records first.",
+        )
+    db.delete(category)
+    db.commit()
+
+
+@router.post("/providers", status_code=201)
+def admin_create_provider(
+    payload: AdminProviderCreate,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
+    user = db.get(User, payload.user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="Provider user not found.")
+    if user.role != "provider":
+        raise HTTPException(status_code=409, detail="Selected user is not registered as a provider.")
+    existing = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == user.id))
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="Provider profile already exists.")
+    profile = ProviderProfile(user_id=user.id, headline=payload.headline, bio=payload.bio)
+    db.add(profile)
+    db.commit()
+    db.refresh(profile)
+    return _provider_dict(profile, user.phone)
+
+
+@router.patch("/providers/{provider_id}")
+def admin_update_provider(
+    provider_id: UUID,
+    payload: AdminProviderUpdate,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
+    profile = db.get(ProviderProfile, provider_id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Provider profile not found.")
+    changes = payload.model_dump(exclude_unset=True)
+    for field, value in changes.items():
+        setattr(profile, field, value)
+    db.commit()
+    db.refresh(profile)
+    user = db.get(User, profile.user_id)
+    return _provider_dict(profile, user.phone if user else None)
+
+
+@router.delete("/providers/{provider_id}", status_code=204)
+def admin_delete_provider(
+    provider_id: UUID,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
+    profile = db.get(ProviderProfile, provider_id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Provider profile not found.")
+    references = [
+        db.scalar(select(Service.id).where(Service.provider_id == profile.id).limit(1)),
+        db.scalar(select(Quote.id).where(Quote.provider_id == profile.id).limit(1)),
+        db.scalar(select(ProviderReview.id).where(ProviderReview.provider_id == profile.id).limit(1)),
+        db.scalar(select(PortfolioItem.id).where(PortfolioItem.provider_id == profile.id).limit(1)),
+        db.scalar(select(Order.id).where(
+            (Order.target_provider_id == profile.id) | (Order.assigned_provider_id == profile.id)
+        ).limit(1)),
+    ]
+    if any(references):
+        raise HTTPException(
+            status_code=409,
+            detail="Provider has related services, quotes, reviews, portfolio items, or orders; delete or reassign them first.",
+        )
+    db.delete(profile)
+    db.commit()
 
 
 @router.get("/customers")
