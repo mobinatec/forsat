@@ -755,8 +755,8 @@ def test_provider_cannot_link_service_from_another_profession(client, db_session
     assert response.status_code == 422
 
 
-def test_provider_onboarding_persists_selected_profession(client, db_session, provider):
-    provider_user, _ = provider
+def test_provider_onboarding_persists_selected_profession(client, db_session):
+    provider_user = make_user(db_session, "+989120000088")
     category = models.Category(title="تأسیسات", slug="plumbing")
     db_session.add(category)
     db_session.commit()
