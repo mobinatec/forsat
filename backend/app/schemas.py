@@ -30,6 +30,9 @@ class OrderCreate(BaseModel):
     target_provider_id: UUID | None = None
     location_latitude: float | None = Field(default=None, ge=-90, le=90)
     location_longitude: float | None = Field(default=None, ge=-180, le=180)
+    location_geo_unit_id: UUID | None = None
+    location_address: str | None = Field(default=None, max_length=1000)
+    location_postal_code: str | None = Field(default=None, pattern=r"^\d{10}$")
 
 
 class OrderRead(BaseModel):
@@ -45,6 +48,9 @@ class OrderRead(BaseModel):
     assigned_provider_id: UUID | None
     location_latitude: float | None
     location_longitude: float | None
+    location_geo_unit_id: UUID | None
+    location_address: str | None
+    location_postal_code: str | None
     title: str
     description: str | None
     status: str

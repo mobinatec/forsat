@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
-    BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Integer,
+    BigInteger, Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer,
     JSON, String, Text, func,
 )
 from sqlalchemy.dialects.postgresql import UUID
@@ -152,6 +152,9 @@ class Order(Base):
     assigned_provider_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("provider_profiles.id"), nullable=True, index=True)
     location_latitude: Mapped[float | None] = mapped_column(nullable=True)
     location_longitude: Mapped[float | None] = mapped_column(nullable=True)
+    location_geo_unit_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey('geo_units.id'), nullable=True)
+    location_address: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    location_postal_code: Mapped[str | None] = mapped_column(String(10), nullable=True)
     title: Mapped[str] = mapped_column(String(180), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(24), default="open", nullable=False)
@@ -238,3 +241,62 @@ class AdminLoginAttempt(Base):
     failed_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class GeoUnit(Base):
+    __tablename__ = "geo_units"
+    __table_args__ = (
+        CheckConstraint("unit_type IN ('country','province','county','district','city','village','tehran_region','tehran_neighborhood')", name="ck_geo_units_type"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("geo_units.id", ondelete="RESTRICT"), nullable=True, index=True)
+    unit_type: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(180), nullable=False)
+    name_en: Mapped[str | None] = mapped_column(String(180), nullable=True)
+    normalized_name: Mapped[str] = mapped_column(String(180), nullable=False, index=True)
+    code: Mapped[str | None] = mapped_column(String(80), nullable=True, unique=True, index=True)
+    source: Mapped[str] = mapped_column(String(120), nullable=False)
+    source_license: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    centroid_latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    centroid_longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
+class UserAddress(Base):
+    __tablename__ = "user_addresses"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    geo_unit_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("geo_units.id", ondelete="SET NULL"), nullable=True)
+    title: Mapped[str] = mapped_column(String(80), nullable=False)
+    address_line: Mapped[str] = mapped_column(Text, nullable=False)
+    postal_code: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ProviderServiceArea(Base):
+    __tablename__ = "provider_service_areas"
+    __table_args__ = (
+        CheckConstraint("radius_meters IS NULL OR (radius_meters >= 100 AND radius_meters <= 200000)", name="ck_provider_area_radius"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    provider_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("provider_profiles.id", ondelete="CASCADE"), index=True, nullable=False)
+    geo_unit_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("geo_units.id", ondelete="CASCADE"), nullable=True)
+    radius_meters: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    center_latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    center_longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
+class ProviderLiveLocation(Base):
+    __tablename__ = "provider_live_locations"
+    provider_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("provider_profiles.id", ondelete="CASCADE"), primary_key=True)
+    latitude: Mapped[float] = mapped_column(Float, nullable=False)
+    longitude: Mapped[float] = mapped_column(Float, nullable=False)
+    accuracy_meters: Mapped[float | None] = mapped_column(Float, nullable=True)
+    consented: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
