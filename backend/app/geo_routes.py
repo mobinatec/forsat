@@ -17,6 +17,7 @@ class GeoUnitInput(BaseModel):
     parent_id: UUID | None = None
     unit_type: str = Field(pattern=r"^(country|province|county|district|city|village|tehran_region|tehran_neighborhood)$")
     name: str = Field(min_length=2, max_length=180)
+    name_en: str | None = Field(default=None, max_length=180)
     normalized_name: str = Field(min_length=2, max_length=180)
     code: str | None = Field(default=None, max_length=80)
     source: str = Field(min_length=2, max_length=120)
@@ -83,6 +84,25 @@ def create_geo_unit(payload: GeoUnitInput, db: Session = Depends(get_db),
         raise HTTPException(status_code=404, detail="واحد جغرافیایی والد پیدا نشد.")
     item = GeoUnit(**payload.model_dump())
     db.add(item)
+    db.commit()
+    db.refresh(item)
+    return _geo_payload(item)
+
+
+@router.put("/admin/geo/units/{unit_id}")
+def update_geo_unit(unit_id: UUID, payload: GeoUnitInput, db: Session = Depends(get_db),
+                    current_user: User = Depends(get_current_user)):
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="دسترسی مدیر سامانه لازم است.")
+    item = db.get(GeoUnit, unit_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="واحد جغرافیایی پیدا نشد.")
+    if payload.parent_id == unit_id:
+        raise HTTPException(status_code=422, detail="یک واحد جغرافیایی نمی‌تواند والد خودش باشد.")
+    if payload.parent_id and db.get(GeoUnit, payload.parent_id) is None:
+        raise HTTPException(status_code=404, detail="واحد جغرافیایی والد پیدا نشد.")
+    for key, value in payload.model_dump().items():
+        setattr(item, key, value)
     db.commit()
     db.refresh(item)
     return _geo_payload(item)
