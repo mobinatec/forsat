@@ -183,6 +183,28 @@ jobs:
           echo "Forsat production API and web containers are healthy."
           REMOTE
 
+      - name: Verify administrator login route through public ingress
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/forsat_deploy" -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" 'bash -se' <<'REMOTE'
+          set -euo pipefail
+          probe() {
+            local label="$1"
+            local url="$2"
+            local status
+            status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 12 \
+              -X POST -H 'Content-Type: application/json' --data '{}' "$url")"
+            echo "$label: HTTP $status"
+            if [ "$status" != "422" ]; then
+              echo "Expected HTTP 422 from the registered admin login endpoint; received HTTP $status."
+              exit 1
+            fi
+          }
+          probe "Local web-to-API admin login route" "http://127.0.0.1:58080/api/v1/admin-auth/login"
+          probe "Public HTTPS admin login route" "https://forsat.mobinatec.ir/api/v1/admin-auth/login"
+          REMOTE
+
       - name: Inspect public ingress configuration (read-only)
         shell: bash
         run: |
