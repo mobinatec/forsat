@@ -130,6 +130,16 @@ def submit_provider_onboarding(
         raise HTTPException(status_code=422, detail="عنوان تخصص باید حداقل ۳ نویسه باشد.")
     if len(bio) > 5000:
         raise HTTPException(status_code=422, detail="توضیحات بیش از حد مجاز است.")
+    national_id = str(data.get("national_id") or "").strip()
+    address = str(data.get("address") or "").strip()
+    postal_code = str(data.get("postal_code") or "").strip()
+    if not national_id.isdigit() or len(national_id) != 10:
+        raise HTTPException(status_code=422, detail="کد ملی باید ۱۰ رقم باشد.")
+    if len(address) < 8 or not postal_code.isdigit() or len(postal_code) != 10:
+        raise HTTPException(status_code=422, detail="نشانی و کد پستی معتبر الزامی است.")
+    full_name = str(data.get("full_name") or "").strip()
+    if full_name:
+        current_user.full_name = full_name[:160]
     profile = ProviderProfile(user_id=current_user.id, headline=headline, bio=bio or None, is_accepting_orders=False)
     current_user.role = "provider"
     draft.status = "submitted"
