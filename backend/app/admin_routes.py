@@ -108,7 +108,7 @@ def admin_update_category(
 
 
 class AdminProviderCreate(BaseModel):
-    phone: str = Field(min_length=8, max_length=20, pattern=r"^\\+[1-9]\\d{7,14}$")
+    phone: str = Field(min_length=8, max_length=20, pattern=r"^\+[1-9]\d{7,14}$")
     full_name: str | None = Field(default=None, max_length=160)
     headline: str = Field(min_length=3, max_length=180)
     bio: str | None = Field(default=None, max_length=5000)
