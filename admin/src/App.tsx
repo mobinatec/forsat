@@ -19,7 +19,7 @@ const nav: {id:Section;label:string;icon:any}[] = [
  {id:"categories",label:"مشاغل و دسته‌بندی‌ها",icon:BriefcaseBusiness},
  {id:"orders",label:"سفارش‌ها و عملیات",icon:Package},{id:"customers",label:"مشتریان",icon:Users},
  {id:"pricing",label:"تعرفه و قیمت‌گذاری",icon:SlidersHorizontal},{id:"finance",label:"مالی و تسویه",icon:Wallet},
- {id:"content",label:"مدیریت محتوا",icon:FileText},{id:"settings",label:"گزارش‌ها و تنظیمات",icon:Settings}
+ {id:"content",label:"مدیریت محتوا",icon:FileText},{id:"settings",label:"گزارش عملیات",icon:Settings}
 ];
 const money = (n:number) => new Intl.NumberFormat("fa-IR").format(n);
 
