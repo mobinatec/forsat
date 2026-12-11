@@ -556,8 +556,6 @@ def delete_profession(row_id: UUID, db: Session = Depends(get_db), _admin: User 
         raise HTTPException(status_code=404, detail="شغل پیدا نشد.")
     if db.scalar(select(CatalogService.id).where(CatalogService.profession_id == row.id).limit(1)):
         raise HTTPException(status_code=409, detail="ابتدا خدمات وابسته را منتقل یا حذف کنید.")
-    if db.scalar(select(Order.id).where(Order.taxonomy_service_id == row.id).limit(1)):
-        raise HTTPException(status_code=409, detail="این خدمت در سفارش‌های ثبت‌شده استفاده شده و قابل حذف نیست.")
     db.delete(row)
     db.commit()
 
@@ -605,5 +603,7 @@ def delete_catalog_service(row_id: UUID, db: Session = Depends(get_db), _admin: 
     row = db.get(CatalogService, row_id)
     if row is None:
         raise HTTPException(status_code=404, detail="خدمت پیدا نشد.")
+    if db.scalar(select(Order.id).where(Order.taxonomy_service_id == row.id).limit(1)):
+        raise HTTPException(status_code=409, detail="این خدمت در سفارش‌های ثبت‌شده استفاده شده و قابل حذف نیست.")
     db.delete(row)
     db.commit()
