@@ -171,6 +171,9 @@ def admin_login(payload: AdminLoginRequest, db: Session = Depends(get_db)):
         throttle.updated_at = now
     db.commit()
 
+    if not settings.admin_mfa_enabled:
+        return {"access_token": create_access_token(user), "expires_in": settings.access_token_minutes * 60}
+
     if account.totp_enabled:
         return {"mfa_required": True, "challenge_token": _temporary_token(user, "admin_mfa_challenge")}
     return {"mfa_setup_required": True, "setup_token": _temporary_token(user, "admin_mfa_setup")}

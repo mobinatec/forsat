@@ -97,6 +97,38 @@ def test_bootstrap_admin_is_created_only_with_configured_secret(monkeypatch):
         engine.dispose()
 
 
+
+def test_demo_admin_login_can_skip_mfa_when_disabled(monkeypatch):
+    engine = create_engine("sqlite+pysqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+
+    def override_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_db
+    monkeypatch.setattr(settings, "admin_login_email", "demo@example.com")
+    monkeypatch.setattr(settings, "admin_bootstrap_password", "Demo-Password-2026!")
+    monkeypatch.setattr(settings, "admin_mfa_enabled", False)
+    try:
+        with TestClient(app) as client:
+            response = client.post("/api/v1/admin-auth/login", json={
+                "email": "demo@example.com",
+                "password": "Demo-Password-2026!"
+            })
+            assert response.status_code == 200, response.json()
+            assert response.json().get("access_token")
+            assert "mfa_setup_required" not in response.json()
+            assert "mfa_required" not in response.json()
+            headers = {"Authorization": "Bearer " + response.json()["access_token"]}
+            assert client.get("/api/v1/admin/overview", headers=headers).status_code == 200
+    finally:
+        app.dependency_overrides.clear()
+        db.close()
+        Base.metadata.drop_all(engine)
+        engine.dispose()
+
+
 def test_otp_cannot_authenticate_existing_admin():
     from datetime import datetime, timedelta, timezone
 

@@ -39,6 +39,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://forsat:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@db:5432/forsat
       ENVIRONMENT: production
+      ADMIN_MFA_ENABLED: "false"
       OTP_DEBUG_RESPONSE: "false"
       MEDIA_ROOT: /app/media
     ports:
