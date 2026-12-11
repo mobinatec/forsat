@@ -66,8 +66,12 @@ def admin_create_category(
     db: Session = Depends(get_db),
     _admin: User = Depends(require_admin),
 ):
-    if payload.parent_id and db.get(Category, payload.parent_id) is None:
-        raise HTTPException(status_code=404, detail="Parent category not found.")
+    if payload.parent_id:
+        parent = db.get(Category, payload.parent_id)
+        if parent is None:
+            raise HTTPException(status_code=404, detail="دسته والد پیدا نشد.")
+        if parent.parent_id is not None:
+            raise HTTPException(status_code=422, detail="ساختار دسته‌بندی فقط دو سطح دارد؛ سطح سوم باید به‌عنوان شغل ثبت شود.")
     category = Category(**payload.model_dump())
     db.add(category)
     try:
@@ -92,8 +96,14 @@ def admin_update_category(
     changes = payload.model_dump(exclude_unset=True)
     if changes.get("parent_id") == category.id:
         raise HTTPException(status_code=400, detail="A category cannot be its own parent.")
-    if changes.get("parent_id") and db.get(Category, changes["parent_id"]) is None:
-        raise HTTPException(status_code=404, detail="Parent category not found.")
+    if changes.get("parent_id"):
+        parent = db.get(Category, changes["parent_id"])
+        if parent is None:
+            raise HTTPException(status_code=404, detail="دسته والد پیدا نشد.")
+        if parent.parent_id is not None:
+            raise HTTPException(status_code=422, detail="زیرگروه فقط می‌تواند زیرمجموعه دسته اصلی باشد.")
+        if db.scalar(select(Category.id).where(Category.parent_id == category.id).limit(1)):
+            raise HTTPException(status_code=422, detail="دسته اصلی دارای زیرگروه است و نمی‌تواند به زیرگروه تبدیل شود.")
     for key, value in changes.items():
         setattr(category, key, value)
     try:
