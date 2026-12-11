@@ -85,11 +85,34 @@ def list_nearby_services(
     db: Session = Depends(get_db),
 ):
     _require_postgis(db)
-    filters = [
-        "s.is_active IS TRUE",
-        "p.is_accepting_orders IS TRUE",
-        "ST_DWithin(sl.location, ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography, LEAST(:radius_meters, sl.radius_meters))",
-    ]
+    target = "ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)"
+    target_geography = f"{target}::geography"
+    service_location_match = f"""EXISTS (
+        SELECT 1 FROM service_locations sl
+        WHERE sl.service_id = s.id
+          AND ST_DWithin(sl.location, {target_geography}, LEAST(:radius_meters, sl.radius_meters))
+    )"""
+    live_location_match = f"""EXISTS (
+        SELECT 1 FROM provider_live_locations pl
+        WHERE pl.provider_id = p.id AND pl.consented IS TRUE AND pl.expires_at > now()
+          AND ST_DWithin(ST_SetSRID(ST_MakePoint(pl.longitude, pl.latitude), 4326)::geography,
+                         {target_geography}, :radius_meters)
+    )"""
+    area_match = f"""EXISTS (
+        SELECT 1 FROM provider_service_areas psa
+        WHERE psa.provider_id = p.id AND psa.is_active IS TRUE AND (
+          (psa.radius_meters IS NOT NULL AND psa.center_latitude IS NOT NULL
+           AND psa.center_longitude IS NOT NULL
+           AND ST_DWithin(ST_SetSRID(ST_MakePoint(psa.center_longitude, psa.center_latitude), 4326)::geography,
+                          {target_geography}, LEAST(:radius_meters, psa.radius_meters)))
+          OR (psa.geo_unit_id IS NOT NULL AND EXISTS (
+              SELECT 1 FROM geo_unit_boundaries gb
+              WHERE gb.geo_unit_id = psa.geo_unit_id AND ST_Contains(gb.boundary, {target})
+          ))
+        )
+    )"""
+    filters = ["s.is_active IS TRUE", "p.is_accepting_orders IS TRUE",
+               f"({service_location_match} OR {live_location_match} OR {area_match})"]
     params = {
         "latitude": latitude,
         "longitude": longitude,
@@ -113,53 +136,40 @@ def list_nearby_services(
             SELECT COUNT(DISTINCT s.id)
             FROM services AS s
             JOIN provider_profiles AS p ON p.id = s.provider_id
-            JOIN service_locations AS sl ON sl.service_id = s.id
             WHERE {where_clause}
         """),
         params,
     ).scalar_one()
     rows = db.execute(
         text(f"""
-            SELECT *
-            FROM (
-              SELECT DISTINCT ON (s.id)
-                s.id AS service_id,
-                s.provider_id,
-                s.category_id,
-                s.title,
-                s.description,
-                s.pricing_mode,
-                s.base_price_rial,
-                p.is_verified,
-                sl.label AS location_label,
-                sl.radius_meters AS coverage_radius_meters,
-                ST_Y(sl.location::geometry) AS latitude,
-                ST_X(sl.location::geometry) AS longitude,
-                ST_Distance(
-                    sl.location,
-                    ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography
-                ) AS distance_meters
+            SELECT
+              s.id AS service_id, s.provider_id, s.category_id, s.title, s.description,
+              s.pricing_mode, s.base_price_rial, p.is_verified,
+              COALESCE(
+                (SELECT MIN(ST_Distance(sl.location, {target_geography}))
+                 FROM service_locations sl WHERE sl.service_id = s.id
+                   AND ST_DWithin(sl.location, {target_geography}, LEAST(:radius_meters, sl.radius_meters))),
+                (SELECT MIN(ST_Distance(ST_SetSRID(ST_MakePoint(pl.longitude, pl.latitude), 4326)::geography, {target_geography}))
+                 FROM provider_live_locations pl WHERE pl.provider_id = p.id
+                   AND pl.consented IS TRUE AND pl.expires_at > now()
+                   AND ST_DWithin(ST_SetSRID(ST_MakePoint(pl.longitude, pl.latitude), 4326)::geography, {target_geography}, :radius_meters)),
+                (SELECT MIN(ST_Distance(ST_SetSRID(ST_MakePoint(psa.center_longitude, psa.center_latitude), 4326)::geography, {target_geography}))
+                 FROM provider_service_areas psa WHERE psa.provider_id = p.id AND psa.is_active IS TRUE
+                   AND psa.radius_meters IS NOT NULL AND psa.center_latitude IS NOT NULL AND psa.center_longitude IS NOT NULL
+                   AND ST_DWithin(ST_SetSRID(ST_MakePoint(psa.center_longitude, psa.center_latitude), 4326)::geography, {target_geography}, LEAST(:radius_meters, psa.radius_meters)))
+              ) AS distance_meters
             FROM services AS s
             JOIN provider_profiles AS p ON p.id = s.provider_id
-            JOIN service_locations AS sl ON sl.service_id = s.id
             WHERE {where_clause}
-              ORDER BY s.id, distance_meters ASC
-            ) AS nearest
-            ORDER BY distance_meters ASC
+            ORDER BY distance_meters ASC NULLS LAST, s.created_at DESC
             OFFSET :offset LIMIT :limit
         """),
         params,
     ).mappings().all()
-    return {
-        "items": [
-            {
-                **{key: (str(value) if isinstance(value, UUID) else value) for key, value in row.items()},
-                "distance_meters": round(float(row["distance_meters"]), 1),
-            }
-            for row in rows
-        ],
-        "total": total,
-        "page": page,
-        "page_size": page_size,
-        "radius_km": radius_km,
-    }
+    items = []
+    for row in rows:
+        item = {key: (str(value) if isinstance(value, UUID) else value) for key, value in row.items()}
+        if row["distance_meters"] is not None:
+            item["distance_meters"] = round(float(row["distance_meters"]), 1)
+        items.append(item)
+    return {"items": items, "total": total, "page": page, "page_size": page_size, "radius_km": radius_km}
