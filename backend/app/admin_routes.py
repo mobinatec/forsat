@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
@@ -13,6 +13,10 @@ from app.schemas import AdminProviderReviewUpdate
 from app.security import get_current_user
 
 router = APIRouter(prefix="/api/v1/admin", tags=["administration"])
+
+
+def _real_provider_filter():
+    return or_(ProviderProfile.bio.is_(None), ProviderProfile.bio.not_ilike("%صرفاً نمونه نمایشی سامانه فرصت%"))
 
 
 def require_admin(current_user: User = Depends(get_current_user)) -> User:
@@ -259,7 +263,7 @@ def list_provider_verification_queue(
     rows = db.execute(
         select(ProviderProfile, User.phone)
         .join(User, User.id == ProviderProfile.user_id)
-        .where(ProviderProfile.verification_status == verification_status)
+        .where(ProviderProfile.verification_status == verification_status, _real_provider_filter())
         .order_by(ProviderProfile.created_at.asc())
         .limit(100)
     ).all()
