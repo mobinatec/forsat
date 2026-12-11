@@ -1,4 +1,4 @@
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Query
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 from uuid import UUID
@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.admin_routes import router as admin_router
 from app.admin_auth import router as admin_auth_router
+from app.admin_operations import router as admin_operations_router, ContentEntry
 from app.auth import router as auth_router
 from app.core import settings
 from app.db import get_db
@@ -20,6 +21,7 @@ app = FastAPI(title="Forsat API", description="پلتفرم جامع سفارش 
 app.include_router(auth_router)
 app.include_router(admin_auth_router)
 app.include_router(admin_router)
+app.include_router(admin_operations_router)
 app.include_router(provider_router)
 app.include_router(location_router)
 app.include_router(assistant_router)
@@ -35,6 +37,23 @@ def health() -> dict[str, str]:
 def api_status() -> dict[str, str]:
     return {"service": "forsat-api", "version": "0.1.0"}
 
+
+
+
+@app.get("/api/v1/content", tags=["public-content"])
+def list_published_content(
+    kind: str | None = Query(default=None, pattern=r"^(banner|page|announcement|faq|campaign)$"),
+    db: Session = Depends(get_db),
+):
+    query = select(ContentEntry).where(ContentEntry.is_published.is_(True)).order_by(ContentEntry.updated_at.desc())
+    if kind:
+        query = query.where(ContentEntry.kind == kind)
+    rows = db.scalars(query.limit(100)).all()
+    return {"items": [
+        {"id": str(item.id), "kind": item.kind, "slug": item.slug, "title": item.title,
+         "body": item.body, "updated_at": item.updated_at}
+        for item in rows
+    ]}
 
 @app.get("/api/v1/categories", tags=["catalog"])
 def list_categories(db: Session = Depends(get_db)) -> dict[str, list[dict]]:
