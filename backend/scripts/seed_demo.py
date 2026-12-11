@@ -13,9 +13,6 @@ from sqlalchemy import select, text
 from app.db import SessionLocal
 from app.models import Category, ProviderProfile, Service, User
 
-if os.getenv("FORSAT_SEED_DEMO_DATA") != "1":
-    raise SystemExit("Set FORSAT_SEED_DEMO_DATA=1 to confirm demo data creation.")
-
 CITIES = [
     ("تهران", 51.3890, 35.6892),
     ("کرج", 50.9916, 35.8400),
@@ -37,7 +34,7 @@ BIO = (
     "شخص، سوابق، موقعیت و خدمات درج‌شده واقعی نیستند و برای نمایش امکانات سایت ساخته شده‌اند."
 )
 
-def main():
+def seed_demo_providers():
     with SessionLocal() as db:
         categories = db.scalars(
             select(Category).where(
@@ -128,6 +125,12 @@ def main():
             f"{created_providers} profiles and {created_services} services inserted. "
             f"No customers, orders, quotes, or reviews were created."
         )
+
+
+def main():
+    if os.getenv("FORSAT_SEED_DEMO_DATA") != "1":
+        raise SystemExit("Set FORSAT_SEED_DEMO_DATA=1 to confirm demo data creation.")
+    seed_demo_providers()
 
 
 if __name__ == "__main__":
