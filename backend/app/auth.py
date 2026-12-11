@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
 def request_otp(payload: OtpRequest, db: Session = Depends(get_db)):
     existing_user = db.scalar(select(User).where(User.phone == payload.phone))
     if existing_user is not None and existing_user.role == "admin":
-        raise HTTPException(status_code=403, detail="مدیران باید از ورود ایمیل و رمز عبور استفاده کنند.")
+        raise HTTPException(status_code=403, detail="ورود با این روش برای این حساب امکان‌پذیر نیست.")
     now = datetime.now(timezone.utc)
     is_development = settings.environment.lower() in {"development", "test"}
     debug_delivery = (
