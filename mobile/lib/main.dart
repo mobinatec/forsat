@@ -647,6 +647,53 @@ class _HomeScreenState extends State<HomeScreen> {
     ));
   }
 
+  Future<void> _showNearbyProviders(String orderId) async {
+    try {
+      final rows = await widget.api.nearbyProviders(orderId);
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context, isScrollControlled: true,
+        builder: (context) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: SafeArea(child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('متخصصان آنلاین نزدیک شما', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 6),
+              const Text('فهرست بر اساس فاصله و امتیاز عملکرد مرتب شده است. موقعیت دقیق شما برای متخصصان نمایش داده نمی‌شود.'),
+              const SizedBox(height: 12),
+              if (rows.isEmpty)
+                const Padding(padding: EdgeInsets.all(24), child: Text('در حال حاضر متخصص آنلاین و واجد شرایطی در محدوده شما پیدا نشد. درخواست شما ثبت شده و می‌توانید وضعیت آن را در درخواست‌های من پیگیری کنید.'))
+              else
+                Flexible(child: ListView.separated(
+                  shrinkWrap: true, itemCount: rows.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final p = Map<String, dynamic>.from(rows[index] as Map);
+                    final distance = (p['distance_meters'] as num?)?.toDouble() ?? 0;
+                    final distanceText = distance >= 1000 ? (distance / 1000).toStringAsFixed(1) + ' کیلومتر' : distance.round().toString() + ' متر';
+                    final tier = {'standard':'استاندارد','silver':'نقره‌ای','gold':'طلایی','diamond':'الماسی'}[p['tier']] ?? 'استاندارد';
+                    return ListTile(
+                      leading: CircleAvatar(child: Text((p['full_name']?.toString().isNotEmpty == true ? p['full_name'].toString().substring(0,1) : 'م'))),
+                      title: Text(p['full_name']?.toString() ?? 'متخصص فرصت'),
+                      subtitle: Text(p['service_title'].toString() + ' · ' + distanceText + ' · سطح ' + tier + ' · امتیاز ' + p['performance_score'].toString()),
+                      trailing: const Icon(Icons.verified_user_outlined, color: Colors.green),
+                    );
+                  },
+                )),
+              const SizedBox(height: 10),
+              FilledButton(onPressed: () => Navigator.pop(context), child: const Text('متوجه شدم')),
+            ]),
+          )),
+        ),
+      );
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('دریافت متخصصان نزدیک انجام نشد.')));
+    }
+  }
+
   Future<void> _createGeneralOrder() async {
     final candidates = categories.where((raw) {
       final item = Map<String, dynamic>.from(raw as Map);
@@ -707,9 +754,10 @@ class _HomeScreenState extends State<HomeScreen> {
           }
           position = await Geolocator.getCurrentPosition();
         }
-        await widget.api.createOrder(categoryId: selectedCategory!, title: title.text.trim(),
+        final createdOrder = await widget.api.createOrder(categoryId: selectedCategory!, title: title.text.trim(),
           description: description.text, requestMode: mode,
           latitude: position?.latitude, longitude: position?.longitude);
+        if (mode == 'immediate' && createdOrder['id'] != null) await _showNearbyProviders(createdOrder['id'].toString());
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('درخواست آزاد ثبت شد؛ پیشنهادها را در درخواست‌های من پیگیری کن.')));
           setState(() => tab = 1);
@@ -822,11 +870,12 @@ class _HomeScreenState extends State<HomeScreen> {
           }
           requestPosition = await Geolocator.getCurrentPosition();
         }
-        await widget.api.createOrder(categoryId: cat, serviceId: service['id']?.toString(),
+        final createdOrder = await widget.api.createOrder(categoryId: cat, serviceId: service['id']?.toString(),
           title: title.text.trim(), description: description.text, scheduledAt: scheduledAt,
           requestMode: requestMode,
           targetProviderId: (requestMode == 'selected' || requestMode == 'scheduled') ? providerId : null,
           latitude: requestPosition?.latitude, longitude: requestPosition?.longitude);
+        if (requestMode == 'immediate' && createdOrder['id'] != null) await _showNearbyProviders(createdOrder['id'].toString());
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('درخواست شما ثبت شد. وضعیت آن را در بخش درخواست‌های من پیگیری کنید.')));
           setState(() => tab = 1); await _load();
