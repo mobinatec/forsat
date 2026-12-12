@@ -393,6 +393,10 @@ def get_public_provider_profile(
     profile = db.get(ProviderProfile, provider_id)
     if profile is None:
         raise HTTPException(status_code=404, detail="Provider not found.")
+    is_demo = bool(profile.bio and "صرفاً نمونه نمایشی سامانه فرصت" in profile.bio)
+    if not ((profile.is_verified and profile.verification_status == "approved") or is_demo):
+        # Do not expose pending/rejected provider onboarding data through a guessed UUID.
+        raise HTTPException(status_code=404, detail="Provider not found.")
     user = db.get(User, profile.user_id)
     profession = db.get(Profession, profile.profession_id) if profile.profession_id else None
     services = db.scalars(
