@@ -94,9 +94,10 @@ class ForsatApi {
         'amount_rial': amountRial, 'idempotency_key': idempotencyKey,
       });
 
-  Future<Map<String, dynamic>> createSandboxPayment({required String orderId, required String method, required String idempotencyKey}) async =>
+  Future<Map<String, dynamic>> createSandboxPayment({required String orderId, required String method, required String idempotencyKey, String? couponCode}) async =>
       post('/api/v1/payments/sandbox/intents', authenticated: true, body: {
         'order_id': orderId, 'payment_method': method, 'idempotency_key': idempotencyKey,
+        if (couponCode != null && couponCode.trim().isNotEmpty) 'coupon_code': couponCode.trim().toUpperCase(),
       });
 
   Future<Map<String, dynamic>> confirmSandboxPayment(String intentId, {required String outcome}) async =>
