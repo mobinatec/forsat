@@ -11,6 +11,8 @@ depends_on = None
 
 
 def upgrade() -> None:
+    op.add_column("payment_intents", sa.Column("promotion_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("promotion_codes.id", ondelete="SET NULL"), nullable=True))
+    op.add_column("payment_intents", sa.Column("discount_rial", sa.BigInteger(), nullable=False, server_default="0"))
     op.add_column("provider_profiles", sa.Column("performance_score", sa.Float(), server_default="50", nullable=False))
     op.add_column("provider_profiles", sa.Column("provider_tier", sa.String(24), server_default="standard", nullable=False))
     op.add_column("provider_profiles", sa.Column("disciplinary_status", sa.String(24), server_default="good", nullable=False))
@@ -113,4 +115,6 @@ def downgrade() -> None:
     op.drop_column("provider_profiles", "is_suspended")
     op.drop_column("provider_profiles", "disciplinary_status")
     op.drop_column("provider_profiles", "provider_tier")
+    op.drop_column("payment_intents", "discount_rial")
+    op.drop_column("payment_intents", "promotion_id")
     op.drop_column("provider_profiles", "performance_score")
