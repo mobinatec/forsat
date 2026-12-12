@@ -80,14 +80,27 @@ if [[ "$challenge_body" != "qa-probe" ]]; then
   exit 1
 fi
 
-# Reuse an already-issued QA certificate while it has more than 30 days left.
-# This is Certbot's normal renewal window; avoid invoking certbot on every deploy,
-# since some image versions return exit 1 for the harmless "not due" response.
-CERT_DIR="/etc/letsencrypt/live/$DOMAIN"
-if [[ -s "$CERT_DIR/fullchain.pem" && -s "$CERT_DIR/privkey.pem" ]] \
-  && openssl x509 -in "$CERT_DIR/fullchain.pem" -noout -checkhost "$DOMAIN" \
-  && openssl x509 -in "$CERT_DIR/fullchain.pem" -noout -checkend 2592000; then
-  echo "Existing QA TLS certificate is valid for more than 30 days; skipping renewal."
+# Certbot may keep the certificate under a suffixed lineage (for example
+# DOMAIN-0001). Discover by certificate SAN instead of assuming the lineage name.
+find_qa_certificate() {
+  local minimum_seconds="$1" candidate
+  CERT_DIR=""
+  shopt -s nullglob
+  for candidate in /etc/letsencrypt/live/*; do
+    [[ -s "$candidate/fullchain.pem" && -s "$candidate/privkey.pem" ]] || continue
+    if openssl x509 -in "$candidate/fullchain.pem" -noout -checkhost "$DOMAIN" >/dev/null 2>&1 \
+      && openssl x509 -in "$candidate/fullchain.pem" -noout -checkend "$minimum_seconds" >/dev/null 2>&1; then
+      CERT_DIR="$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Certbot's normal renewal window is 30 days. Reuse any matching lineage while
+# safely valid; this also handles Certbot-created -0001/-0002 lineage names.
+if find_qa_certificate 604800; then
+  echo "Reusing valid QA TLS certificate from $CERT_DIR."
 else
   certbot_status=0
   docker run --rm --network autoparts_proxy \
@@ -96,25 +109,47 @@ else
     certbot/certbot:latest certonly --webroot -w /var/www/certbot \
     -d "$DOMAIN" --agree-tos --non-interactive \
     --register-unsafely-without-email --keep-until-expiring --no-directory-hooks || certbot_status=$?
-  if (( certbot_status != 0 )); then
-    echo "Certbot failed with exit code $certbot_status." >&2
+  if (( certbot_status != 0 )) && ! find_qa_certificate 86400; then
+    echo "Certbot failed with exit code $certbot_status and no usable QA certificate exists." >&2
     exit "$certbot_status"
   fi
+  find_qa_certificate 86400 || {
+    echo "No certificate valid for $DOMAIN could be found after Certbot." >&2
+    exit 1
+  }
 fi
 
-test -s "/etc/letsencrypt/live/$DOMAIN/fullchain.pem"
-test -s "/etc/letsencrypt/live/$DOMAIN/privkey.pem"
-openssl x509 -in "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" -noout -checkhost "$DOMAIN"
+test -s "$CERT_DIR/fullchain.pem"
+test -s "$CERT_DIR/privkey.pem"
 
-if ! grep -q 'FORSAT-QA-MANAGED-BEGIN HTTPS' "$EDGE_CONFIG"; then
+if grep -q 'FORSAT-QA-MANAGED-BEGIN HTTPS' "$EDGE_CONFIG"; then
+  EDGE_CONFIG_PATH="$EDGE_CONFIG" EDGE_CERT_DIR="$CERT_DIR" python3 - <<'PY'
+import os
+from pathlib import Path
+import re
+
+path = Path(os.environ["EDGE_CONFIG_PATH"])
+cert_dir = os.environ["EDGE_CERT_DIR"]
+text = path.read_text()
+start = text.index("# FORSAT-QA-MANAGED-BEGIN HTTPS")
+end_marker = "# FORSAT-QA-MANAGED-END HTTPS"
+end = text.index(end_marker, start) + len(end_marker)
+block = text[start:end]
+block, cert_count = re.subn(r"(?m)^\s*ssl_certificate\s+[^;]+;", f"  ssl_certificate {cert_dir}/fullchain.pem;", block)
+block, key_count = re.subn(r"(?m)^\s*ssl_certificate_key\s+[^;]+;", f"  ssl_certificate_key {cert_dir}/privkey.pem;", block)
+if cert_count != 1 or key_count != 1:
+    raise SystemExit("Expected exactly one QA certificate and key directive in managed HTTPS block")
+path.write_text(text[:start] + block + text[end:])
+PY
+else
   printf '%s\n' \
     '' \
     '# FORSAT-QA-MANAGED-BEGIN HTTPS' \
     'server {' \
     '  listen 443 ssl;' \
     '  server_name test.forsat.mobinatec.ir;' \
-    '  ssl_certificate /etc/letsencrypt/live/test.forsat.mobinatec.ir/fullchain.pem;' \
-    '  ssl_certificate_key /etc/letsencrypt/live/test.forsat.mobinatec.ir/privkey.pem;' \
+    "  ssl_certificate $CERT_DIR/fullchain.pem;" \
+    "  ssl_certificate_key $CERT_DIR/privkey.pem;" \
     '  ssl_protocols TLSv1.2 TLSv1.3;' \
     '  add_header Strict-Transport-Security "max-age=31536000" always;' \
     '  add_header X-Content-Type-Options "nosniff" always;' \
