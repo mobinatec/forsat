@@ -15,3 +15,25 @@
 .geo-admin-list td small{display:block;color:#91a19a;font-size:9px;margin-top:4px}
 .geo-admin-list .row-actions{flex-wrap:wrap}
 @media(max-width:900px){.geo-admin-layout{grid-template-columns:1fr}}
+
+/* Keep the desktop admin navigation independently scrollable. */
+@media (min-width: 651px) {
+  .sidebar {
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #b8d2c8 transparent;
+  }
+  .sidebar > .brand,
+  .sidebar > .side-caption,
+  .sidebar > .nav-item,
+  .sidebar > .side-bottom {
+    flex-shrink: 0;
+  }
+  .sidebar > .side-bottom {
+    margin-top: auto;
+  }
+}
