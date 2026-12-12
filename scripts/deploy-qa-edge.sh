@@ -79,23 +79,23 @@ fi
 find_qa_certificate() {
   local minimum_seconds="$1" discovered
   CERT_DIR=""
-  # /etc/letsencrypt is a Docker named/bind-mounted volume on this host.
-  # Certbot writes inside the container, so inspect the mounted volume from
-  # the same image rather than looking for files on the runner/host filesystem.
-  discovered="$(docker run --rm --volumes-from "$EDGE_CONTAINER" --entrypoint sh \
-    certbot/certbot:latest -c '
-      domain="$1"
-      minimum_seconds="$2"
-      for candidate in /etc/letsencrypt/live/*; do
-        [ -s "$candidate/fullchain.pem" ] && [ -s "$candidate/privkey.pem" ] || continue
-        if openssl x509 -in "$candidate/fullchain.pem" -noout -checkhost "$domain" >/dev/null 2>&1 \
-          && openssl x509 -in "$candidate/fullchain.pem" -noout -checkend "$minimum_seconds" >/dev/null 2>&1; then
-          printf "%s\n" "$candidate"
-          exit 0
-        fi
-      done
-      exit 1
-    ' sh "$DOMAIN" "$minimum_seconds")" || return 1
+  # Discover the certificate from the exact filesystem view Nginx serves.
+  # Certbot and the edge proxy can expose different certificate contents at
+  # an identical path if their mounts are not the same; only the edge view is
+  # authoritative for the subsequent TLS handshake.
+  discovered="$(docker exec "$EDGE_CONTAINER" sh -c '
+    domain="$1"
+    minimum_seconds="$2"
+    for candidate in /etc/letsencrypt/live/*; do
+      [ -s "$candidate/fullchain.pem" ] && [ -s "$candidate/privkey.pem" ] || continue
+      if openssl x509 -in "$candidate/fullchain.pem" -noout -checkhost "$domain" >/dev/null 2>&1 \
+        && openssl x509 -in "$candidate/fullchain.pem" -noout -checkend "$minimum_seconds" >/dev/null 2>&1; then
+        printf "%s\\n" "$candidate"
+        exit 0
+      fi
+    done
+    exit 1
+  ' sh "$DOMAIN" "$minimum_seconds")" || return 1
   [[ -n "$discovered" ]] || return 1
   CERT_DIR="$discovered"
   return 0
