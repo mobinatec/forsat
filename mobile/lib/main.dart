@@ -481,7 +481,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Position? currentPosition;
   List<dynamic> nearbyServices = [];
   bool locating = false;
-  int funPoints = 120;
+  Future<Map<String, dynamic>>? loyaltyFuture;
   Future<Map<String, dynamic>>? walletFuture;
   Timer? _incomingCallTimer;
   Timer? _providerPresenceTimer;
@@ -1123,17 +1123,30 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           }),
         const SizedBox(height: 8),
-        Container(padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: const Color(0xFFFFF3D9), borderRadius: BorderRadius.circular(20)),
-          child: Row(children: [
-            const Icon(Icons.emoji_events_outlined, color: Color(0xFFB87916), size: 28),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('باشگاه فرصت', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF81530E))),
-              Text('امتیاز آزمایشی شما: $funPoints · با تکمیل سفارش و ثبت بازخورد امتیاز بگیر.', style: const TextStyle(fontSize: 12, color: Color(0xFF81530E))),
-            ])),
-            TextButton(onPressed: () => setState(() => funPoints += 10), child: const Text('+۱۰ امتیاز')),
-          ])),
+        if (widget.signedIn)
+          FutureBuilder<Map<String, dynamic>>(
+            future: loyaltyFuture ??= widget.api.loyalty(),
+            builder: (context, snapshot) {
+              final data = snapshot.data ?? const <String, dynamic>{};
+              final tier = {'bronze':'برنزی','silver':'نقره‌ای','gold':'طلایی','platinum':'پلاتینیوم'}[data['tier']] ?? 'برنزی';
+              return Container(padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: const Color(0xFFFFF3D9), borderRadius: BorderRadius.circular(20)),
+                child: Row(children: [
+                  const Icon(Icons.emoji_events_outlined, color: Color(0xFFB87916), size: 28),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('باشگاه مشتریان فرصت', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF81530E))),
+                    Text(snapshot.connectionState == ConnectionState.waiting ? 'در حال دریافت امتیازهای واقعی شما...' :
+                      'امتیاز قابل استفاده: ' + (data['points_balance'] ?? 0).toString() + ' · سطح عضویت: ' + tier,
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF81530E))),
+                    Text('مجموع امتیازهای کسب‌شده: ' + (data['lifetime_points'] ?? 0).toString(),
+                      style: const TextStyle(fontSize: 11, color: Color(0xFF81530E))),
+                  ])),
+                  IconButton(onPressed: () => setState(() { loyaltyFuture = widget.api.loyalty(); }),
+                    icon: const Icon(Icons.refresh, color: Color(0xFF81530E))),
+                ]));
+            },
+          ),
         const SizedBox(height: 10),
         Container(padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(color: const Color(0xFFE8F3FF), borderRadius: BorderRadius.circular(20)),
