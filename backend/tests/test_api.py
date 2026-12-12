@@ -1036,3 +1036,43 @@ def test_development_login_is_disabled_in_production(client, monkeypatch):
     response = client.post("/api/v1/auth/dev-login", json={"phone": "+989120000098"})
     assert response.status_code == 404
     assert client.get("/api/v1/auth/mode").json()["dev_login_enabled"] is False
+
+
+def test_immediate_order_can_be_claimed_quoted_and_completed(client, db_session, customer, provider, category):
+    provider_user, profile = provider
+    db_session.add(models.Service(provider_id=profile.id, category_id=category.id, title="تعمیر فوری"))
+    order = models.Order(
+        customer_id=customer.id,
+        category_id=category.id,
+        title="تعمیر فوری",
+        request_mode="immediate",
+        location_latitude=35.7,
+        location_longitude=51.4,
+        status="open",
+    )
+    db_session.add(order)
+    db_session.commit()
+    db_session.refresh(order)
+
+    authenticate_as(provider_user)
+    incoming = client.get("/api/v1/provider/orders/incoming")
+    assert incoming.status_code == 200
+    assert any(item["id"] == str(order.id) for item in incoming.json())
+    claimed = client.post(f"/api/v1/orders/{order.id}/accept")
+    assert claimed.status_code == 200
+    assert claimed.json()["assigned_provider_id"] == str(profile.id)
+    quote_response = client.post(f"/api/v1/orders/{order.id}/quotes", json={"price_rial": 24000000})
+    assert quote_response.status_code == 201
+
+    authenticate_as(customer)
+    quotes = client.get(f"/api/v1/orders/{order.id}/quotes")
+    assert quotes.status_code == 200
+    quote = quotes.json()[0]
+    accepted = client.post(f"/api/v1/orders/{order.id}/quotes/{quote['id']}/accept")
+    assert accepted.status_code == 200
+    assert accepted.json()["status"] == "accepted"
+    assert accepted.json()["agreed_price_rial"] == 24000000
+
+    authenticate_as(provider_user)
+    assert client.post(f"/api/v1/orders/{order.id}/start").json()["status"] == "in_progress"
+    assert client.post(f"/api/v1/orders/{order.id}/complete").json()["status"] == "completed"
