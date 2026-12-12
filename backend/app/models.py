@@ -218,7 +218,7 @@ class WalletTransaction(Base):
     __tablename__ = "wallet_transactions"
     __table_args__ = (
         CheckConstraint("amount_rial > 0", name="ck_wallet_transaction_amount_positive"),
-        CheckConstraint("transaction_type IN ('sandbox_topup','order_hold','order_release','provider_payout','order_refund')", name="ck_wallet_transaction_type"),
+        CheckConstraint("transaction_type IN ('sandbox_topup','order_hold','order_release','provider_payout','order_refund','provider_penalty','provider_reward')", name="ck_wallet_transaction_type"),
     )
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     wallet_account_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("wallet_accounts.id", ondelete="CASCADE"), index=True, nullable=False)
@@ -500,6 +500,7 @@ class ProviderViolation(Base):
     evidence_reference: Mapped[str | None] = mapped_column(String(500), nullable=True)
     status: Mapped[str] = mapped_column(String(24), default="under_review", nullable=False)
     penalty_rial: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    penalty_collected_rial: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     action_taken: Mapped[str] = mapped_column(String(32), default="review", nullable=False)
     reviewed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
