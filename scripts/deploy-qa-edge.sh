@@ -72,8 +72,8 @@ docker exec "$EDGE_CONTAINER" nginx -t
 docker exec "$EDGE_CONTAINER" nginx -s reload
 
 # Prove the HTTP-01 challenge path reaches the QA-only webroot before contacting ACME.
-docker run --rm -v forsat_qa_certbot_webroot:/var/www/certbot alpine:3.21 \
-  sh -c 'mkdir -p /var/www/certbot/.well-known/acme-challenge && printf qa-probe > /var/www/certbot/.well-known/acme-challenge/qa-probe'
+docker run --rm --entrypoint sh -v forsat_qa_certbot_webroot:/var/www/certbot certbot/certbot:latest \
+  -c 'mkdir -p /var/www/certbot/.well-known/acme-challenge && printf qa-probe > /var/www/certbot/.well-known/acme-challenge/qa-probe'
 challenge_body="$(curl --noproxy '*' --resolve "$DOMAIN:80:127.0.0.1" --fail --silent --show-error --max-time 15 "http://$DOMAIN/.well-known/acme-challenge/qa-probe")"
 if [[ "$challenge_body" != "qa-probe" ]]; then
   echo "HTTP-01 challenge path did not reach the QA webroot." >&2
