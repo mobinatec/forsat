@@ -323,7 +323,10 @@ def create_call(payload: CallCreate, db: Session = Depends(get_db), current_user
         CallSession.order_id == order.id,
         CallSession.status.in_(["ringing", "accepted"]),
     ).with_for_update())
-    if active is not None and active.status == "ringing" and active.created_at < datetime.now(timezone.utc) - timedelta(seconds=45):
+    active_created_at = active.created_at if active is not None else None
+    if active_created_at is not None and active_created_at.tzinfo is None:
+        active_created_at = active_created_at.replace(tzinfo=timezone.utc)
+    if active is not None and active.status == "ringing" and active_created_at < datetime.now(timezone.utc) - timedelta(seconds=45):
         active.status = "missed"
         active.ended_at = datetime.now(timezone.utc)
         db.flush()
