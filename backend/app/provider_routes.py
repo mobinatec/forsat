@@ -1,4 +1,5 @@
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
 import re
 from typing import Any
 from uuid import UUID, uuid4
@@ -749,3 +750,64 @@ def list_public_providers(
         })
     return {"items": result, "total": total, "page": page, "page_size": page_size}
 
+
+
+class LiveLocationUpdate(BaseModel):
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    accuracy_meters: float | None = Field(default=None, ge=0, le=10000)
+    consented: bool
+
+
+@router.put("/providers/me/live-location")
+def update_provider_live_location(
+    payload: LiveLocationUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    profile = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if profile is None:
+        raise HTTPException(status_code=404, detail="پروفایل متخصص پیدا نشد.")
+    if not payload.consented:
+        existing = db.get(ProviderLiveLocation, profile.id)
+        if existing is not None:
+            existing.consented = False
+            existing.expires_at = datetime.now(timezone.utc)
+            db.commit()
+        return {"tracking": False, "message": "اشتراک موقعیت مکانی متوقف شد."}
+    if not profile.is_verified or profile.verification_status != "approved" or profile.is_suspended or profile.is_terminated:
+        raise HTTPException(status_code=403, detail="فقط متخصص تأییدشده و بدون محدودیت می‌تواند موقعیت آنلاین ثبت کند.")
+    if not profile.is_accepting_orders:
+        raise HTTPException(status_code=409, detail="ابتدا وضعیت دریافت سفارش را فعال کنید.")
+    now = datetime.now(timezone.utc)
+    location = db.get(ProviderLiveLocation, profile.id)
+    if location is None:
+        location = ProviderLiveLocation(provider_id=profile.id, latitude=payload.latitude,
+            longitude=payload.longitude, accuracy_meters=payload.accuracy_meters,
+            consented=True, expires_at=now + timedelta(minutes=3))
+        db.add(location)
+    else:
+        location.latitude = payload.latitude
+        location.longitude = payload.longitude
+        location.accuracy_meters = payload.accuracy_meters
+        location.consented = True
+        location.expires_at = now + timedelta(minutes=3)
+    db.commit()
+    return {"tracking": True, "expires_at": location.expires_at,
+        "message": "موقعیت فقط برای تطبیق درخواست‌های نزدیک و تا سه دقیقه معتبر است."}
+
+
+@router.delete("/providers/me/live-location")
+def stop_provider_live_location(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    profile = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if profile is None:
+        raise HTTPException(status_code=404, detail="پروفایل متخصص پیدا نشد.")
+    location = db.get(ProviderLiveLocation, profile.id)
+    if location is not None:
+        location.consented = False
+        location.expires_at = datetime.now(timezone.utc)
+        db.commit()
+    return {"tracking": False}
