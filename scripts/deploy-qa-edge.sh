@@ -3,6 +3,8 @@ set -euo pipefail
 
 DOMAIN="test.forsat.mobinatec.ir"
 EDGE_CONTAINER="codesazan-edge-1"
+QA_CERT_VOLUME="forsat_qa_letsencrypt"
+QA_CERT_COPY_CONTAINER="forsat-qa-cert-copy"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
@@ -76,14 +78,16 @@ fi
 
 # Certbot may keep the certificate under a suffixed lineage (for example
 # DOMAIN-0001). Discover by certificate SAN instead of assuming the lineage name.
+# Keep QA certificate state in its own writable Docker volume. The existing
+# edge proxy mounts its shared LetsEncrypt volume read-only, so Certbot must
+# not inherit that mount. After issuance, copy only the QA certificate/key into
+# the edge container's writable Nginx certificate directory.
+docker volume create "$QA_CERT_VOLUME" >/dev/null
+
 find_qa_certificate() {
   local minimum_seconds="$1" discovered
   CERT_DIR=""
-  # Discover the certificate from the exact filesystem view Nginx serves.
-  # Certbot and the edge proxy can expose different certificate contents at
-  # an identical path if their mounts are not the same; only the edge view is
-  # authoritative for the subsequent TLS handshake.
-  discovered="$(docker exec "$EDGE_CONTAINER" sh -c '
+  discovered="$(docker run --rm -v "$QA_CERT_VOLUME:/etc/letsencrypt:ro" certbot/certbot:latest sh -c '
     domain="$1"
     minimum_seconds="$2"
     for candidate in /etc/letsencrypt/live/*; do
@@ -101,19 +105,15 @@ find_qa_certificate() {
   return 0
 }
 
-# Certbot's normal renewal window is 30 days. Reuse any matching lineage while
-# safely valid; this also handles Certbot-created -0001/-0002 lineage names.
+# Reuse a valid QA lineage, otherwise issue it into the dedicated writable volume.
 if find_qa_certificate 604800; then
   echo "Reusing valid QA TLS certificate from $CERT_DIR."
 else
   certbot_status=0
-  # Use a dedicated lineage name. The default Certbot lineage on this host may
-  # belong to another vhost or contain a different SAN set; in that case Certbot
-  # reports "not yet due" for the unrelated lineage and no QA certificate exists.
   QA_CERT_NAME="forsat-qa-test-forsat-mobinatec-ir"
   docker run --rm --network autoparts_proxy \
     -v forsat_qa_certbot_webroot:/var/www/certbot \
-    --volumes-from "$EDGE_CONTAINER:rw" \
+    -v "$QA_CERT_VOLUME:/etc/letsencrypt" \
     certbot/certbot:latest certonly --webroot -w /var/www/certbot \
     --cert-name "$QA_CERT_NAME" -d "$DOMAIN" --agree-tos --non-interactive \
     --register-unsafely-without-email --keep-until-expiring --no-directory-hooks || certbot_status=$?
@@ -127,30 +127,29 @@ else
   }
 fi
 
-# The certificate lineage is discovered inside the Certbot volume. Validate it
-# from the edge proxy container too: the host may not expose Docker volume data
-# at the same filesystem path even though both containers mount the same volume.
-if ! docker exec "$EDGE_CONTAINER" test -s "$CERT_DIR/fullchain.pem"; then
-  echo "QA edge proxy cannot read the discovered certificate: $CERT_DIR/fullchain.pem" >&2
-  echo "The Certbot container must use the edge proxy's /etc/letsencrypt volume." >&2
+# Stage from the dedicated volume and copy into the edge proxy. This avoids
+# writing through the edge proxy's read-only LetsEncrypt mount.
+docker rm -f "$QA_CERT_COPY_CONTAINER" >/dev/null 2>&1 || true
+docker create --name "$QA_CERT_COPY_CONTAINER" -v "$QA_CERT_VOLUME:/etc/letsencrypt:ro" certbot/certbot:latest sleep 300 >/dev/null
+cleanup_cert_copy() { docker rm -f "$QA_CERT_COPY_CONTAINER" >/dev/null 2>&1 || true; }
+trap cleanup_cert_copy EXIT
+docker exec "$EDGE_CONTAINER" mkdir -p /etc/nginx/qa-certs
+docker cp "$QA_CERT_COPY_CONTAINER:$CERT_DIR/fullchain.pem" "$EDGE_CONTAINER:/etc/nginx/qa-certs/fullchain.pem"
+docker cp "$QA_CERT_COPY_CONTAINER:$CERT_DIR/privkey.pem" "$EDGE_CONTAINER:/etc/nginx/qa-certs/privkey.pem"
+cleanup_cert_copy
+trap - EXIT
+
+if ! docker exec "$EDGE_CONTAINER" openssl x509 -in /etc/nginx/qa-certs/fullchain.pem -noout -checkhost "$DOMAIN" >/dev/null 2>&1; then
+  echo "The QA certificate copied into the edge proxy does not cover $DOMAIN." >&2
   exit 1
 fi
-if ! docker exec "$EDGE_CONTAINER" test -s "$CERT_DIR/privkey.pem"; then
-  echo "QA edge proxy cannot read the discovered private key: $CERT_DIR/privkey.pem" >&2
-  echo "The Certbot container must use the edge proxy's /etc/letsencrypt volume." >&2
-  exit 1
-fi
-if ! docker exec "$EDGE_CONTAINER" openssl x509 -in "$CERT_DIR/fullchain.pem" -noout -checkhost "$DOMAIN" >/dev/null 2>&1; then
-  echo "The certificate visible to the edge proxy does not cover $DOMAIN: $CERT_DIR/fullchain.pem" >&2
-  exit 1
-fi
-if ! docker exec "$EDGE_CONTAINER" openssl x509 -in "$CERT_DIR/fullchain.pem" -noout -checkend 86400 >/dev/null 2>&1; then
-  echo "The certificate visible to the edge proxy expires too soon: $CERT_DIR/fullchain.pem" >&2
+if ! docker exec "$EDGE_CONTAINER" openssl x509 -in /etc/nginx/qa-certs/fullchain.pem -noout -checkend 86400 >/dev/null 2>&1; then
+  echo "The QA certificate copied into the edge proxy expires too soon." >&2
   exit 1
 fi
 
 if grep -q 'FORSAT-QA-MANAGED-BEGIN HTTPS' "$EDGE_CONFIG"; then
-  EDGE_CONFIG_PATH="$EDGE_CONFIG" EDGE_CERT_DIR="$CERT_DIR" python3 - <<'PY'
+  EDGE_CONFIG_PATH="$EDGE_CONFIG" EDGE_CERT_DIR="/etc/nginx/qa-certs" python3 - <<'PY'
 import os
 from pathlib import Path
 import re
@@ -175,8 +174,8 @@ else
     'server {' \
     '  listen 443 ssl;' \
     '  server_name test.forsat.mobinatec.ir;' \
-    "  ssl_certificate $CERT_DIR/fullchain.pem;" \
-    "  ssl_certificate_key $CERT_DIR/privkey.pem;" \
+    "  ssl_certificate /etc/nginx/qa-certs/fullchain.pem;" \
+    "  ssl_certificate_key /etc/nginx/qa-certs/privkey.pem;" \
     '  ssl_protocols TLSv1.2 TLSv1.3;' \
     '  add_header Strict-Transport-Security "max-age=31536000" always;' \
     '  add_header X-Content-Type-Options "nosniff" always;' \
