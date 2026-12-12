@@ -120,6 +120,7 @@ def set_provider_availability(provider_id: UUID, payload: AvailabilityChange, db
         raise HTTPException(status_code=404, detail="Provider not found.")
     if payload.is_accepting_orders and (
         not profile.is_verified or profile.verification_status != "approved"
+        or profile.is_suspended or profile.is_terminated
     ):
         raise HTTPException(status_code=409, detail="متخصص تأییدنشده نمی‌تواند سفارش دریافت کند.")
     previous = profile.is_accepting_orders
