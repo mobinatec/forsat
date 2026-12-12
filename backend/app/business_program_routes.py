@@ -6,10 +6,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core import settings
 from app.db import get_db
 from app.models import (
     LoyaltyAccount, LoyaltyLedgerEntry, PromotionCode, PromotionRedemption, ProviderProfile,
-    ProviderReward, ProviderViolation, User,
+    ProviderReward, ProviderViolation, User, WalletAccount, WalletTransaction,
 )
 from app.security import get_current_user
 
@@ -296,3 +297,47 @@ def list_provider_violations(
         "description": v.description, "evidence_reference": v.evidence_reference,
         "status": v.status, "penalty_rial": v.penalty_rial, "action_taken": v.action_taken,
         "created_at": v.created_at} for v,p,u in rows]}
+
+
+@router.get("/admin/providers/rewards")
+def list_provider_rewards(db: Session = Depends(get_db), _admin: User = Depends(admin_user)):
+    rows = db.execute(select(ProviderReward, ProviderProfile, User)
+        .join(ProviderProfile, ProviderProfile.id == ProviderReward.provider_id)
+        .join(User, User.id == ProviderProfile.user_id)
+        .order_by(ProviderReward.created_at.desc()).limit(500)).all()
+    return {"items": [{"id": str(r.id), "provider_id": str(p.id), "provider_name": u.full_name,
+        "amount_rial": r.amount_rial, "reason": r.reason, "status": r.status,
+        "created_at": r.created_at} for r,p,u in rows]}
+
+
+@router.post("/admin/providers/rewards/{reward_id}/credit-wallet")
+def credit_provider_reward_wallet(reward_id: UUID, db: Session = Depends(get_db), admin: User = Depends(admin_user)):
+    if settings.environment.lower() not in {"development", "test", "staging"}:
+        raise HTTPException(status_code=404, detail="اعتبار پاداش فقط در کیف پول آزمایشی قابل ثبت است؛ تسویه بانکی فعال نیست.")
+    reward = db.scalar(select(ProviderReward).where(ProviderReward.id == reward_id).with_for_update())
+    if reward is None:
+        raise HTTPException(status_code=404, detail="پاداش پیدا نشد.")
+    if reward.status == "paid":
+        return {"id": str(reward.id), "status": "paid", "replayed": True}
+    provider = db.get(ProviderProfile, reward.provider_id)
+    if provider is None:
+        raise HTTPException(status_code=404, detail="متخصص پیدا نشد.")
+    wallet = db.scalar(select(WalletAccount).where(WalletAccount.user_id == provider.user_id).with_for_update())
+    if wallet is None:
+        wallet = WalletAccount(user_id=provider.user_id)
+        db.add(wallet)
+        db.flush()
+    if wallet.is_frozen:
+        raise HTTPException(status_code=423, detail="کیف پول متخصص مسدود است؛ ابتدا پرونده کیف پول را بررسی کنید.")
+    wallet.available_balance_rial += reward.amount_rial
+    db.add(WalletTransaction(
+        wallet_account_id=wallet.id, user_id=provider.user_id, transaction_type="provider_reward",
+        amount_rial=reward.amount_rial, available_balance_after_rial=wallet.available_balance_rial,
+        held_balance_after_rial=wallet.held_balance_rial, reference_type="provider_reward",
+        reference_id=str(reward.id), idempotency_key=f"provider-reward:{reward.id}",
+        description="اعتبار پاداش عملکرد متخصص در کیف پول آزمایشی",
+    ))
+    reward.status = "paid"
+    db.commit()
+    return {"id": str(reward.id), "status": reward.status, "credited_amount_rial": reward.amount_rial,
+        "message": "اعتبار پاداش در کیف پول آزمایشی ثبت شد؛ پرداخت بانکی واقعی انجام نشده است."}
