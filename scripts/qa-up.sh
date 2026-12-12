@@ -7,6 +7,9 @@ COMPOSE=(docker compose -f docker-compose.qa.yml)
 
 "${COMPOSE[@]}" up --build -d --wait
 curl --fail --silent --show-error http://127.0.0.1:58100/health >/dev/null
+curl --fail --silent --show-error http://127.0.0.1:58180/ >/dev/null
+curl --fail --silent --show-error http://127.0.0.1:58180/admin/ >/dev/null
+curl --fail --silent --show-error http://127.0.0.1:58180/api/v1/auth/mode >/dev/null
 
 "${COMPOSE[@]}" exec -T api alembic upgrade head
 "${COMPOSE[@]}" exec -T api python -m scripts.import_geo_units
@@ -16,6 +19,8 @@ curl --fail --silent --show-error http://127.0.0.1:58100/health >/dev/null
 
 echo
 echo "Forsat QA is ready."
+echo "Website: http://127.0.0.1:58180"
+echo "Admin panel: http://127.0.0.1:58180/admin/"
 echo "API: http://127.0.0.1:58100"
 echo "Health: http://127.0.0.1:58100/health"
 echo "Auth mode: http://127.0.0.1:58100/api/v1/auth/mode"
