@@ -1,6 +1,10 @@
 name: Forsat QA Android APK
 
 on:
+  workflow_run:
+    workflows: ["Deploy Forsat QA"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       api_base_url:
@@ -13,11 +17,12 @@ permissions:
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Validate isolated QA API URL
         env:
-          API_BASE_URL: ${{ inputs.api_base_url }}
+          API_BASE_URL: ${{ github.event_name == 'workflow_run' && 'https://test.forsat.mobinatec.ir' || inputs.api_base_url }}
         shell: bash
         run: |
           set -euo pipefail
@@ -83,7 +88,7 @@ jobs:
       - name: Build QA APK
         working-directory: mobile
         env:
-          API_BASE_URL: ${{ inputs.api_base_url }}
+          API_BASE_URL: ${{ github.event_name == 'workflow_run' && 'https://test.forsat.mobinatec.ir' || inputs.api_base_url }}
         run: flutter build apk --release --dart-define=API_BASE_URL="$API_BASE_URL"
       - uses: actions/upload-artifact@v4
         with:
