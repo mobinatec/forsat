@@ -86,7 +86,7 @@ docker run --rm --network autoparts_proxy \
   -v /etc/letsencrypt:/etc/letsencrypt \
   certbot/certbot:latest certonly --webroot -w /var/www/certbot \
   -d "$DOMAIN" --agree-tos --non-interactive \
-  --register-unsafely-without-email --keep-until-expiring
+  --register-unsafely-without-email --keep-until-expiring --no-directory-hooks
 
 test -s "/etc/letsencrypt/live/$DOMAIN/fullchain.pem"
 test -s "/etc/letsencrypt/live/$DOMAIN/privkey.pem"
