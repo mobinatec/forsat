@@ -85,13 +85,13 @@ Do not bake long-lived TURN credentials into a public APK. Background/terminated
 Stop while preserving QA data:
 
 ```bash
-docker compose -f docker-compose.qa.yml down
+docker compose --env-file .env.qa -f docker-compose.qa.yml down
 ```
 
 Delete the QA stack and all QA database/media/private-document data for a clean run:
 
 ```bash
-docker compose -f docker-compose.qa.yml down -v
+docker compose --env-file .env.qa -f docker-compose.qa.yml down -v
 ```
 
 ## Explicit non-goals
