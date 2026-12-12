@@ -1,3 +1,4 @@
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
@@ -7,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import models
+from app.core import settings
 from app.db import Base, get_db
 from app.main import app
 from app.security import get_current_user
@@ -772,7 +774,7 @@ def test_provider_cannot_link_service_from_another_profession(client, db_session
     assert response.status_code == 422
 
 
-def test_provider_onboarding_persists_selected_profession(client, db_session):
+def test_provider_onboarding_persists_selected_profession(client, db_session, tmp_path, monkeypatch):
     provider_user = make_user(db_session, "+989120000088")
     category = models.Category(title="تأسیسات", slug="plumbing")
     db_session.add(category)
@@ -780,6 +782,12 @@ def test_provider_onboarding_persists_selected_profession(client, db_session):
     profession = models.Profession(category_id=category.id, title="لوله‌کش", slug="plumber-onboard")
     db_session.add(profession)
     db_session.flush()
+    monkeypatch.setattr(settings, "media_root", str(tmp_path / "media"))
+    private_root = Path(settings.media_root).parent / "private_onboarding"
+    private_root.mkdir(parents=True, exist_ok=True)
+    documents = {"national_id": "c" * 32 + ".jpg", "selfie": "d" * 32 + ".png"}
+    for file_name in documents.values():
+        (private_root / file_name).write_bytes(b"test-image")
     db_session.add(models.ProviderOnboardingDraft(
         user_id=provider_user.id,
         current_step=4,
@@ -790,6 +798,7 @@ def test_provider_onboarding_persists_selected_profession(client, db_session):
             "address": "تهران، خیابان نمونه، پلاک ۱",
             "postal_code": "1234567890",
             "profession_id": str(profession.id),
+            "documents": documents,
         },
     ))
     db_session.commit()
