@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     otp_max_requests: int = 3
     otp_debug_response: bool = False
     dev_auth_enabled: bool = True
+    payments_sandbox_enabled: bool = False
+    payments_require_checkout: bool = False
     kavenegar_api_key: str = ""
     kavenegar_otp_template: str = ""
     kavenegar_timeout_seconds: float = 10.0
