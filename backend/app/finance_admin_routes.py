@@ -2,7 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import Integer, String, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -34,7 +34,7 @@ def finance_overview(db: Session = Depends(get_db), _admin: User = Depends(requi
     wallet_count, available, held, frozen = db.query(
         func.count(WalletAccount.id), func.coalesce(func.sum(WalletAccount.available_balance_rial), 0),
         func.coalesce(func.sum(WalletAccount.held_balance_rial), 0),
-        func.coalesce(func.sum(func.cast(WalletAccount.is_frozen, type_=__import__('sqlalchemy').Integer)), 0),
+        func.coalesce(func.sum(WalletAccount.is_frozen.cast(Integer)), 0),
     ).one()
     payment_rows = db.query(PaymentIntent.status, func.count(PaymentIntent.id), func.coalesce(func.sum(PaymentIntent.amount_rial), 0)).group_by(PaymentIntent.status).all()
     tx_count = db.scalar(select(func.count(WalletTransaction.id)) ) or 0
@@ -59,7 +59,7 @@ def finance_wallets(
     query = select(WalletAccount, User).join(User, User.id == WalletAccount.user_id)
     if q:
         pattern = f"%{q.strip()}%"
-        query = query.where(or_(User.full_name.ilike(pattern), User.phone.ilike(pattern), User.id.cast(__import__('sqlalchemy').String).ilike(pattern)))
+        query = query.where(or_(User.full_name.ilike(pattern), User.phone.ilike(pattern), User.id.cast(String).ilike(pattern)))
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     rows = db.execute(query.order_by(WalletAccount.updated_at.desc()).offset(offset).limit(limit)).all()
     return {"items": [_wallet_item(wallet, user) for wallet, user in rows], "total": total, "limit": limit, "offset": offset}
