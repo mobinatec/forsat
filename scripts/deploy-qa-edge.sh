@@ -92,9 +92,9 @@ certbot_output="$(docker run --rm --network autoparts_proxy \
   certbot/certbot:latest certonly --webroot -w /var/www/certbot \
   -d "$DOMAIN" --agree-tos --non-interactive \
   --register-unsafely-without-email --keep-until-expiring --no-directory-hooks 2>&1)" || certbot_status=$?
-printf '%s\\n' "$certbot_output"
+printf '%s\n' "$certbot_output"
 if (( certbot_status != 0 )); then
-  if grep -Fq 'Certificate not yet due for renewal; no action taken.' <<<"$certbot_output"; then
+  if grep -Fq 'Certificate not yet due for renewal' <<<"$certbot_output"; then
     echo "Existing QA TLS certificate is valid and does not need renewal; continuing."
   else
     echo "Certbot failed with exit code $certbot_status." >&2
