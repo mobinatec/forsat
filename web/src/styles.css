@@ -117,3 +117,29 @@ body{background:#f7faf8;color:#183d35}
 .orderReviewBox>textarea{resize:vertical;line-height:1.8}
 .orderReviewBox>p{margin:0;line-height:1.8;color:#526b60}
 .orderReviewBox>.modalPrimary{justify-self:start}
+
+
+.supportCustomer{display:grid;gap:20px}
+.supportCreateForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:20px;border:1px solid #e6eaf0;border-radius:18px;background:#fff}
+.supportCreateForm h3{grid-column:1/-1;margin:0 0 6px}
+.supportCreateForm label{font-size:13px;color:#526174}
+.supportCreateForm input,.supportCreateForm select,.supportCreateForm textarea{width:100%;border:1px solid #dce3eb;border-radius:10px;padding:11px 12px;font:inherit;background:#fff}
+.supportCreateForm textarea,.supportCreateForm button{grid-column:1/-1}
+.supportCustomerGrid{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:16px;min-height:360px}
+.supportCustomerList,.supportCustomerConversation{border:1px solid #e6eaf0;border-radius:16px;background:#fff;padding:14px;min-width:0}
+.supportCustomerList h3{margin:0 0 10px}
+.supportCustomerList button{width:100%;display:grid;gap:6px;text-align:right;padding:12px;border:1px solid #e6eaf0;border-radius:12px;background:#fff;margin-bottom:8px;cursor:pointer;font:inherit}
+.supportCustomerList button.active{border-color:#2563eb;background:#eff6ff}
+.supportCustomerList small,.supportCustomerHead small{color:#64748b;font-size:12px}
+.supportCustomerConversation{display:flex;flex-direction:column;gap:12px}
+.supportCustomerHead{border-bottom:1px solid #e6eaf0;padding-bottom:10px}
+.supportCustomerHead h3{margin:0 0 5px}
+.supportCustomerMessages{display:flex;flex-direction:column;gap:10px;max-height:440px;overflow:auto}
+.supportCustomerMessages article{align-self:flex-end;max-width:min(90%,560px);padding:12px;border-radius:14px;background:#f1f5f9}
+.supportCustomerMessages article.admin{align-self:flex-start;background:#eff6ff}
+.supportCustomerMessages p{white-space:pre-wrap;line-height:1.8;margin:6px 0}
+.supportCustomerMessages small{color:#64748b;font-size:11px}
+.supportCustomerReply{display:grid;gap:8px;border-top:1px solid #e6eaf0;padding-top:12px}
+.supportCustomerReply textarea{width:100%;border:1px solid #dce3eb;border-radius:10px;padding:12px;font:inherit}
+.supportCustomerReply button{justify-self:start}
+@media(max-width:700px){.supportCreateForm{grid-template-columns:1fr}.supportCustomerGrid{grid-template-columns:1fr}.supportCustomerList{max-height:250px;overflow:auto}}
