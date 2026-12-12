@@ -1192,6 +1192,34 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
 
+
+  Future<void> _refundOrder(Map<String, dynamic> order) async {
+    final confirmed = await showDialog<bool>(context: context, builder: (context) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: AlertDialog(
+        title: const Text('بازپرداخت آزمایشی'),
+        content: const Text('اگر خدمت هنوز شروع نشده باشد، وجه آزمایشی به کیف پول مشتری برمی‌گردد و سفارش لغو می‌شود. ادامه می‌دهی؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('انصراف')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('تأیید بازپرداخت')),
+        ],
+      ),
+    ));
+    if (confirmed != true) return;
+    try {
+      final payment = await widget.api.orderPayment(order['id'].toString());
+      final result = await widget.api.refundSandboxPayment(payment['id'].toString());
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        result['status'] == 'refunded' ? 'بازپرداخت آزمایشی انجام شد و سفارش لغو شد.' : 'وضعیت بازپرداخت: '+result['status'].toString(),
+      )));
+      await _load();
+      setState(() { walletFuture = widget.api.wallet(); });
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   Future<void> _payOrder(Map<String, dynamic> order) async {
     final choice = await showModalBottomSheet<String>(context: context, builder: (context) => Directionality(
       textDirection: TextDirection.rtl,
@@ -1326,6 +1354,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     onPressed: () => _payOrder(order),
                     icon: const Icon(Icons.lock_outline),
                     label: Text('پرداخت آزمایشی · '+(((order['agreed_price_rial'] as num).toInt() / 10).round()).toString()+' تومان'),
+                  ),
+                )),
+              if (order['status'] == 'accepted')
+                Align(alignment: Alignment.centerRight, child: Padding(
+                  padding: const EdgeInsets.only(right: 16, bottom: 8),
+                  child: TextButton.icon(
+                    onPressed: () => _refundOrder(order),
+                    icon: const Icon(Icons.assignment_return_outlined),
+                    label: const Text('بازپرداخت آزمایشی و لغو سفارش'),
                   ),
                 )),
               if (order['status'] == 'accepted' || order['status'] == 'in_progress')
