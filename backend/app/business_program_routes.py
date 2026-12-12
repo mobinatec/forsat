@@ -254,9 +254,9 @@ def decide_violation(violation_id: UUID, payload: ViolationDecision, db: Session
             provider.is_accepting_orders = False
             provider.disciplinary_status = "suspended"
             item.action_taken = "suspension"
-        elif item.severity == 2 or count >= 2:
+        elif item.penalty_rial > 0 or item.severity == 2 or count >= 2:
             provider.disciplinary_status = "penalty"
-            item.action_taken = "penalty_pending"
+            item.action_taken = "penalty_pending" if item.penalty_rial > 0 else "warning"
         else:
             provider.disciplinary_status = "warning"
             item.action_taken = "warning"
