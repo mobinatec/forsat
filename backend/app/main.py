@@ -18,6 +18,7 @@ from app.location_routes import router as location_router
 from app.geo_routes import router as geo_router
 from app.assistant_routes import router as assistant_router
 from app.support_routes import router as support_router
+from app.payment_routes import router as payment_router
 
 app = FastAPI(title="Forsat API", description="پلتفرم جامع سفارش و ارائه خدمات", version="0.1.0")
 app.include_router(auth_router)
@@ -29,6 +30,7 @@ app.include_router(location_router)
 app.include_router(geo_router)
 app.include_router(assistant_router)
 app.include_router(support_router)
+app.include_router(payment_router)
 app.include_router(orders_router)
 
 
