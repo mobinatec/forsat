@@ -35,7 +35,12 @@ def test_postgis_location_write_and_nearby_search(postgis_session: Session):
     outsider = models.User(phone="+989199900002")
     postgis_session.add_all([user, outsider, category])
     postgis_session.flush()
-    provider = models.ProviderProfile(user_id=user.id)
+    provider = models.ProviderProfile(
+        user_id=user.id,
+        is_verified=True,
+        verification_status="approved",
+        is_accepting_orders=True,
+    )
     postgis_session.add(provider)
     postgis_session.flush()
     service = models.Service(
