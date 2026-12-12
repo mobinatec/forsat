@@ -1,43 +1,77 @@
 # Forsat isolated QA sandbox
 
-This guide describes the non-production configuration for exercising the full order, wallet, payment, refund and call lifecycle. Never enable the sandbox payment simulator on the production environment or against a production database.
+This is a disposable, local QA environment for testing Forsat end to end. It has its own PostgreSQL database, Redis instance, media storage and private onboarding storage. It does not mount, connect to, or import production data. Never enable the sandbox payment simulator on production or against a production database.
 
-## Environment flags
+## Start the complete isolated stack
 
-Configure these only on a separate development/staging deployment with its own database:
+Requirements: Docker Engine and the Docker Compose v2 plugin.
 
-```dotenv
-ENVIRONMENT=staging
-DEV_AUTH_ENABLED=true
-PAYMENTS_SANDBOX_ENABLED=true
-PAYMENTS_REQUIRE_CHECKOUT=true
-```
-
-All flags default safely. The payment API also checks the environment name; setting `PAYMENTS_SANDBOX_ENABLED=true` on `ENVIRONMENT=production` does not expose sandbox endpoints. Development login is likewise disabled in production.
-
-Apply migrations before starting the API:
+From the repository root:
 
 ```bash
-cd backend
-alembic upgrade head
+docker compose -f docker-compose.qa.yml up --build -d
+docker compose -f docker-compose.qa.yml ps
+curl --fail http://127.0.0.1:58100/health
 ```
+
+The API is at `http://127.0.0.1:58100`; PostgreSQL is bound to `127.0.0.1:55433` and Redis to `127.0.0.1:56380`. All data is held in explicitly named `forsat_qa_*` volumes. No service is bound to a public network interface. This file is standalone: do not combine it with production or regular development Compose files.
+
+## QA capabilities enabled
+
+- Passwordless test login for non-admin customer/provider accounts (any valid E.164 mobile number).
+- Wallet sandbox top-ups, deterministic simulated card success/failure, escrow holds, refunds before work starts, and provider ledger settlement.
+- Mandatory sandbox checkout before starting/completing a paid order.
+- In-app call signaling and WebRTC audio support.
+- Persistent QA media and private provider-document storage.
+- A separate QA admin bootstrap login at `qa-admin@forsat.local`; initial password is the local-only placeholder in Compose. Change it before using the admin panel.
+
+No SMS is sent: Kavenegar credentials are intentionally empty and OTP debug responses are disabled. Admin MFA is disabled only for this disposable local stack. Never reuse any local placeholder credentials outside QA.
+
+## Initialize database and catalog
+
+```bash
+docker compose -f docker-compose.qa.yml exec api alembic upgrade head
+docker compose -f docker-compose.qa.yml exec api python -m scripts.import_geo_units
+docker compose -f docker-compose.qa.yml exec api python -m scripts.seed_catalog
+docker compose -f docker-compose.qa.yml exec api python -m scripts.verify_catalog
+```
+
+To add clearly marked demo providers/services for discovery testing:
+
+```bash
+docker compose -f docker-compose.qa.yml exec -e FORSAT_SEED_DEMO_DATA=1 api python -m scripts.seed_demo
+```
+
+Demo providers/services are explicitly marked «نمونه». Do not seed fake customer accounts or fake orders; create those interactively using dev login and the real order flow.
 
 ## End-to-end test sequence
 
-1. Create a customer account using any E.164-formatted mobile number in the staging app. No OTP is sent.
-2. Create a second account for a provider. Complete onboarding, approve the provider in admin, add an active service, set a service area and turn availability on.
-3. As the customer, submit a marketplace, selected-provider, scheduled or immediate request.
-4. As the provider, open incoming requests; accept an immediate/selected request or submit a quote to a marketplace request.
-5. As the customer, compare quotes and accept one. The order becomes `accepted`.
-6. Open Wallet and add test balance, or select the sandbox card gateway from the order payment action. The gateway can return a deterministic success or failure; no card number is collected and no money moves.
-7. For wallet checkout, verify insufficient-balance handling, top up, and retry. For a successful payment, verify the amount is held in escrow.
-8. Start the job as the assigned provider. Complete it and verify the escrow is released to the provider wallet exactly once.
-9. Before starting work, test the refund action on an accepted order and verify the customer's sandbox balance is restored.
-10. After a provider is assigned, initiate an in-app call from the order. The other participant receives an in-app ringing prompt while the app is open; accept/reject and exercise WebRTC audio, mute and hang-up.
+1. Create a customer account using an E.164 mobile number, e.g. `+989120000001`. No OTP is sent.
+2. Create a separate provider account using a different number. Complete provider onboarding; use QA admin tools to review/approve identity documents; add an active service, set service areas and turn availability on.
+3. As the customer, create marketplace, selected-provider, scheduled or immediate requests. Check required location/time validation.
+4. As the provider, open incoming requests; accept an immediate/selected request or submit a quote for a marketplace request.
+5. As the customer, compare quotes, accept one and verify the agreed price/order status.
+6. Verify unpaid work cannot start. Add sandbox wallet balance or choose the simulated card gateway. Test insufficient balance and deterministic gateway failure, then success. No card details are collected and no money moves.
+7. Verify successful checkout moves the amount into escrow. Repeat the same idempotency key and verify no duplicate top-up/charge.
+8. Start the job as the assigned provider, complete it, and verify escrow is released to the provider wallet exactly once.
+9. On a separate accepted but not started order, test refund and verify the customer's sandbox balance is restored and the order is cancelled. Refund after work starts must be rejected.
+10. After a provider is assigned, initiate an in-app call from the order. The other participant receives an in-app ringing prompt while the app is foregrounded; accept/reject, exchange WebRTC offer/answer/ICE, mute and hang up.
+11. Verify privacy: a third account cannot view another user's orders, wallet transactions, payment intents, call session or signaling payloads.
+12. Exercise support case creation/replies/admin handling, provider portfolio uploads, service-area changes, document review, provider availability, and customer completion/review flows.
 
-## Call connectivity
+## Build and connect the mobile app
 
-The mobile client uses WebRTC audio and a signaling API. A public STUN server is configured as a basic connectivity aid. For reliable production calls across mobile carriers, NATs and restrictive networks, provision a TURN service and pass its values as build-time defines:
+For a phone on the same computer/network, build with an API address reachable from that phone (not localhost on the phone):
+
+```bash
+flutter build apk --release --dart-define=API_BASE_URL=http://YOUR_COMPUTER_LAN_IP:58100
+```
+
+The default local QA API is loopback-only. For LAN device testing, deliberately change the API port binding to a private LAN interface and apply firewall rules. Never expose this sandbox directly to the public internet. For remote two-device testing, use a separate staging host, database, TLS ingress, restricted access and dedicated credentials.
+
+## Call connectivity limitations
+
+A public STUN server is a basic aid only. For reliable calls across restrictive mobile networks, provision TURN and pass short-lived credentials at build time:
 
 ```bash
 --dart-define=TURN_SERVER_URL=turns:turn.example.net:5349
@@ -45,13 +79,27 @@ The mobile client uses WebRTC audio and a signaling API. A public STUN server is
 --dart-define=TURN_SERVER_CREDENTIAL=<short-lived-credential>
 ```
 
-Do not bake long-lived TURN credentials into a public APK. A production deployment should issue short-lived TURN credentials from an authenticated backend endpoint.
+Do not bake long-lived TURN credentials into a public APK. Background/terminated-app ringing requires push delivery (e.g. FCM), Android notification channels/full-screen intent policy, and iOS PushKit/CallKit configuration.
 
-Incoming-call ringing currently polls while the app is foregrounded. Background/terminated-app ringing requires Firebase Cloud Messaging (or another push provider), Android notification channels/full-screen intent policy, and iOS PushKit/CallKit configuration. Those credentials and native platform configuration are not present in this repository yet.
+## Stop and reset
 
-## Explicit non-goals of this simulator
+Stop while preserving QA data:
 
-- Sandbox top-ups and gateway outcomes are fake ledger entries for QA only; they are not real deposits, card charges, refunds or bank settlement.
+```bash
+docker compose -f docker-compose.qa.yml down
+```
+
+Delete the QA stack and all QA database/media/private-document data for a clean run:
+
+```bash
+docker compose -f docker-compose.qa.yml down -v
+```
+
+## Explicit non-goals
+
+- Sandbox top-ups/gateway outcomes are fake ledger entries, not real deposits, card charges, refunds or bank settlement.
 - Provider wallet balances are not withdrawable.
-- No production payment gateway credentials are used.
-- A successful CI build does not replace two-device network testing with real microphones, carriers and TURN connectivity.
+- No production gateway or SMS credentials are included.
+- This local stack is not a public staging deployment.
+- Incoming call notifications are foreground-only until push infrastructure is configured.
+- CI success does not replace two-device testing with real microphones, mobile carriers and TURN connectivity.
