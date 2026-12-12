@@ -89,7 +89,14 @@ jobs:
             } > .env.qa
             chmod 600 .env.qa
           fi
-
+          # Rotate the bootstrap password once before handing out admin access.
+          # Never echo QA credentials into public workflow logs.
+          if ! grep -q '^QA_ADMIN_PASSWORD_ROTATED=1$' .env.qa; then
+            new_admin_password="$(openssl rand -hex 32)"
+            sed -i "s/^QA_ADMIN_BOOTSTRAP_PASSWORD=.*/QA_ADMIN_BOOTSTRAP_PASSWORD=$new_admin_password/" .env.qa
+            printf 'QA_ADMIN_PASSWORD_ROTATED=1\n' >> .env.qa
+            chmod 600 .env.qa
+          fi
           docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml config --quiet
           if ! docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml up --build -d --wait; then
             docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml ps || true
@@ -181,6 +188,13 @@ jobs:
             fi
             docker exec codesazan-edge-1 nginx -t
             docker exec codesazan-edge-1 nginx -s reload
+            echo 'Server-side QA DNS:'
+            getent ahostsv4 test.forsat.mobinatec.ir || true
+            getent ahostsv6 test.forsat.mobinatec.ir || true
+            echo 'QA certificate SAN:'
+            openssl x509 -in "$cert/fullchain.pem" -noout -subject -issuer -ext subjectAltName
+            echo 'Active edge QA TLS vhost:'
+            docker exec codesazan-edge-1 nginx -T 2>&1 | grep -n -A18 -B2 'server_name test.forsat.mobinatec.ir' || true
             curl --fail --silent --show-error --max-time 20 https://test.forsat.mobinatec.ir/ >/dev/null
             curl --fail --silent --show-error --max-time 20 https://test.forsat.mobinatec.ir/admin/ >/dev/null
             curl --fail --silent --show-error --max-time 20 https://test.forsat.mobinatec.ir/api/v1/auth/mode >/dev/null
@@ -192,7 +206,6 @@ jobs:
           fi
 
           echo "QA admin email: qa-admin@forsat.local"
-          echo "QA admin bootstrap password (store securely): $(sed -n 's/^QA_ADMIN_BOOTSTRAP_PASSWORD=//p' .env.qa)"
           echo "QA website: https://test.forsat.mobinatec.ir"
           echo "QA admin: https://test.forsat.mobinatec.ir/admin/"
           echo "QA API: https://test.forsat.mobinatec.ir"
@@ -202,9 +215,29 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --max-time 20 https://test.forsat.mobinatec.ir/ >/dev/null
-          curl --fail --silent --show-error --max-time 20 https://test.forsat.mobinatec.ir/admin/ >/dev/null
-          curl --fail --silent --show-error --max-time 20 https://test.forsat.mobinatec.ir/api/v1/auth/mode
+          host=test.forsat.mobinatec.ir
+          echo "=== DNS IPv4 ==="
+          getent ahostsv4 "$host" || true
+          echo "=== DNS IPv6 ==="
+          getent ahostsv6 "$host" || true
+          echo "=== Certificate presented by public IPv4 ingress ==="
+          timeout 15 openssl s_client -connect "$host:443" -servername "$host" </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -ext subjectAltName || true
+          for path in / /admin/ /api/v1/auth/mode; do
+            curl -4 --fail --silent --show-error --max-time 20 "https://$host$path" >/dev/null
+            echo "IPv4 HTTPS OK: $path"
+          done
+          ipv6_records="$(getent ahostsv6 "$host" || true)"
+          if [[ -n "$ipv6_records" ]]; then
+            ipv6_address="$(printf '%s\n' "$ipv6_records" | awk 'NR==1 {print $1}')"
+            echo "=== Certificate and routes over public IPv6 ingress ($ipv6_address) ==="
+            timeout 15 openssl s_client -connect "[$ipv6_address]:443" -servername "$host" </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -ext subjectAltName || true
+            for path in / /admin/ /api/v1/auth/mode; do
+              curl -6 --fail --silent --show-error --max-time 20 "https://$host$path" >/dev/null
+              echo "IPv6 HTTPS OK: $path"
+            done
+          else
+            echo "No public IPv6 record; IPv4 ingress is the active route."
+          fi
 
       - name: Cleanup SSH key
         if: always()
