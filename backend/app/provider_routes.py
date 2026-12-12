@@ -249,6 +249,7 @@ def update_provider_availability(
         raise HTTPException(status_code=404, detail="Provider profile not found.")
     if payload.is_accepting_orders and (
         not profile.is_verified or profile.verification_status != "approved"
+        or profile.is_suspended or profile.is_terminated
     ):
         raise HTTPException(status_code=403, detail="تأیید هویت و مدارک متخصص برای فعال‌کردن دریافت سفارش الزامی است.")
     profile.is_accepting_orders = payload.is_accepting_orders
