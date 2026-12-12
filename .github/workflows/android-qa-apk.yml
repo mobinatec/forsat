@@ -1,6 +1,8 @@
 name: Forsat QA Android APK
 
 on:
+  push:
+    branches: [codex/qa-certbot-share-edge-volume]
   workflow_run:
     workflows: ["Deploy Forsat QA"]
     types: [completed]
@@ -17,12 +19,12 @@ permissions:
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Validate isolated QA API URL
         env:
-          API_BASE_URL: ${{ github.event_name == 'workflow_run' && 'https://test.forsat.mobinatec.ir' || inputs.api_base_url }}
+          API_BASE_URL: ${{ github.event_name == 'workflow_dispatch' && inputs.api_base_url || 'https://test.forsat.mobinatec.ir' }}
         shell: bash
         run: |
           set -euo pipefail
