@@ -50,7 +50,8 @@ services:
       MEDIA_ROOT: /app/media
       ADMIN_LOGIN_EMAIL: qa-admin@forsat.local
       ADMIN_BOOTSTRAP_PASSWORD: Forsat-QA-Admin-Only-Change
-      ADMIN_TOTP_ENCRYPTION_KEY: local-qa-only-encryption-key-change
+      ADMIN_MFA_ENABLED: "false"
+      ADMIN_TOTP_ENCRYPTION_KEY: ""
     ports:
       - "127.0.0.1:58100:8000"
     volumes:
