@@ -87,7 +87,7 @@ docker volume create "$QA_CERT_VOLUME" >/dev/null
 find_qa_certificate() {
   local minimum_seconds="$1" discovered
   CERT_DIR=""
-  discovered="$(docker run --rm -v "$QA_CERT_VOLUME:/etc/letsencrypt:ro" certbot/certbot:latest sh -c '
+  discovered="$(docker run --rm --entrypoint sh -v "$QA_CERT_VOLUME:/etc/letsencrypt:ro" certbot/certbot:latest -c '
     domain="$1"
     minimum_seconds="$2"
     for candidate in /etc/letsencrypt/live/*; do
