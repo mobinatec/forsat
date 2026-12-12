@@ -444,6 +444,22 @@ def create_provider_review(
     return review
 
 
+@router.get("/orders/{order_id}/provider-review", response_model=ProviderReviewRead | None)
+def get_customer_order_review(
+    order_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    order = db.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found.")
+    if order.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Only the customer can view this order review.")
+    return db.scalar(select(ProviderReview).where(
+        ProviderReview.order_id == order.id,
+        ProviderReview.customer_id == current_user.id,
+    ))
+
 
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _MAX_VIDEO_BYTES = 80 * 1024 * 1024
