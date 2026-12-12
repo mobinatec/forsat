@@ -137,8 +137,11 @@ cleanup_cert_copy() {
   rm -rf "$CERT_STAGE_DIR"
 }
 trap cleanup_cert_copy EXIT
-docker cp -L "$QA_CERT_COPY_CONTAINER:$CERT_DIR/fullchain.pem" "$CERT_STAGE_DIR/fullchain.pem"
-docker cp -L "$QA_CERT_COPY_CONTAINER:$CERT_DIR/privkey.pem" "$CERT_STAGE_DIR/privkey.pem"
+docker start "$QA_CERT_COPY_CONTAINER" >/dev/null
+docker exec "$QA_CERT_COPY_CONTAINER" cat "$CERT_DIR/fullchain.pem" > "$CERT_STAGE_DIR/fullchain.pem"
+docker exec "$QA_CERT_COPY_CONTAINER" cat "$CERT_DIR/privkey.pem" > "$CERT_STAGE_DIR/privkey.pem"
+openssl x509 -in "$CERT_STAGE_DIR/fullchain.pem" -noout -checkhost "$DOMAIN" >/dev/null
+test -s "$CERT_STAGE_DIR/privkey.pem"
 docker exec "$EDGE_CONTAINER" mkdir -p /etc/nginx/qa-certs
 docker cp "$CERT_STAGE_DIR/fullchain.pem" "$EDGE_CONTAINER:/etc/nginx/qa-certs/fullchain.pem"
 docker cp "$CERT_STAGE_DIR/privkey.pem" "$EDGE_CONTAINER:/etc/nginx/qa-certs/privkey.pem"
