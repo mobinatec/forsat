@@ -1185,7 +1185,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Card(child: Padding(padding: const EdgeInsets.all(22), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('موجودی قابل استفاده', style: TextStyle(color: Colors.black54)),
             const SizedBox(height: 8),
-            Text(((data['available_balance_rial'] as num?)?.toInt() ?? 0) ~/ 10 .toString()+' تومان',
+            Text((((data['available_balance_rial'] as num?)?.toInt() ?? 0) ~/ 10).toString()+' تومان',
               style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF087F72))),
             const SizedBox(height: 6),
             Text('مبلغ امانی: '+(((data['held_balance_rial'] as num?)?.toInt() ?? 0) ~/ 10).toString()+' تومان'),
@@ -1201,7 +1201,7 @@ class _HomeScreenState extends State<HomeScreen> {
             leading: const CircleAvatar(child: Icon(Icons.receipt_long_outlined)),
             title: Text(tx['description']?.toString() ?? 'تراکنش کیف پول'),
             subtitle: Text(tx['type']?.toString() ?? ''),
-            trailing: Text(((tx['amount_rial'] as num?)?.toInt() ?? 0) ~/ 10 .toString()+' تومان'),
+            trailing: Text((((tx['amount_rial'] as num?)?.toInt() ?? 0) ~/ 10).toString()+' تومان'),
           ))),
         ]));
     });
