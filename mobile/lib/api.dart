@@ -308,6 +308,21 @@ class ForsatApi {
     });
   }
 
+  Future<Map<String, dynamic>> updateProviderLiveLocation({required double latitude, required double longitude, double? accuracyMeters}) async {
+    final value = await token;
+    final response = await http.put(_uri('/api/v1/providers/me/live-location'),
+      headers: {'Accept':'application/json','Content-Type':'application/json', if (value != null) 'Authorization':'Bearer $value'},
+      body: jsonEncode({'latitude':latitude,'longitude':longitude,'accuracy_meters':accuracyMeters,'consented':true}));
+    return _decode(response);
+  }
+
+  Future<void> stopProviderLiveLocation() async {
+    final value = await token;
+    final response = await http.delete(_uri('/api/v1/providers/me/live-location'),
+      headers: {'Accept':'application/json', if (value != null) 'Authorization':'Bearer $value'});
+    if (response.statusCode != 200) _decode(response);
+  }
+
   Future<List<dynamic>> nearbyProviders(String orderId, {double radiusKm = 25}) async {
     final result = await get('/api/v1/orders/$orderId/nearby-providers', authenticated: true,
       query: {'radius_km': radiusKm.toString(), 'limit': '30'});
