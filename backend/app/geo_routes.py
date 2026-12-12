@@ -211,9 +211,20 @@ def list_provider_service_areas(db: Session = Depends(get_db),
     if provider is None:
         raise HTTPException(status_code=403, detail="پروفایل متخصص لازم است.")
     rows = db.scalars(select(ProviderServiceArea).where(ProviderServiceArea.provider_id == provider.id)).all()
-    return {"items": [{"id": str(x.id), "geo_unit_id": str(x.geo_unit_id) if x.geo_unit_id else None,
-        "radius_meters": x.radius_meters, "center_latitude": x.center_latitude,
-        "center_longitude": x.center_longitude, "is_active": x.is_active} for x in rows]}
+    items = []
+    for area in rows:
+        unit = db.get(GeoUnit, area.geo_unit_id) if area.geo_unit_id else None
+        items.append({
+            "id": str(area.id),
+            "geo_unit_id": str(area.geo_unit_id) if area.geo_unit_id else None,
+            "geo_unit_name": unit.name if unit else None,
+            "geo_unit_type": unit.unit_type if unit else None,
+            "radius_meters": area.radius_meters,
+            "center_latitude": area.center_latitude,
+            "center_longitude": area.center_longitude,
+            "is_active": area.is_active,
+        })
+    return {"items": items}
 
 
 @router.post("/providers/me/service-areas", status_code=201)
@@ -230,9 +241,17 @@ def add_provider_service_area(payload: ServiceAreaInput, db: Session = Depends(g
     db.add(item)
     db.commit()
     db.refresh(item)
-    return {"id": str(item.id), "geo_unit_id": str(item.geo_unit_id) if item.geo_unit_id else None,
-            "radius_meters": item.radius_meters, "center_latitude": item.center_latitude,
-            "center_longitude": item.center_longitude, "is_active": item.is_active}
+    unit = db.get(GeoUnit, item.geo_unit_id) if item.geo_unit_id else None
+    return {
+        "id": str(item.id),
+        "geo_unit_id": str(item.geo_unit_id) if item.geo_unit_id else None,
+        "geo_unit_name": unit.name if unit else None,
+        "geo_unit_type": unit.unit_type if unit else None,
+        "radius_meters": item.radius_meters,
+        "center_latitude": item.center_latitude,
+        "center_longitude": item.center_longitude,
+        "is_active": item.is_active,
+    }
 
 
 @router.delete("/providers/me/service-areas/{area_id}", status_code=204)
