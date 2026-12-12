@@ -135,8 +135,8 @@ start = text.index("# FORSAT-QA-MANAGED-BEGIN HTTPS")
 end_marker = "# FORSAT-QA-MANAGED-END HTTPS"
 end = text.index(end_marker, start) + len(end_marker)
 block = text[start:end]
-block, cert_count = re.subn(r"(?m)^\\s*ssl_certificate\\s+[^;]+;", f"  ssl_certificate {cert_dir}/fullchain.pem;", block)
-block, key_count = re.subn(r"(?m)^\\s*ssl_certificate_key\\s+[^;]+;", f"  ssl_certificate_key {cert_dir}/privkey.pem;", block)
+block, cert_count = re.subn(r"(?m)^\s*ssl_certificate\s+[^;]+;", f"  ssl_certificate {cert_dir}/fullchain.pem;", block)
+block, key_count = re.subn(r"(?m)^\s*ssl_certificate_key\s+[^;]+;", f"  ssl_certificate_key {cert_dir}/privkey.pem;", block)
 if cert_count != 1 or key_count != 1:
     raise SystemExit("Expected exactly one QA certificate and key directive in managed HTTPS block")
 path.write_text(text[:start] + block + text[end:])
