@@ -456,6 +456,9 @@ def list_nearby_providers_for_immediate_order(
         raise HTTPException(status_code=409, detail="این سفارش دیگر در مرحله انتخاب متخصص آنی نیست.")
     if order.location_latitude is None or order.location_longitude is None:
         raise HTTPException(status_code=422, detail="موقعیت مکانی سفارش ثبت نشده است.")
+    selected_service = db.get(Service, order.service_id) if order.service_id is not None else None
+    catalog_service_id = order.taxonomy_service_id or (selected_service.catalog_service_id if selected_service is not None else None)
+    service_title = selected_service.title if selected_service is not None and catalog_service_id is None else None
     rows = db.execute(text("""
         SELECT p.id AS provider_id, u.full_name, p.headline, p.provider_tier,
                p.performance_score,
@@ -473,8 +476,8 @@ def list_nearby_providers_for_immediate_order(
           AND p.is_terminated IS FALSE AND u.is_active IS TRUE
           AND pl.consented IS TRUE AND pl.expires_at > now()
           AND s.is_active IS TRUE AND s.category_id=:category_id
-          AND (:service_id IS NULL OR s.id=:service_id)
-          AND (:taxonomy_service_id IS NULL OR s.catalog_service_id=:taxonomy_service_id)
+          AND (:catalog_service_id IS NULL OR s.catalog_service_id=:catalog_service_id)
+          AND (:service_title IS NULL OR lower(s.title)=lower(:service_title))
           AND ST_DWithin(
               ST_SetSRID(ST_MakePoint(pl.longitude,pl.latitude),4326)::geography,
               ST_SetSRID(ST_MakePoint(:longitude,:latitude),4326)::geography,
@@ -501,7 +504,7 @@ def list_nearby_providers_for_immediate_order(
         LIMIT :limit
     """), {
         "longitude": order.location_longitude, "latitude": order.location_latitude,
-        "category_id": order.category_id, "service_id": order.service_id, "taxonomy_service_id": order.taxonomy_service_id,
+        "category_id": order.category_id, "catalog_service_id": catalog_service_id, "service_title": service_title,
         "radius_meters": int(radius_km * 1000), "limit": limit,
         "geo_unit_id": order.location_geo_unit_id,
     }).mappings().all()
