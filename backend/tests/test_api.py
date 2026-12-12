@@ -1016,3 +1016,23 @@ def test_public_provider_directory_rejects_invalid_filters(client):
     assert client.get("/api/v1/providers?min_rating=6").status_code == 422
     assert client.get("/api/v1/providers?sort=unknown").status_code == 422
     assert client.get("/api/v1/providers?page_size=100").status_code == 422
+
+
+def test_development_login_creates_user_without_otp(client, db_session, monkeypatch):
+    monkeypatch.setattr(settings, "environment", "development")
+    monkeypatch.setattr(settings, "dev_auth_enabled", True)
+    response = client.post("/api/v1/auth/dev-login", json={"phone": "+989120000099"})
+    assert response.status_code == 200
+    assert response.json()["access_token"]
+    user = db_session.query(models.User).filter_by(phone="+989120000099").one()
+    assert user.role == "customer"
+    headers = {"Authorization": "Bearer " + response.json()["access_token"]}
+    assert client.get("/api/v1/orders", headers=headers).status_code == 200
+
+
+def test_development_login_is_disabled_in_production(client, monkeypatch):
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "dev_auth_enabled", True)
+    response = client.post("/api/v1/auth/dev-login", json={"phone": "+989120000098"})
+    assert response.status_code == 404
+    assert client.get("/api/v1/auth/mode").json()["dev_login_enabled"] is False
