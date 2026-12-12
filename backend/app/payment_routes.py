@@ -148,18 +148,18 @@ def create_sandbox_payment_intent(payload: PaymentIntentCreate, db: Session = De
         raise HTTPException(status_code=403, detail="فقط مشتری سفارش می‌تواند پرداخت کند.")
     if order.status != "accepted" or order.agreed_price_rial is None or order.assigned_provider_id is None:
         raise HTTPException(status_code=409, detail="ابتدا پیشنهاد قیمت متخصص را تأیید کنید.")
-    completed_or_active = db.scalar(select(PaymentIntent).where(
-        PaymentIntent.order_id == order.id,
-        PaymentIntent.status.in_(["requires_confirmation", "succeeded", "settled"]),
-    ))
-    if completed_or_active is not None:
-        raise HTTPException(status_code=409, detail="برای این سفارش یک تراکنش فعال یا موفق وجود دارد.")
     key = f"payment:{current_user.id}:{payload.idempotency_key}"
     existing = db.scalar(select(PaymentIntent).where(PaymentIntent.idempotency_key == key))
     if existing is not None:
         if existing.order_id != order.id or existing.payment_method != payload.payment_method:
             raise HTTPException(status_code=409, detail="کلید تکرار برای پرداخت دیگری استفاده شده است.")
         return {**_intent_json(existing), "replayed": True}
+    completed_or_active = db.scalar(select(PaymentIntent).where(
+        PaymentIntent.order_id == order.id,
+        PaymentIntent.status.in_(["requires_confirmation", "succeeded", "settled"]),
+    ))
+    if completed_or_active is not None:
+        raise HTTPException(status_code=409, detail="برای این سفارش یک تراکنش فعال یا موفق وجود دارد.")
     intent = PaymentIntent(
         user_id=current_user.id, order_id=order.id, amount_rial=order.agreed_price_rial,
         payment_method=payload.payment_method, idempotency_key=key,
