@@ -102,6 +102,7 @@ def upgrade() -> None:
             sa.Column("category", sa.String(80), nullable=False),
             sa.Column("description", sa.Text(), nullable=False),
             sa.Column("evidence_reference", sa.String(500), nullable=True),
+            sa.Column("appeal_reason", sa.Text(), nullable=True),
             sa.Column("status", sa.String(24), nullable=False, server_default="under_review"),
             sa.Column("penalty_rial", sa.BigInteger(), nullable=False, server_default="0"),
             sa.Column("penalty_collected_rial", sa.BigInteger(), nullable=False, server_default="0"),
@@ -114,6 +115,8 @@ def upgrade() -> None:
     violation_columns = {c["name"] for c in sa.inspect(conn).get_columns("provider_violations")}
     if "penalty_collected_rial" not in violation_columns:
         op.add_column("provider_violations", sa.Column("penalty_collected_rial", sa.BigInteger(), nullable=False, server_default="0"))
+    if "appeal_reason" not in violation_columns:
+        op.add_column("provider_violations", sa.Column("appeal_reason", sa.Text(), nullable=True))
     if "ix_provider_violations_provider_id" not in {i["name"] for i in sa.inspect(conn).get_indexes("provider_violations")}:
         op.create_index("ix_provider_violations_provider_id", "provider_violations", ["provider_id"])
 
@@ -153,6 +156,8 @@ def downgrade() -> None:
         if inspector.has_table(table) and index in {i["name"] for i in sa.inspect(conn).get_indexes(table)}:
             op.drop_index(index, table_name=table)
     violation_columns = {c["name"] for c in sa.inspect(conn).get_columns("provider_violations")} if sa.inspect(conn).has_table("provider_violations") else set()
+    if "appeal_reason" in violation_columns:
+        op.drop_column("provider_violations", "appeal_reason")
     if "penalty_collected_rial" in violation_columns:
         op.drop_column("provider_violations", "penalty_collected_rial")
     wallet_checks = {c["name"]: c.get("sqltext", "") for c in sa.inspect(conn).get_check_constraints("wallet_transactions")}
