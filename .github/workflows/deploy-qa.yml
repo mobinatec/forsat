@@ -91,7 +91,12 @@ jobs:
           fi
 
           docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml config --quiet
-          docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml up --build -d --wait
+          if ! docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml up --build -d --wait; then
+            docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml ps || true
+            docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml logs --tail=120 db redis api web || true
+            docker inspect --format='{{json .State.Health}}' forsat-qa-db-1 2>/dev/null || true
+            exit 1
+          fi
           docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml exec -T api alembic upgrade head
           docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml exec -T api python -m scripts.import_geo_units
           docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml exec -T api python -m scripts.seed_catalog
