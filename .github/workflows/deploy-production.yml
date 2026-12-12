@@ -161,7 +161,7 @@ jobs:
           if docker inspect forsat-prod-api-1 >/dev/null 2>&1; then
             docker cp forsat-prod-api-1:/app/private_onboarding/. "$migration_dir/" >/dev/null 2>&1 || true
           fi
-          docker run --rm -v forsat_prod_private_onboarding_data:/target -v "$migration_dir":/source:ro node:22-alpine sh -c 'cp -an /source/. /target/ 2>/dev/null || true'
+          tar -C "$migration_dir" -cf - . | docker run --rm -i -v forsat_prod_private_onboarding_data:/target node:22-alpine sh -c 'tar -C /target -xf -'
           rm -rf "$migration_dir"
           docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml up --pull never -d --build
           # Ensure the web container actually loads the freshly built Nginx proxy config.
