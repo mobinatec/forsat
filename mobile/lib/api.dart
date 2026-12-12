@@ -290,13 +290,13 @@ class ForsatApi {
         'rating': rating, 'comment': comment,
       });
 
-  Future<void> createOrder({
+  Future<Map<String, dynamic>> createOrder({
     required String categoryId, required String title,
     String? description, String? serviceId, DateTime? scheduledAt,
     String requestMode = "marketplace", String? targetProviderId,
     double? latitude, double? longitude,
   }) async {
-    await post('/api/v1/orders', authenticated: true, body: {
+    return post('/api/v1/orders', authenticated: true, body: {
       'category_id': categoryId, 'title': title,
       if (description != null && description.trim().isNotEmpty) 'description': description.trim(),
       if (serviceId != null) 'service_id': serviceId,
@@ -306,5 +306,11 @@ class ForsatApi {
       if (latitude != null && longitude != null) 'location_latitude': latitude,
       if (latitude != null && longitude != null) 'location_longitude': longitude,
     });
+  }
+
+  Future<List<dynamic>> nearbyProviders(String orderId, {double radiusKm = 25}) async {
+    final result = await get('/api/v1/orders/$orderId/nearby-providers', authenticated: true,
+      query: {'radius_km': radiusKm.toString(), 'limit': '30'});
+    return result['items'] is List ? result['items'] as List : const [];
   }
 }
