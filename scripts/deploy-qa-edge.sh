@@ -134,8 +134,8 @@ else
     'server {' \
     '  listen 443 ssl;' \
     '  server_name test.forsat.mobinatec.ir;' \
-    '  ssl_certificate /etc/letsencrypt/live/test.forsat.mobinatec.ir/fullchain.pem;' \
-    '  ssl_certificate_key /etc/letsencrypt/live/test.forsat.mobinatec.ir/privkey.pem;' \
+    "  ssl_certificate $CERT_DIR/fullchain.pem;" \
+    "  ssl_certificate_key $CERT_DIR/privkey.pem;" \
     '  ssl_protocols TLSv1.2 TLSv1.3;' \
     '  add_header Strict-Transport-Security "max-age=31536000" always;' \
     '  add_header X-Content-Type-Options "nosniff" always;' \
