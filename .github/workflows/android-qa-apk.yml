@@ -1,0 +1,70 @@
+name: Forsat QA Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: HTTPS base URL of the isolated QA API (not production)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate isolated QA API URL
+        env:
+          API_BASE_URL: ${{ inputs.api_base_url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os
+          from urllib.parse import urlparse
+          url = os.environ["API_BASE_URL"].strip().rstrip("/")
+          parsed = urlparse(url)
+          if parsed.scheme != "https" or not parsed.hostname:
+              raise SystemExit("QA APK requires a valid HTTPS API URL.")
+          if parsed.hostname.lower() == "forsat.mobinatec.ir":
+              raise SystemExit("Refusing to build a QA APK pointed at production.")
+          if parsed.username or parsed.password or parsed.query or parsed.fragment:
+              raise SystemExit("API URL must not contain credentials, query, or fragment.")
+          print("Validated isolated QA API host:", parsed.hostname)
+          PY
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Android project
+        working-directory: mobile
+        run: flutter create --platforms android --org ir.mobinatec --project-name forsat_mobile .
+      - name: Add Android network and audio permissions
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          sed -i '/<application/i\\    <uses-permission android:name="android.permission.INTERNET" />' android/app/src/main/AndroidManifest.xml
+          sed -i '/<uses-permission android:name="android.permission.INTERNET" \/>/a\\    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\\n    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />\\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />' android/app/src/main/AndroidManifest.xml
+      - name: Install dependencies
+        working-directory: mobile
+        run: flutter pub get
+      - name: Analyze and test
+        working-directory: mobile
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test
+      - name: Build QA APK
+        working-directory: mobile
+        env:
+          API_BASE_URL: ${{ inputs.api_base_url }}
+        run: flutter build apk --release --dart-define=API_BASE_URL="$API_BASE_URL"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Forsat-QA-Android-APK
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
