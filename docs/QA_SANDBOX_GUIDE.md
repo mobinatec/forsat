@@ -22,7 +22,7 @@ The local website is at `http://127.0.0.1:58180`, the admin panel at `http://127
 - Mandatory sandbox checkout before starting/completing a paid order.
 - In-app call signaling and WebRTC audio support.
 - Persistent QA media and private provider-document storage.
-- A separate QA admin bootstrap login at `qa-admin@forsat.local`; its random bootstrap password is stored in the private `.env.qa` file. On the shared server, retrieve it through the secured deployment workflow output or rotate it before sharing access.
+- A separate QA admin bootstrap login at `qa-admin@forsat.local`; its random bootstrap password is stored in the private `.env.qa` file. On the shared server, the value is stored only in `/opt/forsat/.env.qa` with file permissions restricted to the deployment account. Retrieve it directly on the server when needed; never print it in public CI logs or commit it to the repository.
 
 No SMS is sent: Kavenegar credentials are intentionally empty and OTP debug responses are disabled. Admin MFA is disabled only for this disposable local stack. Never reuse any local placeholder credentials outside QA.
 
