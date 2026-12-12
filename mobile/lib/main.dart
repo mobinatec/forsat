@@ -1271,35 +1271,43 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _payOrder(Map<String, dynamic> order) async {
-    final choice = await showModalBottomSheet<String>(context: context, builder: (context) => Directionality(
+    final coupon = TextEditingController();
+    final choice = await showModalBottomSheet<Map<String, String>>(context: context, isScrollControlled: true, builder: (context) => Directionality(
       textDirection: TextDirection.rtl,
-      child: SafeArea(child: Padding(padding: const EdgeInsets.all(18), child: Column(
+      child: SafeArea(child: Padding(padding: EdgeInsets.fromLTRB(18,18,18,MediaQuery.of(context).viewInsets.bottom+18), child: Column(
         mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('درگاه پرداخت آزمایشی', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
           const Text('هیچ پول واقعی جابه‌جا نمی‌شود. نتیجهٔ تراکنش را برای آزمون انتخاب کن.'),
           const SizedBox(height: 12),
-          FilledButton.icon(onPressed: () => Navigator.pop(context, 'card_success'), icon: const Icon(Icons.credit_card), label: const Text('پرداخت کارت آزمایشی · موفق')),
-          OutlinedButton.icon(onPressed: () => Navigator.pop(context, 'card_failure'), icon: const Icon(Icons.error_outline), label: const Text('شبیه‌سازی پرداخت ناموفق')),
-          OutlinedButton.icon(onPressed: () => Navigator.pop(context, 'wallet_success'), icon: const Icon(Icons.account_balance_wallet), label: const Text('پرداخت از کیف پول')),
+          TextField(controller: coupon, textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(labelText: 'کد تخفیف (اختیاری)', prefixIcon: Icon(Icons.local_offer_outlined))),
+          const SizedBox(height: 12),
+          FilledButton.icon(onPressed: () => Navigator.pop(context, {'choice':'card_success','coupon':coupon.text.trim()}), icon: const Icon(Icons.credit_card), label: const Text('پرداخت کارت آزمایشی · موفق')),
+          OutlinedButton.icon(onPressed: () => Navigator.pop(context, {'choice':'card_failure','coupon':coupon.text.trim()}), icon: const Icon(Icons.error_outline), label: const Text('شبیه‌سازی پرداخت ناموفق')),
+          OutlinedButton.icon(onPressed: () => Navigator.pop(context, {'choice':'wallet_success','coupon':coupon.text.trim()}), icon: const Icon(Icons.account_balance_wallet), label: const Text('پرداخت از کیف پول')),
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')),
         ],
       ))),
     ));
+    coupon.dispose();
     if (choice == null) return;
     try {
-      final method = choice.startsWith('wallet') ? 'wallet' : 'sandbox_card';
+      final method = choice['choice']!.startsWith('wallet') ? 'wallet' : 'sandbox_card';
       final intent = await widget.api.createSandboxPayment(
         orderId: order['id'].toString(), method: method,
         idempotencyKey: 'checkout-'+DateTime.now().microsecondsSinceEpoch.toString(),
+        couponCode: choice['coupon'],
       );
       final result = await widget.api.confirmSandboxPayment(
-        intent['id'].toString(), outcome: choice.endsWith('failure') ? 'failure' : 'success',
+        intent['id'].toString(), outcome: choice['choice']!.endsWith('failure') ? 'failure' : 'success',
       );
       if (!mounted) return;
+      final discount = (intent['discount_rial'] as num?)?.toInt() ?? 0;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-        result['status'] == 'succeeded' ? 'پرداخت آزمایشی موفق بود؛ وجه در حساب امانی قرار گرفت.' :
-        result['status'] == 'failed' ? 'تراکنش ناموفق آزمایشی ثبت شد.' : 'وضعیت پرداخت: '+result['status'].toString(),
+        result['status'] == 'succeeded'
+          ? 'پرداخت آزمایشی موفق بود؛ وجه در حساب امانی قرار گرفت.' + (discount > 0 ? ' تخفیف اعمال‌شده: ' + _toman(discount) : '')
+          : result['status'] == 'failed' ? 'تراکنش ناموفق آزمایشی ثبت شد.' : 'وضعیت پرداخت: '+result['status'].toString(),
       )));
       await _load();
       setState(() { walletFuture = widget.api.wallet(); });
