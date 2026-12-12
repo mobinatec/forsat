@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_DB: forsat_qa
       POSTGRES_USER: forsat_qa
-      POSTGRES_PASSWORD: forsat_qa_local_only
+      POSTGRES_PASSWORD: ${QA_POSTGRES_PASSWORD:?Set QA_POSTGRES_PASSWORD in .env.qa}
     ports:
       - "127.0.0.1:55433:5432"
     volumes:
@@ -37,7 +37,7 @@ services:
       context: ./backend
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+psycopg://forsat_qa:forsat_qa_local_only@db:5432/forsat_qa
+      DATABASE_URL: postgresql+psycopg://forsat_qa:${QA_POSTGRES_PASSWORD}@db:5432/forsat_qa
       ENVIRONMENT: staging
       DEV_AUTH_ENABLED: "true"
       PAYMENTS_SANDBOX_ENABLED: "true"
