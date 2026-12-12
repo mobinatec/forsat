@@ -249,6 +249,14 @@ jobs:
           host=test.forsat.mobinatec.ir
           echo "=== Origin DNS ==="
           getent ahostsv4 "$host" || true
+          echo "=== Edge config mounts ==="
+          docker inspect --format '{{range .Mounts}}{{println .Source "->" .Destination}}{{end}}' codesazan-edge-1
+          echo "=== Host-mounted Nginx config tail ==="
+          tail -n 100 /srv/codesazan/deploy/nginx/default.conf
+          echo "=== Nginx config as seen inside edge container ==="
+          docker exec codesazan-edge-1 sh -lc 'tail -n 100 /etc/nginx/conf.d/default.conf'
+          echo "=== Active Nginx listeners and server names ==="
+          docker exec codesazan-edge-1 nginx -T 2>&1 | grep -E 'listen 80|listen 443|server_name' | tail -n 100 || true
           echo "=== Origin certificate file ==="
           docker exec codesazan-edge-1 cat /etc/letsencrypt/live/test.forsat.mobinatec.ir/fullchain.pem | openssl x509 -noout -subject -issuer -ext subjectAltName
           echo "=== Loaded Nginx QA TLS block ==="
