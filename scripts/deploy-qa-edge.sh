@@ -17,7 +17,7 @@ if ! getent ahostsv4 "$DOMAIN" >/dev/null; then
   exit 1
 fi
 
-# Keep database, token and OTP secrets stable; rotate only the QA admin password.
+# Keep all QA credentials stable across deployments; initialize them only once.
 if [[ ! -s .env.qa ]]; then
   umask 077
   {
@@ -26,12 +26,6 @@ if [[ ! -s .env.qa ]]; then
     printf 'QA_OTP_PEPPER=%s\n' "$(openssl rand -hex 48)"
     printf 'QA_ADMIN_BOOTSTRAP_PASSWORD=%s\n' "$(openssl rand -hex 32)"
   } > .env.qa
-fi
-new_admin_password="$(openssl rand -hex 32)"
-if grep -q '^QA_ADMIN_BOOTSTRAP_PASSWORD=' .env.qa; then
-  sed -i "s/^QA_ADMIN_BOOTSTRAP_PASSWORD=.*/QA_ADMIN_BOOTSTRAP_PASSWORD=$new_admin_password/" .env.qa
-else
-  printf 'QA_ADMIN_BOOTSTRAP_PASSWORD=%s\n' "$new_admin_password" >> .env.qa
 fi
 chmod 600 .env.qa
 
