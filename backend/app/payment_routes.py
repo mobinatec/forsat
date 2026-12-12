@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core import settings
 from app.db import get_db
-from app.models import CallSession, LoyaltyAccount, LoyaltyLedgerEntry, Order, PaymentIntent, PromotionCode, PromotionRedemption, ProviderProfile, User, WalletAccount, WalletTransaction
+from app.models import CallSession, LoyaltyAccount, LoyaltyLedgerEntry, Order, PaymentIntent, PromotionCode, PromotionRedemption, ProviderProfile, ProviderViolation, User, WalletAccount, WalletTransaction
 from app.security import get_current_user
 
 router = APIRouter(prefix="/api/v1", tags=["wallet-payments-and-calls"])
@@ -322,8 +322,15 @@ def settle_order_payment(db: Session, order: Order) -> None:
         raise HTTPException(status_code=409, detail="متخصص تخصیص‌یافته پیدا نشد.")
     provider_wallet = _wallet(db, provider.user_id, lock=True)
     customer_wallet.held_balance_rial -= intent.amount_rial
-    provider_wallet.available_balance_rial += intent.amount_rial
-    db.add_all([
+    pending_penalties = db.scalars(select(ProviderViolation).where(
+        ProviderViolation.provider_id == provider.id,
+        ProviderViolation.status == "confirmed",
+        ProviderViolation.penalty_rial > ProviderViolation.penalty_collected_rial,
+    ).order_by(ProviderViolation.created_at.asc()).with_for_update()).all()
+    withheld = min(intent.amount_rial, sum(max(0, v.penalty_rial - v.penalty_collected_rial) for v in pending_penalties))
+    provider_net = intent.amount_rial - withheld
+    provider_wallet.available_balance_rial += provider_net
+    transactions = [
         WalletTransaction(
             wallet_account_id=customer_wallet.id, user_id=customer_wallet.user_id, transaction_type="order_release",
             amount_rial=intent.amount_rial, available_balance_after_rial=customer_wallet.available_balance_rial,
