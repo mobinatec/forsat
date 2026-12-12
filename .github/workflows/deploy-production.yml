@@ -124,6 +124,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if ssh -i "$HOME/.ssh/forsat_deploy" -p "$SERVER_PORT" \
+            -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o TCPKeepAlive=yes \
+            "$SERVER_USER@$SERVER_HOST" \
+            'for image in postgis/postgis:16-3.4 redis:7-alpine python:3.12-slim node:22-alpine nginx:1.27-alpine certbot/certbot:latest; do docker image inspect "$image" >/dev/null 2>&1 || exit 1; done'; then
+            echo "All required base images are already cached on the production server; skipping redundant image transfer."
+            exit 0
+          fi
           docker pull postgis/postgis:16-3.4
           docker pull redis:7-alpine
           docker pull python:3.12-slim
