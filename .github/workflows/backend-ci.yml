@@ -54,7 +54,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate QA deployment workflow YAML
         run: |
-          ruby -e 'require "yaml"; begin; YAML.load_file(".github/workflows/deploy-qa.yml", aliases: true); puts "QA deployment workflow YAML is valid"; rescue Psych::SyntaxError => e; warn "YAML error line=#{e.line} column=#{e.column} problem=#{e.problem.inspect} context=#{e.context.inspect}"; exit 1; end'
+          ruby -e 'require "yaml"; p File.binread(".github/workflows/deploy-qa.yml").bytes.take(24); p File.readlines(".github/workflows/deploy-qa.yml").first.inspect; begin; YAML.load_file(".github/workflows/deploy-qa.yml", aliases: true); puts "QA deployment workflow YAML is valid"; rescue Psych::SyntaxError => e; warn "YAML error line=#{e.line} column=#{e.column} problem=#{e.problem.inspect} context=#{e.context.inspect}"; exit 1; end'
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
