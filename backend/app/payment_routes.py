@@ -337,13 +337,30 @@ def settle_order_payment(db: Session, order: Order) -> None:
             held_balance_after_rial=customer_wallet.held_balance_rial, reference_type="order", reference_id=str(order.id),
             idempotency_key=f"release:{intent.id}", description="آزادسازی وجه امانی سفارش تکمیل‌شده",
         ),
-        WalletTransaction(
+    ]
+    if provider_net > 0:
+        transactions.append(WalletTransaction(
             wallet_account_id=provider_wallet.id, user_id=provider_wallet.user_id, transaction_type="provider_payout",
-            amount_rial=intent.amount_rial, available_balance_after_rial=provider_wallet.available_balance_rial,
+            amount_rial=provider_net, available_balance_after_rial=provider_wallet.available_balance_rial,
             held_balance_after_rial=provider_wallet.held_balance_rial, reference_type="order", reference_id=str(order.id),
-            idempotency_key=f"payout:{intent.id}", description="واریز آزمایشی سهم متخصص بابت سفارش تکمیل‌شده",
-        ),
-    ])
+            idempotency_key=f"payout:{intent.id}", description="واریز سهم خالص متخصص پس از کسر جریمه‌های تأییدشده",
+        ))
+    remaining = withheld
+    for violation in pending_penalties:
+        outstanding = max(0, violation.penalty_rial - violation.penalty_collected_rial)
+        collected = min(outstanding, remaining)
+        if collected <= 0:
+            continue
+        violation.penalty_collected_rial += collected
+        violation.action_taken = "penalty_collected" if violation.penalty_collected_rial >= violation.penalty_rial else "penalty_partial"
+        transactions.append(WalletTransaction(
+            wallet_account_id=provider_wallet.id, user_id=provider_wallet.user_id, transaction_type="provider_penalty",
+            amount_rial=collected, available_balance_after_rial=provider_wallet.available_balance_rial,
+            held_balance_after_rial=provider_wallet.held_balance_rial, reference_type="provider_violation", reference_id=str(violation.id),
+            idempotency_key=f"penalty:{violation.id}:{order.id}", description="جریمه تأییدشده و مستند؛ کسر از سهم سفارش تکمیل‌شده",
+        ))
+        remaining -= collected
+    db.add_all(transactions)
     points = max(1, intent.amount_rial // 100_000)
     loyalty = db.scalar(select(LoyaltyAccount).where(LoyaltyAccount.customer_id == intent.user_id).with_for_update())
     if loyalty is None:
