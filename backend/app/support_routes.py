@@ -186,6 +186,19 @@ def reply_to_support_case(
     return _message_payload(message, db)
 
 
+@router.get("/api/v1/admin/support/assignees")
+def admin_support_assignees(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    _require_admin(current_user)
+    users = db.scalars(
+        select(User).where(User.role == "admin", User.is_active.is_(True))
+        .order_by(User.full_name.asc(), User.phone.asc())
+    ).all()
+    return {"items": [{"id": str(user.id), "name": user.full_name or user.phone or "مدیر"} for user in users]}
+
+
 @router.get("/api/v1/admin/support/cases")
 def admin_list_support_cases(
     case_status: str | None = Query(default=None, alias="status", pattern=r"^(open|in_progress|resolved|closed)$"),
