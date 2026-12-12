@@ -52,6 +52,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Validate QA deployment workflow YAML
+        run: ruby -e 'require "yaml"; YAML.load_file(".github/workflows/deploy-qa.yml", aliases: true); puts "QA deployment workflow YAML is valid"'
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
