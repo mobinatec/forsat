@@ -567,8 +567,15 @@ def test_customer_can_review_completed_order_once_and_public_profile_uses_verifi
     db_session.commit()
     authenticate_as(customer)
     payload = {'rating': 5, 'comment': 'کیفیت عالی و خوش‌قولی'}
+    existing = client.get(f'/api/v1/orders/{order.id}/provider-review')
+    assert existing.status_code == 200
+    assert existing.json() is None
     created = client.post(f'/api/v1/orders/{order.id}/provider-review', json=payload)
     assert created.status_code == 201
+    fetched = client.get(f'/api/v1/orders/{order.id}/provider-review')
+    assert fetched.status_code == 200
+    assert fetched.json()['rating'] == 5
+    assert fetched.json()['comment'] == payload['comment']
     duplicate = client.post(f'/api/v1/orders/{order.id}/provider-review', json=payload)
     assert duplicate.status_code == 409
     public = client.get(f'/api/v1/providers/{profile.id}/public')
