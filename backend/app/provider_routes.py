@@ -61,8 +61,17 @@ def save_provider_onboarding(
         draft = ProviderOnboardingDraft(user_id=current_user.id, current_step=payload.current_step, data=payload.data)
         db.add(draft)
     else:
+        existing_data = dict(draft.data or {})
+        existing_documents = dict(existing_data.get("documents") or {})
+        merged_data = {**existing_data, **payload.data}
+        # Document filenames are server-managed by the upload endpoint; never replace
+        # them with the browser's boolean display flags during a later wizard save.
+        if existing_documents:
+            merged_data["documents"] = existing_documents
+        else:
+            merged_data.pop("documents", None)
         draft.current_step = payload.current_step
-        draft.data = {**(draft.data or {}), **payload.data}
+        draft.data = merged_data
     db.commit()
     db.refresh(draft)
     return _onboarding_payload(draft)
