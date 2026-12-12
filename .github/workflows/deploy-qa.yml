@@ -120,30 +120,29 @@ jobs:
           echo "=== Active QA HTTP vhost before update ==="
           docker exec codesazan-edge-1 nginx -T 2>&1 | grep -F 'server_name test.forsat.mobinatec.ir;' || true
           if ! docker exec codesazan-edge-1 nginx -T 2>&1 | grep -Fq 'server_name test.forsat.mobinatec.ir;'; then
-            cat >> "$edge_conf" <<'NGINX'
-
-          # FORSAT_QA_HTTP_VHOST
-          # Forsat isolated QA website. This vhost routes only to the QA web container.
-          server {
-            listen 80;
-            server_name test.forsat.mobinatec.ir;
-            server_tokens off;
-            location ^~ /.well-known/acme-challenge/ {
-              root /var/www/certbot;
-              default_type text/plain;
-              try_files $uri =404;
-            }
-            location / {
-              proxy_pass http://forsat-qa-web:80;
-              proxy_http_version 1.1;
-              proxy_set_header Host $host;
-              proxy_set_header X-Real-IP $remote_addr;
-              proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-              proxy_set_header X-Forwarded-Proto $scheme;
-              proxy_read_timeout 120s;
-            }
-          }
-          NGINX
+            printf '%s\n' \
+              '' \
+              '# FORSAT_QA_HTTP_VHOST' \
+              '# Forsat isolated QA website. This vhost routes only to the QA web container.' \
+              'server {' \
+              '  listen 80;' \
+              '  server_name test.forsat.mobinatec.ir;' \
+              '  server_tokens off;' \
+              '  location ^~ /.well-known/acme-challenge/ {' \
+              '    root /var/www/certbot;' \
+              '    default_type text/plain;' \
+              '    try_files $uri =404;' \
+              '  }' \
+              '  location / {' \
+              '    proxy_pass http://forsat-qa-web:80;' \
+              '    proxy_http_version 1.1;' \
+              '    proxy_set_header Host $host;' \
+              '    proxy_set_header X-Real-IP $remote_addr;' \
+              '    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;' \
+              '    proxy_set_header X-Forwarded-Proto $scheme;' \
+              '    proxy_read_timeout 120s;' \
+              '  }' \
+              '}' >> "$edge_conf"
           fi
           docker exec codesazan-edge-1 nginx -t
           docker exec codesazan-edge-1 nginx -s reload
@@ -179,28 +178,27 @@ jobs:
 
           if docker exec codesazan-edge-1 cat "$cert/fullchain.pem" | openssl x509 -noout -checkhost test.forsat.mobinatec.ir >/dev/null 2>&1; then
             if ! docker exec codesazan-edge-1 nginx -T 2>&1 | grep -Fq 'ssl_certificate /etc/letsencrypt/live/test.forsat.mobinatec.ir/fullchain.pem'; then
-              cat >> "$edge_conf" <<'NGINX'
-
-          # TLS ingress for the isolated Forsat QA environment.
-          server {
-            listen 443 ssl;
-            server_name test.forsat.mobinatec.ir;
-            ssl_certificate /etc/letsencrypt/live/test.forsat.mobinatec.ir/fullchain.pem;
-            ssl_certificate_key /etc/letsencrypt/live/test.forsat.mobinatec.ir/privkey.pem;
-            ssl_protocols TLSv1.2 TLSv1.3;
-            add_header X-Content-Type-Options "nosniff" always;
-            add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-            location / {
-              proxy_pass http://forsat-qa-web:80;
-              proxy_http_version 1.1;
-              proxy_set_header Host $host;
-              proxy_set_header X-Real-IP $remote_addr;
-              proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-              proxy_set_header X-Forwarded-Proto https;
-              proxy_read_timeout 120s;
-            }
-          }
-          NGINX
+              printf '%s\n' \
+                '' \
+                '# TLS ingress for the isolated Forsat QA environment.' \
+                'server {' \
+                '  listen 443 ssl;' \
+                '  server_name test.forsat.mobinatec.ir;' \
+                '  ssl_certificate /etc/letsencrypt/live/test.forsat.mobinatec.ir/fullchain.pem;' \
+                '  ssl_certificate_key /etc/letsencrypt/live/test.forsat.mobinatec.ir/privkey.pem;' \
+                '  ssl_protocols TLSv1.2 TLSv1.3;' \
+                '  add_header X-Content-Type-Options "nosniff" always;' \
+                '  add_header Referrer-Policy "strict-origin-when-cross-origin" always;' \
+                '  location / {' \
+                '    proxy_pass http://forsat-qa-web:80;' \
+                '    proxy_http_version 1.1;' \
+                '    proxy_set_header Host $host;' \
+                '    proxy_set_header X-Real-IP $remote_addr;' \
+                '    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;' \
+                '    proxy_set_header X-Forwarded-Proto https;' \
+                '    proxy_read_timeout 120s;' \
+                '  }' \
+                '}' >> "$edge_conf"
             fi
             docker exec codesazan-edge-1 nginx -t
             docker exec codesazan-edge-1 nginx -s reload
