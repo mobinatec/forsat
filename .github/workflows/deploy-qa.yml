@@ -226,9 +226,11 @@ jobs:
             curl -4 --fail --silent --show-error --max-time 20 "https://$host$path" >/dev/null
             echo "IPv4 HTTPS OK: $path"
           done
-          if getent ahostsv6 "$host" | grep -q .; then
-            echo "=== Certificate and routes over public IPv6 ingress ==="
-            timeout 15 openssl s_client -connect "[$(getent ahostsv6 "$host" | awk 'NR==1 {print $1}')]:443" -servername "$host" </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -ext subjectAltName || true
+          ipv6_records="$(getent ahostsv6 "$host" || true)"
+          if [[ -n "$ipv6_records" ]]; then
+            ipv6_address="$(printf '%s\n' "$ipv6_records" | awk 'NR==1 {print $1}')"
+            echo "=== Certificate and routes over public IPv6 ingress ($ipv6_address) ==="
+            timeout 15 openssl s_client -connect "[$ipv6_address]:443" -servername "$host" </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -ext subjectAltName || true
             for path in / /admin/ /api/v1/auth/mode; do
               curl -6 --fail --silent --show-error --max-time 20 "https://$host$path" >/dev/null
               echo "IPv6 HTTPS OK: $path"
