@@ -139,7 +139,7 @@ def list_incoming_provider_orders(db: Session = Depends(get_db), current_user: U
     provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
     if provider is None:
         raise HTTPException(status_code=403, detail="A provider profile is required.")
-    if not provider.is_verified or provider.verification_status != "approved" or provider.is_suspended or provider.is_terminated:
+    if not provider.is_verified or provider.verification_status != "approved" or provider.is_suspended or provider.is_terminated or not provider.is_accepting_orders:
         raise HTTPException(status_code=403, detail="تأیید هویت متخصص برای دریافت سفارش الزامی است.")
     eligible_service = select(Service.id).where(
         Service.provider_id == provider.id,
