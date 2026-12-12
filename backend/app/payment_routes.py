@@ -3,7 +3,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core import settings
@@ -158,15 +158,18 @@ def create_sandbox_payment_intent(payload: PaymentIntentCreate, db: Session = De
         if existing.order_id != order.id or existing.payment_method != payload.payment_method:
             raise HTTPException(status_code=409, detail="کلید تکرار برای پرداخت دیگری استفاده شده است.")
         return {**_intent_json(existing), "replayed": True}
+    now = datetime.now(timezone.utc)
     completed_or_active = db.scalar(select(PaymentIntent).where(
         PaymentIntent.order_id == order.id,
-        PaymentIntent.status.in_(["requires_confirmation", "succeeded", "settled"]),
+        or_(
+            and_(PaymentIntent.status == "requires_confirmation", PaymentIntent.created_at >= now - timedelta(minutes=15)),
+            PaymentIntent.status.in_(["succeeded", "settled"]),
+        ),
     ))
     if completed_or_active is not None:
         raise HTTPException(status_code=409, detail="برای این سفارش یک تراکنش فعال یا موفق وجود دارد.")
     promotion = None
     discount = 0
-    now = datetime.now(timezone.utc)
     if payload.coupon_code:
         promotion = db.scalar(select(PromotionCode).where(
             PromotionCode.code == payload.coupon_code.strip().upper()
