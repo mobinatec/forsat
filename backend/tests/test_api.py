@@ -814,6 +814,16 @@ def test_provider_onboarding_persists_selected_profession(client, db_session, tm
     db_session.commit()
 
     authenticate_as(provider_user)
+    saved = client.put("/api/v1/providers/me/onboarding", json={
+        "current_step": 4,
+        "data": {
+            "headline": "متخصص لوله‌کشی",
+            "documents": {"national_id": True, "selfie": True},
+        },
+    })
+    assert saved.status_code == 200
+    assert saved.json()["data"]["documents"] == documents
+
     response = client.post("/api/v1/providers/me/onboarding/submit")
     assert response.status_code == 201
     profile = db_session.query(models.ProviderProfile).filter_by(user_id=provider_user.id).one()
