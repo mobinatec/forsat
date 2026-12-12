@@ -315,7 +315,7 @@ def get_provider_verification_document(
     ))
     documents = (draft.data or {}).get("documents") or {} if draft else {}
     file_name = documents.get(kind)
-    if not isinstance(file_name, str) or not re.fullmatch(r"[a-f0-9]{32}\\.(?:jpg|png|webp)", file_name):
+    if not isinstance(file_name, str) or not re.fullmatch(r"[a-f0-9]{32}\.(?:jpg|png|webp)", file_name):
         raise HTTPException(status_code=404, detail="مدرک بارگذاری نشده است.")
     private_root = Path(settings.media_root).parent / "private_onboarding"
     file_path = private_root / file_name
@@ -354,7 +354,7 @@ def review_provider_verification(
             file_name = documents.get(kind)
             if (
                 not isinstance(file_name, str)
-                or not re.fullmatch(r"[a-f0-9]{32}\\.(?:jpg|png|webp)", file_name)
+                or not re.fullmatch(r"[a-f0-9]{32}\.(?:jpg|png|webp)", file_name)
                 or not (private_root / file_name).is_file()
             ):
                 raise HTTPException(status_code=409, detail="برای تأیید متخصص، تصویر کارت ملی و عکس چهره باید موجود و قابل مشاهده باشند.")
