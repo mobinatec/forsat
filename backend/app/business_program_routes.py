@@ -10,7 +10,7 @@ from app.core import settings
 from app.admin_operations import AdminAuditLog
 from app.db import get_db
 from app.models import (
-    LoyaltyAccount, LoyaltyLedgerEntry, PromotionCode, PromotionRedemption, ProviderProfile,
+    LoyaltyAccount, LoyaltyLedgerEntry, PaymentIntent, PromotionCode, PromotionRedemption, ProviderProfile,
     ProviderReward, ProviderViolation, ProviderLiveLocation, User, WalletAccount, WalletTransaction,
 )
 from app.security import get_current_user
