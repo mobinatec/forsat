@@ -358,7 +358,7 @@ def list_provider_rewards(db: Session = Depends(get_db), _admin: User = Depends(
 
 @router.post("/admin/providers/rewards/{reward_id}/credit-wallet")
 def credit_provider_reward_wallet(reward_id: UUID, db: Session = Depends(get_db), admin: User = Depends(admin_user)):
-    if settings.environment.lower() not in {"development", "test", "staging"}:
+    if settings.environment.lower() not in {"development", "test", "staging", "qa"}:
         raise HTTPException(status_code=404, detail="اعتبار پاداش فقط در کیف پول آزمایشی قابل ثبت است؛ تسویه بانکی فعال نیست.")
     reward = db.scalar(select(ProviderReward).where(ProviderReward.id == reward_id).with_for_update())
     if reward is None:
