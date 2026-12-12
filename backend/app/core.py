@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     otp_window_seconds: int = 900
     otp_max_requests: int = 3
     otp_debug_response: bool = False
-    dev_auth_enabled: bool = False
+    dev_auth_enabled: bool = True
     kavenegar_api_key: str = ""
     kavenegar_otp_template: str = ""
     kavenegar_timeout_seconds: float = 10.0
