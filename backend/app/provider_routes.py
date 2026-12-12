@@ -191,6 +191,7 @@ def create_provider_profile(
         profession_id=profession.id if profession else None,
         headline=payload.headline,
         bio=payload.bio,
+        is_accepting_orders=False,
     )
     current_user.role = "provider"
     db.add(profile)
@@ -236,6 +237,10 @@ def update_provider_availability(
     profile = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
     if profile is None:
         raise HTTPException(status_code=404, detail="Provider profile not found.")
+    if payload.is_accepting_orders and (
+        not profile.is_verified or profile.verification_status != "approved"
+    ):
+        raise HTTPException(status_code=403, detail="تأیید هویت و مدارک متخصص برای فعال‌کردن دریافت سفارش الزامی است.")
     profile.is_accepting_orders = payload.is_accepting_orders
     if not payload.is_accepting_orders:
         db.query(ProviderLiveLocation).filter(ProviderLiveLocation.provider_id == profile.id).delete()
@@ -251,8 +256,8 @@ def create_service(
     current_user: User = Depends(get_current_user),
 ):
     provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
-    if provider is None or not provider.is_accepting_orders:
-        raise HTTPException(status_code=403, detail="An active provider profile is required.")
+    if provider is None or not provider.is_verified or provider.verification_status != "approved" or not provider.is_accepting_orders:
+        raise HTTPException(status_code=403, detail="پروفایل متخصص باید تأیید شده و در وضعیت پذیرش سفارش باشد.")
     category = db.get(Category, payload.category_id)
     if category is None or not category.is_active:
         raise HTTPException(status_code=404, detail="Active category not found.")
