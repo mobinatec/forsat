@@ -11,14 +11,18 @@ type SupportCase = {
   priority: "low" | "normal" | "high" | "urgent";
   created_at: string;
   messages?: { id: string; author_name?: string | null; author_role?: string | null; body: string; created_at: string }[];
+  assigned_to_user_id?: string | null;
 };
+type Assignee = { id: string; name: string };
 
 const API = (import.meta as any).env.VITE_API_BASE_URL || "";
 const statusLabel: Record<string, string> = { open: "جدید", in_progress: "در حال پیگیری", resolved: "پاسخ داده‌شده", closed: "بسته" };
 const priorityLabel: Record<string, string> = { low: "کم", normal: "عادی", high: "زیاد", urgent: "فوری" };
 
-export default function SupportPanel({ token, onNotice }: { token: string; onNotice: (text: string, error?: boolean) => void }) {
+export default function SupportPanel({ token, onNotice, initialCaseId = "" }: { token: string; onNotice: (text: string, error?: boolean) => void; initialCaseId?: string }) {
   const [items, setItems] = useState<SupportCase[]>([]);
+  const [assignees, setAssignees] = useState<Assignee[]>([]);
+  const [assigneeId, setAssigneeId] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [detail, setDetail] = useState<SupportCase | null>(null);
   const [filter, setFilter] = useState("open");
@@ -63,6 +67,7 @@ export default function SupportPanel({ token, onNotice }: { token: string; onNot
       setDetail(data);
       setStatus(data.status);
       setPriority(data.priority);
+      setAssigneeId(data.assigned_to_user_id || "");
     } catch (e) {
       onNotice(e instanceof Error ? e.message : "دریافت پرونده ناموفق بود.", true);
     } finally {
@@ -76,7 +81,7 @@ export default function SupportPanel({ token, onNotice }: { token: string; onNot
     try {
       const data = await request("/api/v1/admin/support/cases/" + detail.id, {
         method: "PATCH",
-        body: JSON.stringify({ status, priority, reason: "به‌روزرسانی وضعیت و اولویت پرونده پشتیبانی" }),
+        body: JSON.stringify({ status, priority, ...(assigneeId ? { assigned_to_user_id: assigneeId } : {}), reason: "به‌روزرسانی وضعیت، اولویت و ارجاع پرونده پشتیبانی" }),
       });
       setDetail((current) => current ? { ...current, ...data } : data);
       await load();
@@ -107,7 +112,11 @@ export default function SupportPanel({ token, onNotice }: { token: string; onNot
     }
   }
 
-  useEffect(() => { void load(); }, [token, filter]);
+  useEffect(() => {
+    void load();
+    void request("/api/v1/admin/support/assignees").then((data) => setAssignees(data.items || [])).catch((e) => setError(e instanceof Error ? e.message : "دریافت مدیران ناموفق بود."));
+  }, [token, filter]);
+  useEffect(() => { if (initialCaseId) void openCase(initialCaseId); }, [initialCaseId]);
 
   return <section className="support-admin">
     <div className="support-admin-head">
@@ -145,7 +154,8 @@ export default function SupportPanel({ token, onNotice }: { token: string; onNot
           <div className="support-case-controls">
             <label>وضعیت<select value={status} onChange={(e) => setStatus(e.target.value)}><option value="open">جدید</option><option value="in_progress">در حال پیگیری</option><option value="resolved">پاسخ داده‌شده</option><option value="closed">بسته</option></select></label>
             <label>اولویت<select value={priority} onChange={(e) => setPriority(e.target.value)}><option value="low">کم</option><option value="normal">عادی</option><option value="high">زیاد</option><option value="urgent">فوری</option></select></label>
-            <button disabled={busy} onClick={() => void saveCase()}>ذخیره وضعیت</button>
+            <label>ارجاع به مدیر<select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}><option value="">بدون تغییر مسئول</option>{assignees.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
+            <button disabled={busy} onClick={() => void saveCase()}>ذخیره و ارجاع</button>
           </div>
           {detail.status !== "closed" && <div className="support-reply">
             <textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={3} placeholder="پاسخ رسمی پشتیبانی را بنویسید…"/>
