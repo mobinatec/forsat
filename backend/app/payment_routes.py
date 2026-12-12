@@ -41,7 +41,7 @@ def _wallet_json(wallet: WalletAccount) -> dict:
         "held_balance_rial": wallet.held_balance_rial,
         "total_balance_rial": wallet.available_balance_rial + wallet.held_balance_rial,
         "currency": "IRR",
-        "sandbox": True,
+        "sandbox": True, "is_frozen": wallet.is_frozen, "frozen_reason": wallet.frozen_reason,
     }
 
 
@@ -123,6 +123,8 @@ def sandbox_wallet_topup(payload: SandboxTopUp, db: Session = Depends(get_db), c
         wallet = _wallet(db, current_user.id)
         return {"wallet": _wallet_json(wallet), "transaction": _transaction_json(existing), "replayed": True}
     wallet = _wallet(db, current_user.id, lock=True)
+    if wallet.is_frozen:
+        raise HTTPException(status_code=423, detail="کیف پول توسط مدیریت مسدود شده است.")
     wallet.available_balance_rial += payload.amount_rial
     row = WalletTransaction(
         wallet_account_id=wallet.id, user_id=current_user.id, transaction_type="sandbox_topup",
@@ -191,6 +193,8 @@ def confirm_sandbox_payment(intent_id: UUID, payload: SandboxConfirm, db: Sessio
         db.refresh(intent)
         return {**_intent_json(intent), "replayed": False}
     wallet = _wallet(db, current_user.id, lock=True)
+    if intent.payment_method == "wallet" and wallet.is_frozen:
+        raise HTTPException(status_code=423, detail="کیف پول توسط مدیریت مسدود شده است.")
     if intent.payment_method == "wallet" and wallet.available_balance_rial < intent.amount_rial:
         raise HTTPException(status_code=402, detail="موجودی کیف پول کافی نیست.")
     if intent.payment_method == "wallet":
