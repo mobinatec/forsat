@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
@@ -6,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api.dart';
 import 'provider_service_areas.dart';
 import 'support_screen.dart';
+import 'call_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -479,14 +482,98 @@ class _HomeScreenState extends State<HomeScreen> {
   bool locating = false;
   int funPoints = 120;
   Future<Map<String, dynamic>>? walletFuture;
+  Timer? _incomingCallTimer;
+  bool _incomingDialogOpen = false;
+  final Set<String> _handledCallIds = {};
   List<dynamic> get visibleCategories => categories.where((item) => (item as Map)['parent_id']?.toString() == categoryId).toList();
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() { super.initState(); _load(); if (widget.signedIn) _startIncomingCallPolling(); }
+
+  @override
+  void dispose() { _incomingCallTimer?.cancel(); super.dispose(); }
+
+  void _startIncomingCallPolling() {
+    _incomingCallTimer?.cancel();
+    _incomingCallTimer = Timer.periodic(const Duration(seconds: 3), (_) => _checkIncomingCalls());
+    _checkIncomingCalls();
+  }
+
+  Future<void> _checkIncomingCalls() async {
+    if (!mounted || !widget.signedIn || _incomingDialogOpen) return;
+    try {
+      final calls = await widget.api.incomingCalls();
+      for (final raw in calls) {
+        final call = Map<String, dynamic>.from(raw as Map);
+        final id = call['id']?.toString() ?? '';
+        if (id.isNotEmpty && !_handledCallIds.contains(id)) {
+          _handledCallIds.add(id);
+          await _showIncomingCall(call);
+          break;
+        }
+      }
+    } catch (_) { /* Incoming call polling is best-effort while the app is open. */ }
+  }
+
+  Future<void> _showIncomingCall(Map<String, dynamic> call) async {
+    _incomingDialogOpen = true;
+    Timer? ringtone;
+    ringtone = Timer.periodic(const Duration(milliseconds: 1100), (_) {
+      SystemSound.play(SystemSoundType.alert);
+    });
+    String? decision;
+    try {
+      decision = await showDialog<String>(context: context, barrierDismissible: false, builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+          icon: const CircleAvatar(radius: 34, child: Icon(Icons.call, size: 32)),
+          title: const Text('تماس ورودی فرصت', textAlign: TextAlign.center),
+          content: const Text('یکی از طرفین سفارش برای هماهنگی خدمت با شما تماس می‌گیرد.', textAlign: TextAlign.center),
+          actionsAlignment: MainAxisAlignment.spaceEvenly,
+          actions: [
+            FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () => Navigator.pop(context, 'reject'), icon: const Icon(Icons.call_end), label: const Text('رد تماس')),
+            FilledButton.icon(onPressed: () => Navigator.pop(context, 'accept'),
+              icon: const Icon(Icons.call), label: const Text('پاسخ')),
+          ],
+        ),
+      ));
+    } finally {
+      ringtone.cancel();
+      _incomingDialogOpen = false;
+    }
+    if (decision == null || !mounted) return;
+    try {
+      await widget.api.respondToCall(call['id'].toString(), decision);
+      if (decision == 'accept' && mounted) {
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => ForsatCallScreen(
+          api: widget.api, callId: call['id'].toString(), isCaller: false,
+        )));
+      }
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _startOrderCall(Map<String, dynamic> order) async {
+    try {
+      final call = await widget.api.createCall(order['id'].toString());
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => ForsatCallScreen(
+        api: widget.api, callId: call['id'].toString(), isCaller: true,
+      )));
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
 
   @override
   void didUpdateWidget(covariant HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.signedIn != widget.signedIn) _load();
+    if (oldWidget.signedIn != widget.signedIn) {
+      _load();
+      if (widget.signedIn) { _startIncomingCallPolling(); } else { _incomingCallTimer?.cancel(); }
+    }
   }
 
   Future<void> _load() async {
@@ -1238,6 +1325,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     onPressed: () => _payOrder(order),
                     icon: const Icon(Icons.lock_outline),
                     label: Text('پرداخت آزمایشی · '+(((order['agreed_price_rial'] as num).toInt() / 10).round()).toString()+' تومان'),
+                  ),
+                )),
+              if (order['status'] == 'accepted' || order['status'] == 'in_progress')
+                Align(alignment: Alignment.centerRight, child: Padding(
+                  padding: const EdgeInsets.only(right: 16, bottom: 8),
+                  child: OutlinedButton.icon(
+                    onPressed: () => _startOrderCall(order),
+                    icon: const Icon(Icons.call_outlined),
+                    label: const Text('تماس صوتی با متخصص'),
                   ),
                 )),
               if (order['status'] == 'completed')
