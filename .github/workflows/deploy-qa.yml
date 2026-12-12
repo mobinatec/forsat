@@ -115,7 +115,7 @@ jobs:
           edge_conf=/srv/codesazan/deploy/nginx/default.conf
           test -f "$edge_conf"
           cp -a "$edge_conf" "${edge_conf}.before-forsat-qa"
-          if ! grep -q '^# FORSAT_QA_HTTP_VHOST
+          if ! grep -Fq 'FORSAT_QA_HTTP_VHOST' "$edge_conf"; then
             cat >> "$edge_conf" <<'NGINX'
 
           # FORSAT_QA_HTTP_VHOST
