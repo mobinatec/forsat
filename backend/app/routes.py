@@ -470,6 +470,7 @@ def list_nearby_providers_for_immediate_order(
           AND p.is_terminated IS FALSE AND u.is_active IS TRUE
           AND pl.consented IS TRUE AND pl.expires_at > now()
           AND s.is_active IS TRUE AND s.category_id=:category_id
+          AND (:service_id IS NULL OR s.id=:service_id)
           AND (:taxonomy_service_id IS NULL OR s.catalog_service_id=:taxonomy_service_id)
           AND ST_DWithin(
               ST_SetSRID(ST_MakePoint(pl.longitude,pl.latitude),4326)::geography,
@@ -497,7 +498,7 @@ def list_nearby_providers_for_immediate_order(
         LIMIT :limit
     """), {
         "longitude": order.location_longitude, "latitude": order.location_latitude,
-        "category_id": order.category_id, "taxonomy_service_id": order.taxonomy_service_id,
+        "category_id": order.category_id, "service_id": order.service_id, "taxonomy_service_id": order.taxonomy_service_id,
         "radius_meters": int(radius_km * 1000), "limit": limit,
         "geo_unit_id": order.location_geo_unit_id,
     }).mappings().all()
