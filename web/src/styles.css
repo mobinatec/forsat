@@ -176,3 +176,80 @@ body{background:#f7faf8;color:#183d35}
 .journeyStep small{font-size:11px;line-height:1.9;color:#7b8d85}
 .journeyStep em{display:flex;align-items:center;gap:5px;margin-top:auto;font-size:11px;font-style:normal;font-weight:700;color:#07866e}
 @media(max-width:700px){.journeyHeader{align-items:flex-start;flex-direction:column}.journeyStats{width:100%}.journeyStats div{flex:1}.journeySteps{grid-template-columns:1fr}.journeyStep{min-height:150px}.heroArt{height:330px}.mainCard{right:50%;transform:translateX(50%);width:min(290px,calc(100% - 24px))}.visualNote{top:12px;left:0;font-size:10px;padding:10px}.heroArt .floatCard{bottom:28px;left:0;font-size:11px}}
+
+/* Provider discovery: filterable marketplace and trust-first profile */
+.providerDiscovery{scroll-margin-top:100px}
+.providerSearchPanel{padding:18px;border:1px solid #e3ece7;border-radius:20px;background:#fff;box-shadow:0 12px 35px #174c3d0a}
+.providerSearchInput{height:54px;display:flex;align-items:center;gap:12px;padding:0 15px;border:1px solid #dfeae4;border-radius:13px;color:#0a806b}
+.providerSearchInput input{width:100%;border:0;outline:0;background:transparent;font:inherit;color:#173b36}
+.providerFilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:12px;align-items:end;margin-top:14px}
+.providerFilters label{display:grid;gap:7px;color:#60776e;font-size:11px;font-weight:700}
+.providerFilters select{width:100%;height:43px;border:1px solid #e0e9e4;border-radius:11px;background:#fbfdfb;padding:0 10px;color:#294c43;font:inherit;font-size:12px}
+.providerFilters select:disabled{opacity:.55}
+.providerClear,.providerBack{height:43px;border:1px solid #dce9e2;border-radius:11px;background:#f7fbf8;color:#087c67;padding:0 13px;display:flex;align-items:center;justify-content:center;gap:7px;font:inherit;font-size:11px;font-weight:700;white-space:nowrap}
+.providerResultsBar{display:flex;align-items:center;gap:9px;margin:20px 2px 13px;color:#6b8178;font-size:12px}
+.providerActiveFilter{padding:5px 10px;border-radius:20px;background:#eaf6ef;color:#087c67}
+.providerCardGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.providerCard{padding:18px;border:1px solid #e5ede8;border-radius:18px;background:#fff;display:flex;flex-direction:column;min-height:235px;transition:transform .18s,border-color .18s,box-shadow .18s}
+.providerCard:hover{transform:translateY(-3px);border-color:#b9ddca;box-shadow:0 14px 28px #174c3d10}
+.providerCardTop{display:flex;align-items:center;gap:11px}
+.providerAvatar{width:48px;height:48px;flex:0 0 48px;border-radius:16px;background:linear-gradient(145deg,#d9f1e4,#e9efff);color:#087c67;display:grid;place-items:center;font-size:22px;font-weight:800}
+.providerCardTitle{min-width:0;flex:1}
+.providerCardTitle h3{margin:0 0 4px;color:#173f37;font-size:14px}
+.providerCardTitle span{color:#71847e;font-size:11px}
+.providerVerifiedIcon{color:#07866e}
+.providerCardBio{margin:15px 0;color:#6e827a;font-size:11px;line-height:1.9;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:40px}
+.providerCardStats{display:flex;justify-content:space-between;gap:8px;color:#6d8279;font-size:11px;margin-top:auto;padding:10px 0;border-top:1px solid #eff3f0}
+.providerCardStats span{display:flex;align-items:center;gap:5px}
+.providerCardStats span:first-child{color:#bd842d}
+.providerCardStats small{color:#82928b}
+.providerCardFooter{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:10px}
+.providerCardFooter button{border:0;background:transparent;color:#087c67;display:flex;align-items:center;gap:5px;font:inherit;font-size:11px;font-weight:800}
+.providerBadge{display:inline-flex;align-items:center;gap:4px;padding:5px 8px;border-radius:20px;font-size:10px;font-weight:700}
+.providerBadge.verified{background:#eaf6ef;color:#087c67}
+.providerBadge.demo{background:#fff3df;color:#9a6721}
+.providerLoading,.providerEmpty{padding:45px 18px;text-align:center;border:1px dashed #dce8e1;border-radius:18px;color:#73867e;background:#fbfdfb}
+.providerEmpty{display:flex;flex-direction:column;align-items:center;gap:10px}
+.providerEmpty svg{color:#0a806b}
+.providerEmpty b{color:#244b40}
+.providerEmpty span{font-size:12px}
+.providerEmpty button{border:0;border-radius:10px;padding:10px 16px;background:#087c67;color:white;font:inherit;font-size:12px}
+.providerPagination{display:flex;justify-content:center;align-items:center;gap:18px;margin:24px auto;color:#687e75;font-size:12px}
+.providerPagination button{display:flex;align-items:center;gap:5px;padding:9px 13px;border:1px solid #dce8e1;border-radius:10px;background:white;color:#087c67;font:inherit}
+.providerPagination button:disabled{opacity:.4;cursor:not-allowed}
+.providerBack{margin-inline-start:auto}
+.providerProfile{padding:22px;border:1px solid #e3ece7;border-radius:22px;background:#fff}
+.providerProfileHero{display:flex;align-items:center;gap:18px}
+.providerProfileHero .providerAvatar{width:76px;height:76px;flex-basis:76px;border-radius:23px;font-size:32px}
+.providerProfileIntro{flex:1;min-width:0}
+.providerBadges{display:flex;gap:7px;margin-bottom:8px}
+.providerProfileIntro h3{margin:0 0 5px;font-size:22px;color:#173f37}
+.providerProfileIntro>b{font-size:13px;color:#087c67}
+.providerProfileIntro p{color:#71847e;font-size:12px;line-height:2}
+.providerScore{min-width:100px;display:grid;justify-items:center;gap:4px;color:#b98025}
+.providerScore strong{font-size:29px;color:#173f37}
+.providerScore span{display:flex;align-items:center;gap:4px;font-size:11px}
+.providerScore small{font-size:10px;color:#87968f}
+.providerMetricGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0}
+.providerMetricGrid div{padding:14px 8px;border:1px solid #e7efea;border-radius:13px;background:#f9fcfa;text-align:center}
+.providerMetricGrid strong,.providerMetricGrid span{display:block}
+.providerMetricGrid strong{font-size:20px;color:#087c67}
+.providerMetricGrid span{margin-top:5px;font-size:10px;color:#7a8d84}
+.providerDemoNotice{padding:12px 14px;border-radius:12px;background:#fff6e8;color:#96651f;font-size:12px}
+.providerProfileColumns{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;margin-top:24px}
+.providerProfileColumns h4,.providerPortfolio h4{display:flex;align-items:center;gap:7px;color:#1b4b40}
+.providerService{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid #edf2ee}
+.providerService b{color:#254a40;font-size:13px}
+.providerService p,.providerReview p{color:#71847e;font-size:11px;line-height:1.8}
+.providerService strong{color:#087c67;font-size:11px}
+.providerService button{flex-shrink:0;border:0;border-radius:10px;background:#087c67;color:white;padding:10px 12px;display:flex;align-items:center;gap:5px;font:inherit;font-size:11px}
+.providerReview{padding:12px 0;border-bottom:1px solid #edf2ee}
+.providerReview>div{display:flex;justify-content:space-between;color:#a87825;font-size:11px}
+.providerReview>div span{color:#8a9992}
+.providerPortfolio{margin-top:22px;padding-top:16px;border-top:1px solid #edf2ee}
+.providerPortfolio>div{display:flex;flex-wrap:wrap;gap:9px}
+.providerPortfolio a{display:flex;align-items:center;gap:7px;padding:9px 12px;border-radius:10px;background:#f0f7f2;color:#087c67;text-decoration:none;font-size:11px}
+.providerMetricsNote{display:block;margin-top:20px;color:#8a9992;font-size:10px}
+.providerError{padding:12px 14px;border-radius:12px;background:#fff0ee;color:#a63d32;font-size:12px;margin:12px 0}
+@media(max-width:900px){.providerCardGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.providerFilters{grid-template-columns:repeat(2,minmax(0,1fr))}.providerClear{grid-column:span 2}}
+@media(max-width:600px){.providerCardGrid{grid-template-columns:1fr}.providerFilters{grid-template-columns:1fr 1fr}.providerProfile{padding:15px}.providerProfileHero{align-items:flex-start;flex-wrap:wrap}.providerProfileHero .providerAvatar{width:58px;height:58px;flex-basis:58px}.providerProfileIntro{min-width:calc(100% - 85px)}.providerScore{margin-inline-start:auto}.providerMetricGrid{grid-template-columns:repeat(2,1fr)}.providerProfileColumns{grid-template-columns:1fr}.providerService{align-items:flex-start;flex-direction:column}.providerService button{width:100%;justify-content:center}.providerPagination{gap:9px}.providerPagination button{padding:8px}.providerCardFooter{flex-wrap:wrap}}
