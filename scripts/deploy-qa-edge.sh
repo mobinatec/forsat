@@ -80,23 +80,23 @@ if [[ "$challenge_body" != "qa-probe" ]]; then
   exit 1
 fi
 
-# Certbot writes into the same named volume mounted read-only by the QA web container.
-# Certbot can report a non-zero status on an already-issued certificate that
-# is not due for renewal in some packaged versions. Treat only that explicit
-# no-op message as success; preserve all genuine ACME/configuration failures.
-certbot_output=""
-certbot_status=0
-certbot_output="$(docker run --rm --network autoparts_proxy \
-  -v forsat_qa_certbot_webroot:/var/www/certbot \
-  -v /etc/letsencrypt:/etc/letsencrypt \
-  certbot/certbot:latest certonly --webroot -w /var/www/certbot \
-  -d "$DOMAIN" --agree-tos --non-interactive \
-  --register-unsafely-without-email --keep-until-expiring --no-directory-hooks 2>&1)" || certbot_status=$?
-printf '%s\n' "$certbot_output"
-if (( certbot_status != 0 )); then
-  if grep -Fq 'Certificate not yet due for renewal' <<<"$certbot_output"; then
-    echo "Existing QA TLS certificate is valid and does not need renewal; continuing."
-  else
+# Reuse an already-issued QA certificate while it has more than 30 days left.
+# This is Certbot's normal renewal window; avoid invoking certbot on every deploy,
+# since some image versions return exit 1 for the harmless "not due" response.
+CERT_DIR="/etc/letsencrypt/live/$DOMAIN"
+if [[ -s "$CERT_DIR/fullchain.pem" && -s "$CERT_DIR/privkey.pem" ]] \
+  && openssl x509 -in "$CERT_DIR/fullchain.pem" -noout -checkhost "$DOMAIN" \
+  && openssl x509 -in "$CERT_DIR/fullchain.pem" -noout -checkend 2592000; then
+  echo "Existing QA TLS certificate is valid for more than 30 days; skipping renewal."
+else
+  certbot_status=0
+  docker run --rm --network autoparts_proxy \
+    -v forsat_qa_certbot_webroot:/var/www/certbot \
+    -v /etc/letsencrypt:/etc/letsencrypt \
+    certbot/certbot:latest certonly --webroot -w /var/www/certbot \
+    -d "$DOMAIN" --agree-tos --non-interactive \
+    --register-unsafely-without-email --keep-until-expiring --no-directory-hooks || certbot_status=$?
+  if (( certbot_status != 0 )); then
     echo "Certbot failed with exit code $certbot_status." >&2
     exit "$certbot_status"
   fi
