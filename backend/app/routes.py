@@ -138,6 +138,8 @@ def list_incoming_provider_orders(db: Session = Depends(get_db), current_user: U
     provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
     if provider is None:
         raise HTTPException(status_code=403, detail="A provider profile is required.")
+    if not provider.is_verified or provider.verification_status != "approved":
+        raise HTTPException(status_code=403, detail="تأیید هویت متخصص برای دریافت سفارش الزامی است.")
     eligible_service = select(Service.id).where(
         Service.provider_id == provider.id,
         Service.category_id == Order.category_id,
@@ -177,8 +179,8 @@ def list_incoming_provider_orders(db: Session = Depends(get_db), current_user: U
 def accept_immediate_order(order_id: UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Lock the order row so exactly one eligible specialist can win acceptance."""
     provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
-    if provider is None or not provider.is_accepting_orders:
-        raise HTTPException(status_code=403, detail="Provider must be online and accepting orders.")
+    if provider is None or not provider.is_verified or provider.verification_status != "approved" or not provider.is_accepting_orders:
+        raise HTTPException(status_code=403, detail="متخصص باید تأیید شده و آنلاین باشد تا سفارش بپذیرد.")
     order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found.")
@@ -218,8 +220,8 @@ def create_quote(
     provider = db.scalar(
         select(ProviderProfile).where(ProviderProfile.user_id == current_user.id)
     )
-    if provider is None or not provider.is_accepting_orders:
-        raise HTTPException(status_code=403, detail="An active provider profile is required.")
+    if provider is None or not provider.is_verified or provider.verification_status != "approved" or not provider.is_accepting_orders:
+        raise HTTPException(status_code=403, detail="متخصص باید تأیید شده و آنلاین باشد تا پیشنهاد ارسال کند.")
     order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found.")
