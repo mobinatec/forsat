@@ -55,3 +55,37 @@ Incoming-call ringing currently polls while the app is foregrounded. Background/
 - Provider wallet balances are not withdrawable.
 - No production payment gateway credentials are used.
 - A successful CI build does not replace two-device network testing with real microphones, carriers and TURN connectivity.
+
+
+## One-command local isolated sandbox
+
+The repository includes `docker-compose.qa.yml` as an override for the base development Compose file. It uses a separate Compose project name, a separate PostgreSQL database/user, and separate Docker volumes. It does not read or connect to production credentials or the production host.
+
+Start the sandbox from the repository root:
+
+```bash
+docker compose -p forsat-qa -f docker-compose.yml -f docker-compose.qa.yml up --build -d
+```
+
+The API is available locally at `http://127.0.0.1:58100`. The QA database is named `forsat_qa`; its Docker volume namespace is isolated under the `forsat-qa` project. The sandbox enables development login and sandbox checkout, and requires checkout before work starts. These settings are deliberately confined to this local override.
+
+Check health and apply migrations:
+
+```bash
+curl --fail http://127.0.0.1:58100/health
+docker compose -p forsat-qa -f docker-compose.yml -f docker-compose.qa.yml exec api alembic upgrade head
+```
+
+Stop the QA stack without deleting its test data:
+
+```bash
+docker compose -p forsat-qa -f docker-compose.yml -f docker-compose.qa.yml down
+```
+
+Delete the QA stack and its test database/media volumes when you want a clean run:
+
+```bash
+docker compose -p forsat-qa -f docker-compose.yml -f docker-compose.qa.yml down -v
+```
+
+Do not remove the `-p forsat-qa` project name or replace the QA Compose files with the production Compose file. Do not expose port 58100 publicly; it is bound to loopback. For two-device testing, deploy this configuration to a dedicated staging host/database and expose it only through a separately configured, authenticated staging ingress. No staging host or dedicated staging credentials are currently configured in this repository, so this local sandbox is the safe executable next step rather than an unverified production-side deployment.
