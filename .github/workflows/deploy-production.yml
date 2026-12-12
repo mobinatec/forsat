@@ -129,10 +129,11 @@ jobs:
           docker pull python:3.12-slim
           docker pull node:22-alpine
           docker pull nginx:1.27-alpine
+          docker pull certbot/certbot:latest
 
           archive="$RUNNER_TEMP/forsat-images-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz"
           remote_archive="/tmp/forsat-images-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz"
-          docker save postgis/postgis:16-3.4 redis:7-alpine python:3.12-slim node:22-alpine nginx:1.27-alpine |
+          docker save postgis/postgis:16-3.4 redis:7-alpine python:3.12-slim node:22-alpine nginx:1.27-alpine certbot/certbot:latest |
             gzip -1 > "$archive"
           ls -lh "$archive"
 

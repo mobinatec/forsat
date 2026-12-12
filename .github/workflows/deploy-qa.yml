@@ -37,7 +37,7 @@ jobs:
           : "${SERVER_USER:?Missing server user secret}"
           : "${SERVER_SSH_KEY:?Missing SSH private key secret}"
           install -m 700 -d "$HOME/.ssh"
-          printf '%s\\n' "$SERVER_SSH_KEY" > "$HOME/.ssh/forsat_deploy"
+          printf '%s\n' "$SERVER_SSH_KEY" > "$HOME/.ssh/forsat_deploy"
           chmod 600 "$HOME/.ssh/forsat_deploy"
           ssh-keyscan -p "$SERVER_PORT" -H "$SERVER_HOST" >> "$HOME/.ssh/known_hosts"
           {
@@ -69,7 +69,7 @@ jobs:
             echo "Website: https://test.forsat.mobinatec.ir/"
             echo "Admin panel: https://test.forsat.mobinatec.ir/admin/"
             echo "Admin email: qa-admin@forsat.local"
-            printf 'Admin password: %s\\n' "$password"
+            printf 'Admin password: %s\n' "$password"
             echo "Use only in the isolated QA environment. This artifact expires after 1 day."
           } > "$RUNNER_TEMP/forsat-qa-access.txt"
           chmod 600 "$RUNNER_TEMP/forsat-qa-access.txt"
