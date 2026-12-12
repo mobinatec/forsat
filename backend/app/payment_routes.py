@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -141,13 +141,19 @@ def sandbox_wallet_topup(payload: SandboxTopUp, db: Session = Depends(get_db), c
 @router.post("/payments/sandbox/intents", status_code=status.HTTP_201_CREATED)
 def create_sandbox_payment_intent(payload: PaymentIntentCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     _require_sandbox_payments()
-    order = db.get(Order, payload.order_id)
+    order = db.scalar(select(Order).where(Order.id == payload.order_id).with_for_update())
     if order is None:
         raise HTTPException(status_code=404, detail="سفارش پیدا نشد.")
     if order.customer_id != current_user.id:
         raise HTTPException(status_code=403, detail="فقط مشتری سفارش می‌تواند پرداخت کند.")
     if order.status != "accepted" or order.agreed_price_rial is None or order.assigned_provider_id is None:
         raise HTTPException(status_code=409, detail="ابتدا پیشنهاد قیمت متخصص را تأیید کنید.")
+    completed_or_active = db.scalar(select(PaymentIntent).where(
+        PaymentIntent.order_id == order.id,
+        PaymentIntent.status.in_(["requires_confirmation", "succeeded", "settled"]),
+    ))
+    if completed_or_active is not None:
+        raise HTTPException(status_code=409, detail="برای این سفارش یک تراکنش فعال یا موفق وجود دارد.")
     key = f"payment:{current_user.id}:{payload.idempotency_key}"
     existing = db.scalar(select(PaymentIntent).where(PaymentIntent.idempotency_key == key))
     if existing is not None:
@@ -317,6 +323,11 @@ def create_call(payload: CallCreate, db: Session = Depends(get_db), current_user
         CallSession.order_id == order.id,
         CallSession.status.in_(["ringing", "accepted"]),
     ).with_for_update())
+    if active is not None and active.status == "ringing" and active.created_at < datetime.now(timezone.utc) - timedelta(seconds=45):
+        active.status = "missed"
+        active.ended_at = datetime.now(timezone.utc)
+        db.flush()
+        active = None
     if active is not None:
         raise HTTPException(status_code=409, detail="برای این سفارش تماس فعالی وجود دارد.")
     call = CallSession(order_id=order.id, caller_user_id=current_user.id, callee_user_id=callee_id, status="ringing")
@@ -328,6 +339,17 @@ def create_call(payload: CallCreate, db: Session = Depends(get_db), current_user
 
 @router.get("/calls/incoming")
 def incoming_calls(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    now = datetime.now(timezone.utc)
+    stale = db.scalars(select(CallSession).where(
+        CallSession.callee_user_id == current_user.id,
+        CallSession.status == "ringing",
+        CallSession.created_at < now - timedelta(seconds=45),
+    )).all()
+    for call in stale:
+        call.status = "missed"
+        call.ended_at = now
+    if stale:
+        db.commit()
     rows = db.scalars(select(CallSession).where(
         CallSession.callee_user_id == current_user.id, CallSession.status == "ringing"
     ).order_by(CallSession.created_at.desc()).limit(20)).all()
