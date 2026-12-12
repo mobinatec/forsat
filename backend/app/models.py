@@ -498,6 +498,7 @@ class ProviderViolation(Base):
     category: Mapped[str] = mapped_column(String(80), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     evidence_reference: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    appeal_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(24), default="under_review", nullable=False)
     penalty_rial: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     penalty_collected_rial: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
