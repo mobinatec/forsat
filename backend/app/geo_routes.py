@@ -235,8 +235,16 @@ def add_provider_service_area(payload: ServiceAreaInput, db: Session = Depends(g
         raise HTTPException(status_code=403, detail="پروفایل متخصص لازم است.")
     if payload.geo_unit_id is None and (payload.radius_meters is None or payload.center_latitude is None or payload.center_longitude is None):
         raise HTTPException(status_code=422, detail="یک محدوده اداری یا شعاع به‌همراه مختصات مرکز انتخاب کنید.")
-    if payload.geo_unit_id and db.get(GeoUnit, payload.geo_unit_id) is None:
-        raise HTTPException(status_code=404, detail="محدوده جغرافیایی پیدا نشد.")
+    if payload.geo_unit_id:
+        unit = db.get(GeoUnit, payload.geo_unit_id)
+        if unit is None or not unit.is_active:
+            raise HTTPException(status_code=404, detail="محدوده جغرافیایی فعال پیدا نشد.")
+        duplicate = db.scalar(select(ProviderServiceArea.id).where(
+            ProviderServiceArea.provider_id == provider.id,
+            ProviderServiceArea.geo_unit_id == payload.geo_unit_id,
+        ))
+        if duplicate is not None:
+            raise HTTPException(status_code=409, detail="این محدوده قبلاً برای پروفایل شما ثبت شده است.")
     item = ProviderServiceArea(provider_id=provider.id, **payload.model_dump())
     db.add(item)
     db.commit()
