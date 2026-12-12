@@ -50,10 +50,10 @@ jobs:
         run: |
           set -euo pipefail
           install -m 700 -d "$HOME/.ssh"
-          printf '%s\\n' "$SERVER_SSH_KEY" > "$HOME/.ssh/forsat_deploy"
+          printf '%s\n' "$SERVER_SSH_KEY" > "$HOME/.ssh/forsat_deploy"
           chmod 600 "$HOME/.ssh/forsat_deploy"
           ssh-keyscan -p "$SERVER_PORT" -H "$SERVER_HOST" >> "$HOME/.ssh/known_hosts"
-          printf 'SERVER_HOST=%s\\nSERVER_USER=%s\\nSERVER_PORT=%s\\n' "$SERVER_HOST" "$SERVER_USER" "$SERVER_PORT" >> "$GITHUB_ENV"
+          printf 'SERVER_HOST=%s\nSERVER_USER=%s\nSERVER_PORT=%s\n' "$SERVER_HOST" "$SERVER_USER" "$SERVER_PORT" >> "$GITHUB_ENV"
 
       - name: Transfer tested source
         shell: bash
@@ -82,9 +82,9 @@ jobs:
           if [ ! -s .env.qa ]; then
             umask 077
             {
-              printf 'QA_JWT_SECRET_KEY=%s\\n' "$(openssl rand -hex 48)"
-              printf 'QA_OTP_PEPPER=%s\\n' "$(openssl rand -hex 48)"
-              printf 'QA_ADMIN_BOOTSTRAP_PASSWORD=%s\\n' "$(openssl rand -base64 36 | tr -d '\\n')"
+              printf 'QA_JWT_SECRET_KEY=%s\n' "$(openssl rand -hex 48)"
+              printf 'QA_OTP_PEPPER=%s\n' "$(openssl rand -hex 48)"
+              printf 'QA_ADMIN_BOOTSTRAP_PASSWORD=%s\n' "$(openssl rand -base64 36 | tr -d '\n')"
             } > .env.qa
             chmod 600 .env.qa
           fi
