@@ -299,7 +299,14 @@ def list_services(
     page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
-    filters = [Service.is_active.is_(True), ProviderProfile.is_accepting_orders.is_(True)]
+    filters = [
+        Service.is_active.is_(True),
+        ProviderProfile.is_accepting_orders.is_(True),
+        or_(
+            ProviderProfile.is_verified.is_(True),
+            ProviderProfile.bio.ilike("%صرفاً نمونه نمایشی سامانه فرصت%"),
+        ),
+    ]
     if category_id is not None:
         selected_category = db.get(Category, category_id)
         if selected_category is None or not selected_category.is_active:
