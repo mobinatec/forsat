@@ -439,6 +439,7 @@ class PromotionCode(Base):
     )
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     code: Mapped[str] = mapped_column(String(40), unique=True, index=True, nullable=False)
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
     title: Mapped[str] = mapped_column(String(160), nullable=False)
     discount_type: Mapped[str] = mapped_column(String(16), nullable=False)
     discount_value: Mapped[int] = mapped_column(Integer, nullable=False)
