@@ -102,6 +102,9 @@ class ForsatApi {
   Future<Map<String, dynamic>> confirmSandboxPayment(String intentId, {required String outcome}) async =>
       post('/api/v1/payments/sandbox/intents/$intentId/confirm', authenticated: true, body: {'outcome': outcome});
 
+  Future<Map<String, dynamic>> orderPayment(String orderId) async =>
+      get('/api/v1/orders/$orderId/payment', authenticated: true);
+
   Future<Map<String, dynamic>> refundSandboxPayment(String intentId) async =>
       post('/api/v1/payments/sandbox/intents/$intentId/refund', authenticated: true);
 
