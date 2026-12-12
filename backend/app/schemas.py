@@ -4,6 +4,10 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class DevLoginRequest(BaseModel):
+    phone: str = Field(pattern=r"^\+[1-9]\d{7,14}$")
+
+
 class OtpRequest(BaseModel):
     phone: str = Field(pattern=r"^\+[1-9]\d{7,14}$")
 
