@@ -146,9 +146,6 @@ docker exec "$EDGE_CONTAINER" mkdir -p /etc/nginx/qa-certs
 docker exec "$EDGE_CONTAINER" rm -f /etc/nginx/qa-certs/fullchain.pem /etc/nginx/qa-certs/privkey.pem
 docker cp "$CERT_STAGE_DIR/fullchain.pem" "$EDGE_CONTAINER:/etc/nginx/qa-certs/fullchain.pem"
 docker cp "$CERT_STAGE_DIR/privkey.pem" "$EDGE_CONTAINER:/etc/nginx/qa-certs/privkey.pem"
-cleanup_cert_copy
-trap - EXIT
-
 echo "Host-staged QA certificate:"
 openssl x509 -in "$CERT_STAGE_DIR/fullchain.pem" -noout -subject -issuer -dates -fingerprint -sha256
 echo "Edge-staged QA certificate:"
@@ -161,6 +158,8 @@ if ! docker exec "$EDGE_CONTAINER" openssl x509 -in /etc/nginx/qa-certs/fullchai
   echo "The QA certificate copied into the edge proxy expires too soon." >&2
   exit 1
 fi
+cleanup_cert_copy
+trap - EXIT
 
 if grep -q 'FORSAT-QA-MANAGED-BEGIN HTTPS' "$EDGE_CONFIG"; then
   EDGE_CONFIG_PATH="$EDGE_CONFIG" EDGE_CERT_DIR="/etc/nginx/qa-certs" python3 - <<'PY'
