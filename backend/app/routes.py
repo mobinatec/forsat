@@ -7,7 +7,7 @@ from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import CatalogService, Profession, Category, GeoUnit, Order, ProviderProfile, ProviderServiceArea, Quote, Service, User
+from app.models import CatalogService, Profession, Category, GeoUnit, Order, ProviderProfile, ProviderLiveLocation, ProviderServiceArea, Quote, Service, User
 from app.schemas import OrderCreate, OrderRead, QuoteCreate, QuoteRead
 from app.security import get_current_user
 from app.payment_routes import require_order_paid, settle_order_payment
@@ -161,6 +161,26 @@ def list_incoming_provider_orders(db: Session = Depends(get_db), current_user: U
     ).all()
     # Configured coverage areas restrict matching; providers without areas keep legacy eligibility.
     orders = [order for order in orders if _provider_covers_order(db, provider, order)]
+    immediate_distances = {}
+    now = datetime.now(timezone.utc)
+    filtered_orders = []
+    for order in orders:
+        if order.request_mode == "immediate":
+            live = db.get(ProviderLiveLocation, provider.id)
+            if live is None or not live.consented or live.expires_at <= now or order.location_latitude is None or order.location_longitude is None:
+                continue
+            lat1, lon1, lat2, lon2 = map(radians, (live.latitude, live.longitude, order.location_latitude, order.location_longitude))
+            dlat, dlon = lat2 - lat1, lon2 - lon1
+            distance = 6_371_000 * 2 * asin(sqrt(min(1.0, sin(dlat / 2) ** 2 + cos(lat1) * cos(lat2) * sin(dlon / 2) ** 2)))
+            if distance > 25_000:
+                continue
+            immediate_distances[str(order.id)] = distance
+        filtered_orders.append(order)
+    orders = sorted(filtered_orders, key=lambda order: (
+        0 if order.request_mode == "immediate" else 1,
+        immediate_distances.get(str(order.id), float("inf")),
+        order.created_at,
+    ))
     # Do not expose a customer's exact address or GPS to every eligible provider.
     # Precise location is returned only by the assigned-orders endpoint.
     result = []
