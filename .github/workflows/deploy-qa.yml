@@ -117,9 +117,11 @@ jobs:
           cp -a "$edge_conf" "${edge_conf}.before-forsat-qa"
           echo "=== Existing QA marker in host config ==="
           grep -n -C2 'FORSAT_QA_HTTP_VHOST' "$edge_conf" || true
+          echo "=== All active-config mentions of QA hostname ==="
+          docker exec codesazan-edge-1 nginx -T 2>&1 | grep -n -C2 'test.forsat.mobinatec.ir' || true
           echo "=== Active QA HTTP vhost before update ==="
-          docker exec codesazan-edge-1 nginx -T 2>&1 | grep -F 'server_name test.forsat.mobinatec.ir;' || true
-          if ! docker exec codesazan-edge-1 nginx -T 2>&1 | grep -Fq 'server_name test.forsat.mobinatec.ir;'; then
+          docker exec codesazan-edge-1 nginx -T 2>&1 | grep -E '^[[:space:]]*server_name[[:space:]]+test[.]forsat[.]mobinatec[.]ir;' || true
+          if ! docker exec codesazan-edge-1 nginx -T 2>&1 | grep -Eq '^[[:space:]]*server_name[[:space:]]+test[.]forsat[.]mobinatec[.]ir;'; then
             printf '%s\n' \
               '' \
               '# FORSAT_QA_HTTP_VHOST' \
@@ -177,7 +179,7 @@ jobs:
           fi
 
           if docker exec codesazan-edge-1 cat "$cert/fullchain.pem" | openssl x509 -noout -checkhost test.forsat.mobinatec.ir >/dev/null 2>&1; then
-            if ! docker exec codesazan-edge-1 nginx -T 2>&1 | grep -Fq 'ssl_certificate /etc/letsencrypt/live/test.forsat.mobinatec.ir/fullchain.pem'; then
+            if ! docker exec codesazan-edge-1 nginx -T 2>&1 | grep -Eq '^[[:space:]]*ssl_certificate[[:space:]]+/etc/letsencrypt/live/test[.]forsat[.]mobinatec[.]ir/fullchain[.]pem;'; then
               printf '%s\n' \
                 '' \
                 '# TLS ingress for the isolated Forsat QA environment.' \
