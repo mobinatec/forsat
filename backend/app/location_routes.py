@@ -114,6 +114,8 @@ def list_nearby_services(
     filters = [
         "s.is_active IS TRUE",
         "p.is_accepting_orders IS TRUE",
+        "p.is_suspended IS FALSE",
+        "p.is_terminated IS FALSE",
         "(p.is_verified IS TRUE OR p.bio ILIKE '%صرفاً نمونه نمایشی سامانه فرصت%')",
         f"({service_location_match} OR {live_location_match} OR {area_match})",
     ]
