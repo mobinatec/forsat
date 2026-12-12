@@ -6,6 +6,7 @@ cd "$ROOT"
 if [[ ! -f .env.qa ]]; then
   umask 077
   {
+    printf 'QA_POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)"
     printf 'QA_JWT_SECRET_KEY=%s\n' "$(openssl rand -hex 48)"
     printf 'QA_OTP_PEPPER=%s\n' "$(openssl rand -hex 48)"
     printf 'QA_ADMIN_BOOTSTRAP_PASSWORD=%s\n' "$(openssl rand -base64 36 | tr -d '\n')"
