@@ -1150,7 +1150,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         setState(() { loyaltyFuture = widget.api.loyalty(); });
                         await showDialog<void>(context: context, builder: (context) => AlertDialog(
                           title: const Text('کد تخفیف باشگاه شما'),
-                          content: SelectableText('کد: ' + voucher['code'].toString() + '\\nتخفیف: ۵۰٬۰۰۰ تومان\\nاعتبار: ۳۰ روز'),
+                          content: SelectableText('کد: ' + voucher['code'].toString() + '\nتخفیف: ۵۰٬۰۰۰ تومان\nاعتبار: ۳۰ روز'),
                           actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('بستن'))],
                         ));
                       } on ApiException catch (e) {
