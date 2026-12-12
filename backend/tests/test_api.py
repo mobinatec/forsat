@@ -973,19 +973,23 @@ def test_public_provider_directory_filters_by_profession_category_and_paginates(
     profession = models.Profession(
         category_id=category.id, title="لوله‌کشی", slug="plumbing"
     )
+    db_session.add(profession)
+    db_session.flush()
     other_category = models.Category(title="نظافت", slug="cleaning")
     db_session.add(other_category)
     db_session.flush()
     other_profession = models.Profession(
         category_id=other_category.id, title="نظافت منزل", slug="home-cleaning"
     )
+    db_session.add(other_profession)
+    db_session.flush()
     other_user = make_user(db_session, "+989120000099")
     other_profile = models.ProviderProfile(
         user_id=other_user.id, profession_id=other_profession.id,
         is_verified=True, verification_status="approved", is_accepting_orders=True,
     )
     profile.profession_id = profession.id
-    db_session.add_all([profession, other_profession, other_profile])
+    db_session.add(other_profile)
     db_session.commit()
 
     all_rows = client.get("/api/v1/providers?page=1&page_size=1")
