@@ -130,12 +130,18 @@ fi
 # Stage from the dedicated volume and copy into the edge proxy. This avoids
 # writing through the edge proxy's read-only LetsEncrypt mount.
 docker rm -f "$QA_CERT_COPY_CONTAINER" >/dev/null 2>&1 || true
+CERT_STAGE_DIR="$(mktemp -d)"
 docker create --name "$QA_CERT_COPY_CONTAINER" --entrypoint sh -v "$QA_CERT_VOLUME:/etc/letsencrypt:ro" certbot/certbot:latest -c "sleep 300" >/dev/null
-cleanup_cert_copy() { docker rm -f "$QA_CERT_COPY_CONTAINER" >/dev/null 2>&1 || true; }
+cleanup_cert_copy() {
+  docker rm -f "$QA_CERT_COPY_CONTAINER" >/dev/null 2>&1 || true
+  rm -rf "$CERT_STAGE_DIR"
+}
 trap cleanup_cert_copy EXIT
+docker cp "$QA_CERT_COPY_CONTAINER:$CERT_DIR/fullchain.pem" "$CERT_STAGE_DIR/fullchain.pem"
+docker cp "$QA_CERT_COPY_CONTAINER:$CERT_DIR/privkey.pem" "$CERT_STAGE_DIR/privkey.pem"
 docker exec "$EDGE_CONTAINER" mkdir -p /etc/nginx/qa-certs
-docker cp "$QA_CERT_COPY_CONTAINER:$CERT_DIR/fullchain.pem" "$EDGE_CONTAINER:/etc/nginx/qa-certs/fullchain.pem"
-docker cp "$QA_CERT_COPY_CONTAINER:$CERT_DIR/privkey.pem" "$EDGE_CONTAINER:/etc/nginx/qa-certs/privkey.pem"
+docker cp "$CERT_STAGE_DIR/fullchain.pem" "$EDGE_CONTAINER:/etc/nginx/qa-certs/fullchain.pem"
+docker cp "$CERT_STAGE_DIR/privkey.pem" "$EDGE_CONTAINER:/etc/nginx/qa-certs/privkey.pem"
 cleanup_cert_copy
 trap - EXIT
 
