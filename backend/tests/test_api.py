@@ -1119,9 +1119,16 @@ def test_sandbox_gateway_failure_and_success_escrow_release(client, db_session, 
     assert failed.json()["status"] == "failed"
     assert client.get("/api/v1/wallet").json()["held_balance_rial"] == 0
 
-    successful_intent = client.post("/api/v1/payments/sandbox/intents", json={
+    successful_payload = {
         "order_id": str(order.id), "payment_method": "sandbox_card", "idempotency_key": "gateway-success-01",
+    }
+    successful_intent = client.post("/api/v1/payments/sandbox/intents", json=successful_payload)
+    replayed_intent = client.post("/api/v1/payments/sandbox/intents", json=successful_payload)
+    assert replayed_intent.json()["replayed"] is True
+    duplicate_charge = client.post("/api/v1/payments/sandbox/intents", json={
+        "order_id": str(order.id), "payment_method": "sandbox_card", "idempotency_key": "gateway-success-02",
     })
+    assert duplicate_charge.status_code == 409
     success = client.post(f"/api/v1/payments/sandbox/intents/{successful_intent.json()['id']}/confirm", json={"outcome": "success"})
     assert success.json()["status"] == "succeeded"
     assert success.json()["gateway_reference"].startswith("FS-SANDBOX-")
