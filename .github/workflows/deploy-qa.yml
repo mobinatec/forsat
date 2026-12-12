@@ -115,7 +115,11 @@ jobs:
           edge_conf=/srv/codesazan/deploy/nginx/default.conf
           test -f "$edge_conf"
           cp -a "$edge_conf" "${edge_conf}.before-forsat-qa"
-          if ! grep -Fq 'FORSAT_QA_HTTP_VHOST' "$edge_conf"; then
+          echo "=== Existing QA marker in host config ==="
+          grep -n -C2 'FORSAT_QA_HTTP_VHOST' "$edge_conf" || true
+          echo "=== Active QA HTTP vhost before update ==="
+          docker exec codesazan-edge-1 nginx -T 2>&1 | grep -F 'server_name test.forsat.mobinatec.ir;' || true
+          if ! docker exec codesazan-edge-1 nginx -T 2>&1 | grep -Fq 'server_name test.forsat.mobinatec.ir;'; then
             cat >> "$edge_conf" <<'NGINX'
 
           # FORSAT_QA_HTTP_VHOST
@@ -174,7 +178,7 @@ jobs:
           fi
 
           if docker exec codesazan-edge-1 cat "$cert/fullchain.pem" | openssl x509 -noout -checkhost test.forsat.mobinatec.ir >/dev/null 2>&1; then
-            if ! grep -q 'ssl_certificate /etc/letsencrypt/live/test.forsat.mobinatec.ir/fullchain.pem' "$edge_conf"; then
+            if ! docker exec codesazan-edge-1 nginx -T 2>&1 | grep -Fq 'ssl_certificate /etc/letsencrypt/live/test.forsat.mobinatec.ir/fullchain.pem'; then
               cat >> "$edge_conf" <<'NGINX'
 
           # TLS ingress for the isolated Forsat QA environment.
