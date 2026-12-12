@@ -13,7 +13,7 @@ chmod +x scripts/qa-up.sh
 ./scripts/qa-up.sh
 ```
 
-The API is at `http://127.0.0.1:58100`; PostgreSQL is bound to `127.0.0.1:55433` and Redis to `127.0.0.1:56380`. All data is held in explicitly named `forsat_qa_*` volumes. No service is bound to a public network interface. This file is standalone: do not combine it with production or regular development Compose files.
+The public website is at `http://127.0.0.1:58180`, the admin panel at `http://127.0.0.1:58180/admin/`, and the API at `http://127.0.0.1:58100`. The website and admin panel proxy only to the QA API service over the private Compose network; they never route to production. PostgreSQL is bound to `127.0.0.1:55433` and Redis to `127.0.0.1:56380`. All data is held in explicitly named `forsat_qa_*` volumes. No service is bound to a public network interface. This file is standalone: do not combine it with production or regular development Compose files.
 
 ## QA capabilities enabled
 
@@ -60,13 +60,13 @@ Demo providers/services are explicitly marked «نمونه». Do not seed fake c
 
 ## Build and connect the mobile app
 
-For a phone on the same computer/network, build with an API address reachable from that phone (not localhost on the phone):
+For a public two-device QA APK, first deploy this isolated stack to a dedicated staging host with HTTPS and restricted access. Then run the manual **Forsat QA Android APK** GitHub Actions workflow and supply that staging API base URL. The workflow rejects the production hostname and non-HTTPS URLs. Do not point a QA APK at production.\n\nFor a phone on the same computer/network, build with an API address reachable from that phone (not localhost on the phone):
 
 ```bash
 flutter build apk --release --dart-define=API_BASE_URL=http://YOUR_COMPUTER_LAN_IP:58100
 ```
 
-The default local QA API is loopback-only. For LAN device testing, deliberately change the API port binding to a private LAN interface and apply firewall rules. Never expose this sandbox directly to the public internet. For remote two-device testing, use a separate staging host, database, TLS ingress, restricted access and dedicated credentials.
+The default local QA website and API are loopback-only. For LAN device testing, deliberately change the API port binding to a private LAN interface and apply firewall rules. Never expose this sandbox directly to the public internet. For remote two-device testing, use a separate staging host, database, TLS ingress, restricted access and dedicated credentials.
 
 ## Call connectivity limitations
 
@@ -99,6 +99,6 @@ docker compose -f docker-compose.qa.yml down -v
 - Sandbox top-ups/gateway outcomes are fake ledger entries, not real deposits, card charges, refunds or bank settlement.
 - Provider wallet balances are not withdrawable.
 - No production gateway or SMS credentials are included.
-- This local stack is not a public staging deployment.
+- This local stack is not a public staging deployment; public staging still requires a separately provisioned host, DNS/TLS ingress and dedicated access controls.
 - Incoming call notifications are foreground-only until push infrastructure is configured.
 - CI success does not replace two-device testing with real microphones, mobile carriers and TURN connectivity.
