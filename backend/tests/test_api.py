@@ -1214,3 +1214,30 @@ def test_call_invitation_and_webrtc_signaling_are_private_to_order_participants(
     stranger = make_user(db_session, "+989120000077")
     authenticate_as(stranger)
     assert client.get(f"/api/v1/calls/{call_id}").status_code == 403
+
+
+def test_customer_can_redeem_loyalty_points_for_private_coupon(client, db_session, customer):
+    account = models.LoyaltyAccount(customer_id=customer.id, points_balance=500, lifetime_points=900, tier="silver")
+    db_session.add(account)
+    db_session.commit()
+    authenticate_as(customer)
+
+    redeemed = client.post("/api/v1/loyalty/redeem")
+    assert redeemed.status_code == 200
+    voucher = redeemed.json()
+    assert voucher["discount_toman"] == 50000
+    assert voucher["points_spent"] == 500
+    assert db_session.get(models.LoyaltyAccount, account.id).points_balance == 0
+
+    valid = client.get("/api/v1/promotions/validate", params={
+        "code": voucher["code"], "order_amount_rial": 1_000_000,
+    })
+    assert valid.status_code == 200
+    assert valid.json()["discount_rial"] == 500_000
+
+    other = make_user(db_session, "+989120000077")
+    authenticate_as(other)
+    denied = client.get("/api/v1/promotions/validate", params={
+        "code": voucher["code"], "order_amount_rial": 1_000_000,
+    })
+    assert denied.status_code == 422
