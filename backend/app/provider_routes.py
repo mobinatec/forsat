@@ -727,7 +727,7 @@ def list_public_providers(
         query = query.order_by(ProviderProfile.created_at.desc())
     else:
         query = query.order_by(
-            (average_rating_expr * func.least(review_count_expr, 20)).desc().nullslast(),
+            average_rating_expr.desc().nullslast(),
             review_count_expr.desc(),
             ProviderProfile.created_at.desc(),
         )
