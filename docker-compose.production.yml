@@ -46,6 +46,7 @@ services:
       - "127.0.0.1:58000:8000"
     volumes:
       - forsat_prod_media_data:/app/media
+      - forsat_prod_private_onboarding_data:/app/private_onboarding
     depends_on:
       db:
         condition: service_healthy
@@ -98,6 +99,8 @@ volumes:
     name: forsat_prod_redis_data
   forsat_prod_media_data:
     name: forsat_prod_media_data
+  forsat_prod_private_onboarding_data:
+    name: forsat_prod_private_onboarding_data
 
 networks:
   forsat_prod:
