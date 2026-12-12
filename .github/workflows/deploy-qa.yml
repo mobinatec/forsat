@@ -149,7 +149,7 @@ jobs:
           fi
 
           if [ -s "$cert/fullchain.pem" ] && openssl x509 -in "$cert/fullchain.pem" -noout -checkhost test.forsat.mobinatec.ir >/dev/null 2>&1; then
-            if ! grep -q 'listen 443 ssl;.*test.forsat' "$edge_conf"; then
+            if ! grep -q 'ssl_certificate /etc/letsencrypt/live/test.forsat.mobinatec.ir/fullchain.pem' "$edge_conf"; then
               cat >> "$edge_conf" <<'NGINX'
 
           # TLS ingress for the isolated Forsat QA environment.
