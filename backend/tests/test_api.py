@@ -1,4 +1,5 @@
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
 import pytest
@@ -614,6 +615,8 @@ def test_reviews_require_completed_order_and_order_ownership(client, db_session,
 def test_immediate_order_can_be_claimed_once_and_completed(client, db_session, customer, provider, category):
     provider_user, profile = provider
     db_session.add(models.Service(provider_id=profile.id, category_id=category.id, title="خدمت فوری"))
+    db_session.add(models.ProviderLiveLocation(provider_id=profile.id, latitude=35.6892,
+        longitude=51.3890, consented=True, expires_at=datetime.now(timezone.utc) + timedelta(minutes=3)))
     db_session.commit()
     authenticate_as(customer)
     created = client.post("/api/v1/orders", json={
@@ -930,6 +933,8 @@ def test_provider_order_matching_respects_configured_radius(client, db_session, 
     db_session.add(models.Service(
         provider_id=profile.id, category_id=category.id, title="خدمت محدوده‌دار"
     ))
+    db_session.add(models.ProviderLiveLocation(provider_id=profile.id, latitude=35.6892,
+        longitude=51.3890, consented=True, expires_at=datetime.now(timezone.utc) + timedelta(minutes=3)))
     db_session.add(models.ProviderServiceArea(
         provider_id=profile.id,
         radius_meters=5000,
@@ -1041,6 +1046,8 @@ def test_development_login_is_disabled_in_production(client, monkeypatch):
 def test_immediate_order_can_be_claimed_quoted_and_completed(client, db_session, customer, provider, category):
     provider_user, profile = provider
     db_session.add(models.Service(provider_id=profile.id, category_id=category.id, title="تعمیر فوری"))
+    db_session.add(models.ProviderLiveLocation(provider_id=profile.id, latitude=35.7,
+        longitude=51.4, consented=True, expires_at=datetime.now(timezone.utc) + timedelta(minutes=3)))
     order = models.Order(
         customer_id=customer.id,
         category_id=category.id,
