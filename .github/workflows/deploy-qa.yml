@@ -144,7 +144,7 @@ jobs:
 
           # Use an existing certificate if it already covers the QA hostname.
           cert=/etc/letsencrypt/live/test.forsat.mobinatec.ir
-          if [ ! -s "$cert/fullchain.pem" ] || ! openssl x509 -in "$cert/fullchain.pem" -noout -checkhost test.forsat.mobinatec.ir >/dev/null 2>&1; then
+          if ! docker exec codesazan-edge-1 sh -lc "test -s '$cert/fullchain.pem' && openssl x509 -in '$cert/fullchain.pem' -noout -checkhost test.forsat.mobinatec.ir" >/dev/null 2>&1; then
             # Certbot runs inside the edge container so HTTP-01 challenges share Nginx's webroot.
             if ! docker exec codesazan-edge-1 sh -lc 'command -v certbot >/dev/null 2>&1'; then
               if docker exec codesazan-edge-1 sh -lc 'command -v apk >/dev/null 2>&1'; then
@@ -161,7 +161,7 @@ jobs:
             fi
           fi
 
-          if [ -s "$cert/fullchain.pem" ] && openssl x509 -in "$cert/fullchain.pem" -noout -checkhost test.forsat.mobinatec.ir >/dev/null 2>&1; then
+          if docker exec codesazan-edge-1 sh -lc "test -s '$cert/fullchain.pem' && openssl x509 -in '$cert/fullchain.pem' -noout -checkhost test.forsat.mobinatec.ir" >/dev/null 2>&1; then
             if ! grep -q 'ssl_certificate /etc/letsencrypt/live/test.forsat.mobinatec.ir/fullchain.pem' "$edge_conf"; then
               cat >> "$edge_conf" <<'NGINX'
 
@@ -221,7 +221,7 @@ jobs:
           echo "=== Origin DNS ==="
           getent ahostsv4 "$host" || true
           echo "=== Origin certificate file ==="
-          openssl x509 -in /etc/letsencrypt/live/test.forsat.mobinatec.ir/fullchain.pem -noout -subject -issuer -ext subjectAltName
+          docker exec codesazan-edge-1 sh -lc "openssl x509 -in /etc/letsencrypt/live/test.forsat.mobinatec.ir/fullchain.pem -noout -subject -issuer -ext subjectAltName"
           echo "=== Loaded Nginx QA TLS block ==="
           docker exec codesazan-edge-1 nginx -T 2>&1 | grep -n -A20 -B3 'ssl_certificate /etc/letsencrypt/live/test.forsat.mobinatec.ir/fullchain.pem' || true
           echo "=== Local SNI probe ==="
