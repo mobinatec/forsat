@@ -1,4 +1,5 @@
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
 import re
 from typing import Any
 from uuid import UUID, uuid4
@@ -10,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core import settings
 from app.db import get_db
-from app.models import CatalogService, Category, Profession, Order, PortfolioItem, ProviderOnboardingDraft, ProviderProfile, ProviderReview, ProviderLiveLocation, Quote, Service, User
+from app.models import CatalogService, Category, Profession, Order, PortfolioItem, ProviderOnboardingDraft, ProviderProfile, ProviderReview, ProviderViolation, ProviderLiveLocation, Quote, Service, User
 from app.schemas import (
     OrderRead, ProviderAvailabilityUpdate, PortfolioItemUpdate, ProviderProfileCreate, ProviderProfileRead, ProviderReviewCreate, ProviderReviewRead, ServiceCreate, ServiceRead, ServiceStatusUpdate,
 )
@@ -248,6 +249,7 @@ def update_provider_availability(
         raise HTTPException(status_code=404, detail="Provider profile not found.")
     if payload.is_accepting_orders and (
         not profile.is_verified or profile.verification_status != "approved"
+        or profile.is_suspended or profile.is_terminated
     ):
         raise HTTPException(status_code=403, detail="تأیید هویت و مدارک متخصص برای فعال‌کردن دریافت سفارش الزامی است.")
     profile.is_accepting_orders = payload.is_accepting_orders
@@ -471,6 +473,12 @@ def create_provider_review(
         comment=payload.comment.strip(),
     )
     db.add(review)
+    db.flush()
+    profile = db.get(ProviderProfile, accepted_quote.provider_id)
+    average_rating = db.scalar(select(func.avg(ProviderReview.rating)).where(ProviderReview.provider_id == accepted_quote.provider_id))
+    if profile is not None and average_rating is not None:
+        profile.performance_score = round(float(average_rating) * 20, 2)
+        profile.provider_tier = "diamond" if profile.performance_score >= 90 else "gold" if profile.performance_score >= 80 else "silver" if profile.performance_score >= 65 else "standard"
     db.commit()
     db.refresh(review)
     return review
@@ -693,6 +701,8 @@ def list_public_providers(
     filters = [
         (ProviderProfile.is_verified.is_(True) | ProviderProfile.bio.ilike("%صرفاً نمونه نمایشی سامانه فرصت%")),
         ProviderProfile.is_accepting_orders.is_(True),
+        ProviderProfile.is_suspended.is_(False),
+        ProviderProfile.is_terminated.is_(False),
     ]
     query = (
         select(ProviderProfile, User.full_name, Profession.title,
@@ -749,3 +759,97 @@ def list_public_providers(
         })
     return {"items": result, "total": total, "page": page, "page_size": page_size}
 
+
+
+class LiveLocationUpdate(BaseModel):
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    accuracy_meters: float | None = Field(default=None, ge=0, le=10000)
+    consented: bool
+
+
+@router.put("/providers/me/live-location")
+def update_provider_live_location(
+    payload: LiveLocationUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    profile = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if profile is None:
+        raise HTTPException(status_code=404, detail="پروفایل متخصص پیدا نشد.")
+    if not payload.consented:
+        existing = db.get(ProviderLiveLocation, profile.id)
+        if existing is not None:
+            existing.consented = False
+            existing.expires_at = datetime.now(timezone.utc)
+            db.commit()
+        return {"tracking": False, "message": "اشتراک موقعیت مکانی متوقف شد."}
+    if not profile.is_verified or profile.verification_status != "approved" or profile.is_suspended or profile.is_terminated:
+        raise HTTPException(status_code=403, detail="فقط متخصص تأییدشده و بدون محدودیت می‌تواند موقعیت آنلاین ثبت کند.")
+    if not profile.is_accepting_orders:
+        raise HTTPException(status_code=409, detail="ابتدا وضعیت دریافت سفارش را فعال کنید.")
+    now = datetime.now(timezone.utc)
+    location = db.get(ProviderLiveLocation, profile.id)
+    if location is None:
+        location = ProviderLiveLocation(provider_id=profile.id, latitude=payload.latitude,
+            longitude=payload.longitude, accuracy_meters=payload.accuracy_meters,
+            consented=True, expires_at=now + timedelta(minutes=3))
+        db.add(location)
+    else:
+        location.latitude = payload.latitude
+        location.longitude = payload.longitude
+        location.accuracy_meters = payload.accuracy_meters
+        location.consented = True
+        location.expires_at = now + timedelta(minutes=3)
+    db.commit()
+    return {"tracking": True, "expires_at": location.expires_at,
+        "message": "موقعیت فقط برای تطبیق درخواست‌های نزدیک و تا سه دقیقه معتبر است."}
+
+
+@router.delete("/providers/me/live-location")
+def stop_provider_live_location(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    profile = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if profile is None:
+        raise HTTPException(status_code=404, detail="پروفایل متخصص پیدا نشد.")
+    location = db.get(ProviderLiveLocation, profile.id)
+    if location is not None:
+        location.consented = False
+        location.expires_at = datetime.now(timezone.utc)
+        db.commit()
+    return {"tracking": False}
+
+
+class ProviderViolationAppeal(BaseModel):
+    reason: str = Field(min_length=20, max_length=3000)
+
+
+@router.post("/providers/me/violations/{violation_id}/appeal")
+def appeal_provider_violation(
+    violation_id: UUID,
+    payload: ProviderViolationAppeal,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    profile = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if profile is None:
+        raise HTTPException(status_code=404, detail="پروفایل متخصص پیدا نشد.")
+    item = db.scalar(select(ProviderViolation).where(
+        ProviderViolation.id == violation_id, ProviderViolation.provider_id == profile.id
+    ).with_for_update())
+    if item is None:
+        raise HTTPException(status_code=404, detail="پرونده تخلف پیدا نشد.")
+    if item.status != "confirmed":
+        raise HTTPException(status_code=409, detail="فقط تخلف تأییدشده قابل اعتراض است.")
+    created = item.created_at
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) - created > timedelta(days=7):
+        raise HTTPException(status_code=409, detail="مهلت هفت‌روزه ثبت اعتراض به پایان رسیده است.")
+    item.status = "appealed"
+    item.appeal_reason = payload.reason.strip()
+    db.commit()
+    return {"id": str(item.id), "status": item.status,
+        "message": "اعتراض ثبت شد و برای بازبینی مدیر ارسال شد."}

@@ -481,17 +481,18 @@ class _HomeScreenState extends State<HomeScreen> {
   Position? currentPosition;
   List<dynamic> nearbyServices = [];
   bool locating = false;
-  int funPoints = 120;
+  Future<Map<String, dynamic>>? loyaltyFuture;
   Future<Map<String, dynamic>>? walletFuture;
   Timer? _incomingCallTimer;
+  Timer? _providerPresenceTimer;
   bool _incomingDialogOpen = false;
   final Set<String> _handledCallIds = {};
   List<dynamic> get visibleCategories => categories.where((item) => (item as Map)['parent_id']?.toString() == categoryId).toList();
   @override
-  void initState() { super.initState(); _load(); if (widget.signedIn) _startIncomingCallPolling(); }
+  void initState() { super.initState(); _load(); if (widget.signedIn) { _startIncomingCallPolling(); _resumeProviderPresence(); } }
 
   @override
-  void dispose() { _incomingCallTimer?.cancel(); super.dispose(); }
+  void dispose() { _incomingCallTimer?.cancel(); _providerPresenceTimer?.cancel(); super.dispose(); }
 
   void _startIncomingCallPolling() {
     _incomingCallTimer?.cancel();
@@ -647,6 +648,53 @@ class _HomeScreenState extends State<HomeScreen> {
     ));
   }
 
+  Future<void> _showNearbyProviders(String orderId) async {
+    try {
+      final rows = await widget.api.nearbyProviders(orderId);
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context, isScrollControlled: true,
+        builder: (context) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: SafeArea(child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('متخصصان آنلاین نزدیک شما', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 6),
+              const Text('فهرست بر اساس فاصله و امتیاز عملکرد مرتب شده است. موقعیت دقیق شما برای متخصصان نمایش داده نمی‌شود.'),
+              const SizedBox(height: 12),
+              if (rows.isEmpty)
+                const Padding(padding: EdgeInsets.all(24), child: Text('در حال حاضر متخصص آنلاین و واجد شرایطی در محدوده شما پیدا نشد. درخواست شما ثبت شده و می‌توانید وضعیت آن را در درخواست‌های من پیگیری کنید.'))
+              else
+                Flexible(child: ListView.separated(
+                  shrinkWrap: true, itemCount: rows.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final p = Map<String, dynamic>.from(rows[index] as Map);
+                    final distance = (p['distance_meters'] as num?)?.toDouble() ?? 0;
+                    final distanceText = distance >= 1000 ? (distance / 1000).toStringAsFixed(1) + ' کیلومتر' : distance.round().toString() + ' متر';
+                    final tier = {'standard':'استاندارد','silver':'نقره‌ای','gold':'طلایی','diamond':'الماسی'}[p['tier']] ?? 'استاندارد';
+                    return ListTile(
+                      leading: CircleAvatar(child: Text((p['full_name']?.toString().isNotEmpty == true ? p['full_name'].toString().substring(0,1) : 'م'))),
+                      title: Text(p['full_name']?.toString() ?? 'متخصص فرصت'),
+                      subtitle: Text(p['service_title'].toString() + ' · ' + distanceText + ' · سطح ' + tier + ' · امتیاز ' + p['performance_score'].toString()),
+                      trailing: const Icon(Icons.verified_user_outlined, color: Colors.green),
+                    );
+                  },
+                )),
+              const SizedBox(height: 10),
+              FilledButton(onPressed: () => Navigator.pop(context), child: const Text('متوجه شدم')),
+            ]),
+          )),
+        ),
+      );
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('دریافت متخصصان نزدیک انجام نشد.')));
+    }
+  }
+
   Future<void> _createGeneralOrder() async {
     final candidates = categories.where((raw) {
       final item = Map<String, dynamic>.from(raw as Map);
@@ -707,9 +755,10 @@ class _HomeScreenState extends State<HomeScreen> {
           }
           position = await Geolocator.getCurrentPosition();
         }
-        await widget.api.createOrder(categoryId: selectedCategory!, title: title.text.trim(),
+        final createdOrder = await widget.api.createOrder(categoryId: selectedCategory!, title: title.text.trim(),
           description: description.text, requestMode: mode,
           latitude: position?.latitude, longitude: position?.longitude);
+        if (mode == 'immediate' && createdOrder['id'] != null) await _showNearbyProviders(createdOrder['id'].toString());
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('درخواست آزاد ثبت شد؛ پیشنهادها را در درخواست‌های من پیگیری کن.')));
           setState(() => tab = 1);
@@ -822,11 +871,12 @@ class _HomeScreenState extends State<HomeScreen> {
           }
           requestPosition = await Geolocator.getCurrentPosition();
         }
-        await widget.api.createOrder(categoryId: cat, serviceId: service['id']?.toString(),
+        final createdOrder = await widget.api.createOrder(categoryId: cat, serviceId: service['id']?.toString(),
           title: title.text.trim(), description: description.text, scheduledAt: scheduledAt,
           requestMode: requestMode,
           targetProviderId: (requestMode == 'selected' || requestMode == 'scheduled') ? providerId : null,
           latitude: requestPosition?.latitude, longitude: requestPosition?.longitude);
+        if (requestMode == 'immediate' && createdOrder['id'] != null) await _showNearbyProviders(createdOrder['id'].toString());
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('درخواست شما ثبت شد. وضعیت آن را در بخش درخواست‌های من پیگیری کنید.')));
           setState(() => tab = 1); await _load();
@@ -1073,17 +1123,47 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           }),
         const SizedBox(height: 8),
-        Container(padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: const Color(0xFFFFF3D9), borderRadius: BorderRadius.circular(20)),
-          child: Row(children: [
-            const Icon(Icons.emoji_events_outlined, color: Color(0xFFB87916), size: 28),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('باشگاه فرصت', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF81530E))),
-              Text('امتیاز آزمایشی شما: $funPoints · با تکمیل سفارش و ثبت بازخورد امتیاز بگیر.', style: const TextStyle(fontSize: 12, color: Color(0xFF81530E))),
-            ])),
-            TextButton(onPressed: () => setState(() => funPoints += 10), child: const Text('+۱۰ امتیاز')),
-          ])),
+        if (widget.signedIn)
+          FutureBuilder<Map<String, dynamic>>(
+            future: loyaltyFuture ??= widget.api.loyalty(),
+            builder: (context, snapshot) {
+              final data = snapshot.data ?? const <String, dynamic>{};
+              final tier = {'bronze':'برنزی','silver':'نقره‌ای','gold':'طلایی','platinum':'پلاتینیوم'}[data['tier']] ?? 'برنزی';
+              return Container(padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: const Color(0xFFFFF3D9), borderRadius: BorderRadius.circular(20)),
+                child: Row(children: [
+                  const Icon(Icons.emoji_events_outlined, color: Color(0xFFB87916), size: 28),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('باشگاه مشتریان فرصت', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF81530E))),
+                    Text(snapshot.connectionState == ConnectionState.waiting ? 'در حال دریافت امتیازهای واقعی شما...' :
+                      'امتیاز قابل استفاده: ' + (data['points_balance'] ?? 0).toString() + ' · سطح عضویت: ' + tier,
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF81530E))),
+                    Text('مجموع امتیازهای کسب‌شده: ' + (data['lifetime_points'] ?? 0).toString(),
+                      style: const TextStyle(fontSize: 11, color: Color(0xFF81530E))),
+                  ])),
+                  TextButton(
+                    onPressed: ((data['points_balance'] as num?)?.toInt() ?? 0) < 500 ? null : () async {
+                      try {
+                        final voucher = await widget.api.redeemLoyalty();
+                        if (!mounted) return;
+                        setState(() { loyaltyFuture = widget.api.loyalty(); });
+                        await showDialog<void>(context: context, builder: (context) => AlertDialog(
+                          title: const Text('کد تخفیف باشگاه شما'),
+                          content: SelectableText('کد: ' + voucher['code'].toString() + '\nتخفیف: ۵۰٬۰۰۰ تومان\nاعتبار: ۳۰ روز'),
+                          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('بستن'))],
+                        ));
+                      } on ApiException catch (e) {
+                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+                      }
+                    },
+                    child: const Text('تبدیل ۵۰۰ امتیاز'),
+                  ),
+                  IconButton(onPressed: () => setState(() { loyaltyFuture = widget.api.loyalty(); }),
+                    icon: const Icon(Icons.refresh, color: Color(0xFF81530E))),
+                ]));
+            },
+          ),
         const SizedBox(height: 10),
         Container(padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(color: const Color(0xFFE8F3FF), borderRadius: BorderRadius.circular(20)),
@@ -1221,35 +1301,43 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _payOrder(Map<String, dynamic> order) async {
-    final choice = await showModalBottomSheet<String>(context: context, builder: (context) => Directionality(
+    final coupon = TextEditingController();
+    final choice = await showModalBottomSheet<Map<String, String>>(context: context, isScrollControlled: true, builder: (context) => Directionality(
       textDirection: TextDirection.rtl,
-      child: SafeArea(child: Padding(padding: const EdgeInsets.all(18), child: Column(
+      child: SafeArea(child: Padding(padding: EdgeInsets.fromLTRB(18,18,18,MediaQuery.of(context).viewInsets.bottom+18), child: Column(
         mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('درگاه پرداخت آزمایشی', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
           const Text('هیچ پول واقعی جابه‌جا نمی‌شود. نتیجهٔ تراکنش را برای آزمون انتخاب کن.'),
           const SizedBox(height: 12),
-          FilledButton.icon(onPressed: () => Navigator.pop(context, 'card_success'), icon: const Icon(Icons.credit_card), label: const Text('پرداخت کارت آزمایشی · موفق')),
-          OutlinedButton.icon(onPressed: () => Navigator.pop(context, 'card_failure'), icon: const Icon(Icons.error_outline), label: const Text('شبیه‌سازی پرداخت ناموفق')),
-          OutlinedButton.icon(onPressed: () => Navigator.pop(context, 'wallet_success'), icon: const Icon(Icons.account_balance_wallet), label: const Text('پرداخت از کیف پول')),
+          TextField(controller: coupon, textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(labelText: 'کد تخفیف (اختیاری)', prefixIcon: Icon(Icons.local_offer_outlined))),
+          const SizedBox(height: 12),
+          FilledButton.icon(onPressed: () => Navigator.pop(context, {'choice':'card_success','coupon':coupon.text.trim()}), icon: const Icon(Icons.credit_card), label: const Text('پرداخت کارت آزمایشی · موفق')),
+          OutlinedButton.icon(onPressed: () => Navigator.pop(context, {'choice':'card_failure','coupon':coupon.text.trim()}), icon: const Icon(Icons.error_outline), label: const Text('شبیه‌سازی پرداخت ناموفق')),
+          OutlinedButton.icon(onPressed: () => Navigator.pop(context, {'choice':'wallet_success','coupon':coupon.text.trim()}), icon: const Icon(Icons.account_balance_wallet), label: const Text('پرداخت از کیف پول')),
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')),
         ],
       ))),
     ));
+    coupon.dispose();
     if (choice == null) return;
     try {
-      final method = choice.startsWith('wallet') ? 'wallet' : 'sandbox_card';
+      final method = choice['choice']!.startsWith('wallet') ? 'wallet' : 'sandbox_card';
       final intent = await widget.api.createSandboxPayment(
         orderId: order['id'].toString(), method: method,
         idempotencyKey: 'checkout-'+DateTime.now().microsecondsSinceEpoch.toString(),
+        couponCode: choice['coupon'],
       );
       final result = await widget.api.confirmSandboxPayment(
-        intent['id'].toString(), outcome: choice.endsWith('failure') ? 'failure' : 'success',
+        intent['id'].toString(), outcome: choice['choice']!.endsWith('failure') ? 'failure' : 'success',
       );
       if (!mounted) return;
+      final discount = (intent['discount_rial'] as num?)?.toInt() ?? 0;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-        result['status'] == 'succeeded' ? 'پرداخت آزمایشی موفق بود؛ وجه در حساب امانی قرار گرفت.' :
-        result['status'] == 'failed' ? 'تراکنش ناموفق آزمایشی ثبت شد.' : 'وضعیت پرداخت: '+result['status'].toString(),
+        result['status'] == 'succeeded'
+          ? 'پرداخت آزمایشی موفق بود؛ وجه در حساب امانی قرار گرفت.' + (discount > 0 ? ' تخفیف اعمال‌شده: ' + _toman(discount) : '')
+          : result['status'] == 'failed' ? 'تراکنش ناموفق آزمایشی ثبت شد.' : 'وضعیت پرداخت: '+result['status'].toString(),
       )));
       await _load();
       setState(() { walletFuture = widget.api.wallet(); });
@@ -1482,16 +1570,58 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _resumeProviderPresence() async {
+    try {
+      final profile = await widget.api.providerProfile();
+      if (profile['is_accepting_orders'] == true && mounted) {
+        await _refreshProviderPresence();
+        _providerPresenceTimer?.cancel();
+        _providerPresenceTimer = Timer.periodic(const Duration(minutes: 1), (_) => _refreshProviderPresence());
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _refreshProviderPresence() async {
+    if (!mounted || !widget.signedIn) return;
+    try {
+      final position = await Geolocator.getCurrentPosition();
+      await widget.api.updateProviderLiveLocation(latitude: position.latitude,
+        longitude: position.longitude, accuracyMeters: position.accuracy);
+    } catch (_) {
+      // The server expires presence automatically if a fresh, consented location cannot be sent.
+    }
+  }
+
   Future<void> _toggleProviderAvailability() async {
     try {
       final profile = await widget.api.providerProfile();
       final next = profile['is_accepting_orders'] != true;
-      await widget.api.setProviderAvailability(next);
+      if (next) {
+        if (!await Geolocator.isLocationServiceEnabled()) throw ApiException('برای نمایش در فهرست متخصصان نزدیک، مکان‌یابی گوشی را روشن کن.');
+        var permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+          throw ApiException('برای دریافت درخواست‌های نزدیک، اجازه اشتراک موقعیت مکانی لازم است. هر زمان بخواهی می‌توانی آفلاین شوی.');
+        }
+        final position = await Geolocator.getCurrentPosition();
+        await widget.api.setProviderAvailability(true);
+        await widget.api.updateProviderLiveLocation(latitude: position.latitude,
+          longitude: position.longitude, accuracyMeters: position.accuracy);
+        _providerPresenceTimer?.cancel();
+        _providerPresenceTimer = Timer.periodic(const Duration(minutes: 1), (_) => _refreshProviderPresence());
+      } else {
+        _providerPresenceTimer?.cancel();
+        _providerPresenceTimer = null;
+        await widget.api.setProviderAvailability(false);
+        await widget.api.stopProviderLiveLocation();
+      }
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(next ? 'وضعیت شما آنلاین شد؛ سفارش‌های جدید را دریافت می‌کنید.' : 'وضعیت شما آفلاین شد؛ سفارش جدید برایتان ارسال نمی‌شود.'),
+        content: Text(next ? 'آنلاین شدید؛ موقعیت شما با رضایتتان هر یک دقیقه تازه می‌شود و فقط برای یافتن درخواست نزدیک استفاده می‌شود.' : 'آفلاین شدید؛ ارسال موقعیت و درخواست جدید متوقف شد.'),
       ));
     } on ApiException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.statusCode == 404 ? 'ابتدا پروفایل متخصص خود را ایجاد کن.' : e.message)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تغییر وضعیت آنلاین انجام نشد؛ دسترسی مکان و اینترنت را بررسی کنید.')));
     }
   }
 

@@ -89,14 +89,19 @@ class ForsatApi {
 
   Future<Map<String, dynamic>> wallet() async => get('/api/v1/wallet', authenticated: true);
 
+  Future<Map<String, dynamic>> loyalty() async => get('/api/v1/loyalty/me', authenticated: true);
+
+  Future<Map<String, dynamic>> redeemLoyalty() async => post('/api/v1/loyalty/redeem', authenticated: true);
+
   Future<Map<String, dynamic>> sandboxTopUp({required int amountRial, required String idempotencyKey}) async =>
       post('/api/v1/wallet/sandbox/topups', authenticated: true, body: {
         'amount_rial': amountRial, 'idempotency_key': idempotencyKey,
       });
 
-  Future<Map<String, dynamic>> createSandboxPayment({required String orderId, required String method, required String idempotencyKey}) async =>
+  Future<Map<String, dynamic>> createSandboxPayment({required String orderId, required String method, required String idempotencyKey, String? couponCode}) async =>
       post('/api/v1/payments/sandbox/intents', authenticated: true, body: {
         'order_id': orderId, 'payment_method': method, 'idempotency_key': idempotencyKey,
+        if (couponCode != null && couponCode.trim().isNotEmpty) 'coupon_code': couponCode.trim().toUpperCase(),
       });
 
   Future<Map<String, dynamic>> confirmSandboxPayment(String intentId, {required String outcome}) async =>
@@ -290,13 +295,13 @@ class ForsatApi {
         'rating': rating, 'comment': comment,
       });
 
-  Future<void> createOrder({
+  Future<Map<String, dynamic>> createOrder({
     required String categoryId, required String title,
     String? description, String? serviceId, DateTime? scheduledAt,
     String requestMode = "marketplace", String? targetProviderId,
     double? latitude, double? longitude,
   }) async {
-    await post('/api/v1/orders', authenticated: true, body: {
+    return post('/api/v1/orders', authenticated: true, body: {
       'category_id': categoryId, 'title': title,
       if (description != null && description.trim().isNotEmpty) 'description': description.trim(),
       if (serviceId != null) 'service_id': serviceId,
@@ -306,5 +311,26 @@ class ForsatApi {
       if (latitude != null && longitude != null) 'location_latitude': latitude,
       if (latitude != null && longitude != null) 'location_longitude': longitude,
     });
+  }
+
+  Future<Map<String, dynamic>> updateProviderLiveLocation({required double latitude, required double longitude, double? accuracyMeters}) async {
+    final value = await token;
+    final response = await http.put(_uri('/api/v1/providers/me/live-location'),
+      headers: {'Accept':'application/json','Content-Type':'application/json', if (value != null) 'Authorization':'Bearer $value'},
+      body: jsonEncode({'latitude':latitude,'longitude':longitude,'accuracy_meters':accuracyMeters,'consented':true}));
+    return _decode(response);
+  }
+
+  Future<void> stopProviderLiveLocation() async {
+    final value = await token;
+    final response = await http.delete(_uri('/api/v1/providers/me/live-location'),
+      headers: {'Accept':'application/json', if (value != null) 'Authorization':'Bearer $value'});
+    if (response.statusCode != 200) _decode(response);
+  }
+
+  Future<List<dynamic>> nearbyProviders(String orderId, {double radiusKm = 25}) async {
+    final result = await get('/api/v1/orders/$orderId/nearby-providers', authenticated: true,
+      query: {'radius_km': radiusKm.toString(), 'limit': '30'});
+    return result['items'] is List ? result['items'] as List : const [];
   }
 }

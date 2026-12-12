@@ -3,11 +3,11 @@ from math import asin, cos, radians, sin, sqrt
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import CatalogService, Profession, Category, GeoUnit, Order, ProviderProfile, ProviderServiceArea, Quote, Service, User
+from app.models import CatalogService, Profession, Category, GeoUnit, Order, ProviderProfile, ProviderLiveLocation, ProviderServiceArea, Quote, Service, User
 from app.schemas import OrderCreate, OrderRead, QuoteCreate, QuoteRead
 from app.security import get_current_user
 from app.payment_routes import require_order_paid, settle_order_payment
@@ -139,7 +139,7 @@ def list_incoming_provider_orders(db: Session = Depends(get_db), current_user: U
     provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
     if provider is None:
         raise HTTPException(status_code=403, detail="A provider profile is required.")
-    if not provider.is_verified or provider.verification_status != "approved":
+    if not provider.is_verified or provider.verification_status != "approved" or provider.is_suspended or provider.is_terminated or not provider.is_accepting_orders:
         raise HTTPException(status_code=403, detail="تأیید هویت متخصص برای دریافت سفارش الزامی است.")
     eligible_service = select(Service.id).where(
         Service.provider_id == provider.id,
@@ -161,6 +161,29 @@ def list_incoming_provider_orders(db: Session = Depends(get_db), current_user: U
     ).all()
     # Configured coverage areas restrict matching; providers without areas keep legacy eligibility.
     orders = [order for order in orders if _provider_covers_order(db, provider, order)]
+    immediate_distances = {}
+    now = datetime.now(timezone.utc)
+    filtered_orders = []
+    live = db.get(ProviderLiveLocation, provider.id)
+    expiry = live.expires_at if live is not None else None
+    if expiry is not None and expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    for order in orders:
+        if order.request_mode == "immediate":
+            if live is None or not live.consented or expiry is None or expiry <= now or order.location_latitude is None or order.location_longitude is None:
+                continue
+            lat1, lon1, lat2, lon2 = map(radians, (live.latitude, live.longitude, order.location_latitude, order.location_longitude))
+            dlat, dlon = lat2 - lat1, lon2 - lon1
+            distance = 6_371_000 * 2 * asin(sqrt(min(1.0, sin(dlat / 2) ** 2 + cos(lat1) * cos(lat2) * sin(dlon / 2) ** 2)))
+            if distance > 25_000:
+                continue
+            immediate_distances[str(order.id)] = distance
+        filtered_orders.append(order)
+    orders = sorted(filtered_orders, key=lambda order: (
+        0 if order.request_mode == "immediate" else 1,
+        immediate_distances.get(str(order.id), float("inf")),
+        order.created_at,
+    ))
     # Do not expose a customer's exact address or GPS to every eligible provider.
     # Precise location is returned only by the assigned-orders endpoint.
     result = []
@@ -180,7 +203,7 @@ def list_incoming_provider_orders(db: Session = Depends(get_db), current_user: U
 def accept_immediate_order(order_id: UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """Lock the order row so exactly one eligible specialist can win acceptance."""
     provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
-    if provider is None or not provider.is_verified or provider.verification_status != "approved" or not provider.is_accepting_orders:
+    if provider is None or not provider.is_verified or provider.verification_status != "approved" or provider.is_suspended or provider.is_terminated or not provider.is_accepting_orders:
         raise HTTPException(status_code=403, detail="متخصص باید تأیید شده و آنلاین باشد تا سفارش بپذیرد.")
     order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
     if order is None:
@@ -221,7 +244,7 @@ def create_quote(
     provider = db.scalar(
         select(ProviderProfile).where(ProviderProfile.user_id == current_user.id)
     )
-    if provider is None or not provider.is_verified or provider.verification_status != "approved" or not provider.is_accepting_orders:
+    if provider is None or not provider.is_verified or provider.verification_status != "approved" or provider.is_suspended or provider.is_terminated or not provider.is_accepting_orders:
         raise HTTPException(status_code=403, detail="متخصص باید تأیید شده و آنلاین باشد تا پیشنهاد ارسال کند.")
     order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
     if order is None:
@@ -409,3 +432,88 @@ def complete_order(
     db.commit()
     db.refresh(order)
     return order
+
+
+@router.get("/orders/{order_id}/nearby-providers")
+def list_nearby_providers_for_immediate_order(
+    order_id: UUID,
+    radius_km: float = 25.0,
+    limit: int = 30,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Return only consented, recently located, verified and available specialists, nearest first."""
+    if db.get_bind().dialect.name != "postgresql":
+        raise HTTPException(status_code=503, detail="جست‌وجوی متخصصان نزدیک به PostGIS نیاز دارد.")
+    if not 1 <= radius_km <= 100 or not 1 <= limit <= 100:
+        raise HTTPException(status_code=422, detail="محدوده جست‌وجو نامعتبر است.")
+    order = db.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="سفارش پیدا نشد.")
+    if order.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="فقط ثبت‌کننده سفارش می‌تواند متخصصان نزدیک را ببیند.")
+    if order.request_mode != "immediate" or order.status != "open" or order.assigned_provider_id is not None:
+        raise HTTPException(status_code=409, detail="این سفارش دیگر در مرحله انتخاب متخصص آنی نیست.")
+    if order.location_latitude is None or order.location_longitude is None:
+        raise HTTPException(status_code=422, detail="موقعیت مکانی سفارش ثبت نشده است.")
+    selected_service = db.get(Service, order.service_id) if order.service_id is not None else None
+    catalog_service_id = order.taxonomy_service_id or (selected_service.catalog_service_id if selected_service is not None else None)
+    service_title = selected_service.title if selected_service is not None and catalog_service_id is None else None
+    rows = db.execute(text("""
+        SELECT p.id AS provider_id, u.full_name, p.headline, p.provider_tier,
+               p.performance_score,
+               ST_Distance(
+                 ST_SetSRID(ST_MakePoint(pl.longitude, pl.latitude),4326)::geography,
+                 ST_SetSRID(ST_MakePoint(:longitude,:latitude),4326)::geography
+               ) AS distance_meters,
+               s.id AS service_id, s.title AS service_title, s.pricing_mode, s.base_price_rial
+        FROM provider_profiles p
+        JOIN users u ON u.id=p.user_id
+        JOIN provider_live_locations pl ON pl.provider_id=p.id
+        JOIN services s ON s.provider_id=p.id
+        WHERE p.is_verified IS TRUE AND p.verification_status='approved'
+          AND p.is_accepting_orders IS TRUE AND p.is_suspended IS FALSE
+          AND p.is_terminated IS FALSE AND u.is_active IS TRUE
+          AND pl.consented IS TRUE AND pl.expires_at > now()
+          AND s.is_active IS TRUE AND s.category_id=:category_id
+          AND (:catalog_service_id IS NULL OR s.catalog_service_id=:catalog_service_id)
+          AND (:service_title IS NULL OR lower(s.title)=lower(:service_title))
+          AND ST_DWithin(
+              ST_SetSRID(ST_MakePoint(pl.longitude,pl.latitude),4326)::geography,
+              ST_SetSRID(ST_MakePoint(:longitude,:latitude),4326)::geography,
+              :radius_meters
+          )
+          AND (
+            NOT EXISTS (SELECT 1 FROM provider_service_areas psa
+                        WHERE psa.provider_id=p.id AND psa.is_active IS TRUE)
+            OR EXISTS (
+              SELECT 1 FROM provider_service_areas psa
+              WHERE psa.provider_id=p.id AND psa.is_active IS TRUE AND (
+                (psa.radius_meters IS NOT NULL AND psa.center_latitude IS NOT NULL
+                 AND psa.center_longitude IS NOT NULL AND ST_DWithin(
+                   ST_SetSRID(ST_MakePoint(psa.center_longitude,psa.center_latitude),4326)::geography,
+                   ST_SetSRID(ST_MakePoint(:longitude,:latitude),4326)::geography,
+                   LEAST(psa.radius_meters,:radius_meters)))
+                OR (psa.geo_unit_id IS NOT NULL AND :geo_unit_id IS NOT NULL AND EXISTS (
+                  SELECT 1 FROM geo_units gu WHERE gu.id=:geo_unit_id
+                  AND (gu.id=psa.geo_unit_id OR gu.parent_id=psa.geo_unit_id)))
+              )
+            )
+          )
+        ORDER BY distance_meters ASC, p.performance_score DESC
+        LIMIT :limit
+    """), {
+        "longitude": order.location_longitude, "latitude": order.location_latitude,
+        "category_id": order.category_id, "catalog_service_id": catalog_service_id, "service_title": service_title,
+        "radius_meters": int(radius_km * 1000), "limit": limit,
+        "geo_unit_id": order.location_geo_unit_id,
+    }).mappings().all()
+    return {"items": [{
+        "provider_id": str(x["provider_id"]), "full_name": x["full_name"],
+        "headline": x["headline"], "tier": x["provider_tier"],
+        "performance_score": float(x["performance_score"]),
+        "distance_meters": round(float(x["distance_meters"]), 1),
+        "service_id": str(x["service_id"]), "service_title": x["service_title"],
+        "pricing_mode": x["pricing_mode"], "base_price_rial": x["base_price_rial"],
+    } for x in rows], "total": len(rows), "radius_km": radius_km,
+       "sort": "distance_then_performance", "location_shared": False}

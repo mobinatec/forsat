@@ -111,6 +111,11 @@ class ProviderProfile(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     is_accepting_orders: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    performance_score: Mapped[float] = mapped_column(Float, default=50.0, server_default="50", nullable=False)
+    provider_tier: Mapped[str] = mapped_column(String(24), default="standard", server_default="standard", nullable=False)
+    disciplinary_status: Mapped[str] = mapped_column(String(24), default="good", server_default="good", nullable=False)
+    is_suspended: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    is_terminated: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -213,7 +218,7 @@ class WalletTransaction(Base):
     __tablename__ = "wallet_transactions"
     __table_args__ = (
         CheckConstraint("amount_rial > 0", name="ck_wallet_transaction_amount_positive"),
-        CheckConstraint("transaction_type IN ('sandbox_topup','order_hold','order_release','provider_payout','order_refund')", name="ck_wallet_transaction_type"),
+        CheckConstraint("transaction_type IN ('sandbox_topup','order_hold','order_release','provider_payout','order_refund','provider_penalty','provider_reward')", name="ck_wallet_transaction_type"),
     )
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     wallet_account_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("wallet_accounts.id", ondelete="CASCADE"), index=True, nullable=False)
@@ -240,6 +245,8 @@ class PaymentIntent(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
     order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.id", ondelete="CASCADE"), index=True, nullable=False)
     amount_rial: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    promotion_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("promotion_codes.id", ondelete="SET NULL"), nullable=True)
+    discount_rial: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     payment_method: Mapped[str] = mapped_column(String(24), nullable=False)
     status: Mapped[str] = mapped_column(String(32), default="requires_confirmation", nullable=False)
     idempotency_key: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
@@ -421,4 +428,93 @@ class SupportMessage(Base):
     author_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     body: Mapped[str] = mapped_column(Text, nullable=False)
     is_internal: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PromotionCode(Base):
+    __tablename__ = "promotion_codes"
+    __table_args__ = (
+        CheckConstraint("discount_type IN ('percent','fixed')", name="ck_promotion_discount_type"),
+        CheckConstraint("discount_value > 0", name="ck_promotion_discount_positive"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    code: Mapped[str] = mapped_column(String(40), unique=True, index=True, nullable=False)
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    discount_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    discount_value: Mapped[int] = mapped_column(Integer, nullable=False)
+    max_discount_rial: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    min_order_rial: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    max_uses: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    per_customer_limit: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PromotionRedemption(Base):
+    __tablename__ = "promotion_redemptions"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    promotion_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("promotion_codes.id", ondelete="RESTRICT"), index=True, nullable=False)
+    customer_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), index=True, nullable=False)
+    order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.id", ondelete="RESTRICT"), unique=True, nullable=False)
+    discount_rial: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class LoyaltyAccount(Base):
+    __tablename__ = "loyalty_accounts"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    customer_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False)
+    points_balance: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    lifetime_points: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    tier: Mapped[str] = mapped_column(String(24), default="bronze", nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class LoyaltyLedgerEntry(Base):
+    __tablename__ = "loyalty_ledger_entries"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("loyalty_accounts.id", ondelete="RESTRICT"), index=True, nullable=False)
+    points_delta: Mapped[int] = mapped_column(Integer, nullable=False)
+    reason: Mapped[str] = mapped_column(String(500), nullable=False)
+    reference_type: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    reference_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ProviderViolation(Base):
+    __tablename__ = "provider_violations"
+    __table_args__ = (
+        CheckConstraint("severity BETWEEN 1 AND 4", name="ck_provider_violation_severity"),
+        CheckConstraint("status IN ('under_review','confirmed','dismissed','appealed')", name="ck_provider_violation_status"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    provider_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("provider_profiles.id", ondelete="RESTRICT"), index=True, nullable=False)
+    order_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.id", ondelete="SET NULL"), nullable=True)
+    severity: Mapped[int] = mapped_column(Integer, nullable=False)
+    category: Mapped[str] = mapped_column(String(80), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence_reference: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    appeal_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(24), default="under_review", nullable=False)
+    penalty_rial: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    penalty_collected_rial: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    action_taken: Mapped[str] = mapped_column(String(32), default="review", nullable=False)
+    reviewed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ProviderReward(Base):
+    __tablename__ = "provider_rewards"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    provider_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("provider_profiles.id", ondelete="RESTRICT"), index=True, nullable=False)
+    amount_rial: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    reason: Mapped[str] = mapped_column(String(500), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False)
+    created_by_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

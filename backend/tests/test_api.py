@@ -1,4 +1,5 @@
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
 import pytest
@@ -614,6 +615,8 @@ def test_reviews_require_completed_order_and_order_ownership(client, db_session,
 def test_immediate_order_can_be_claimed_once_and_completed(client, db_session, customer, provider, category):
     provider_user, profile = provider
     db_session.add(models.Service(provider_id=profile.id, category_id=category.id, title="خدمت فوری"))
+    db_session.add(models.ProviderLiveLocation(provider_id=profile.id, latitude=35.6892,
+        longitude=51.3890, consented=True, expires_at=datetime.now(timezone.utc) + timedelta(minutes=3)))
     db_session.commit()
     authenticate_as(customer)
     created = client.post("/api/v1/orders", json={
@@ -930,6 +933,8 @@ def test_provider_order_matching_respects_configured_radius(client, db_session, 
     db_session.add(models.Service(
         provider_id=profile.id, category_id=category.id, title="خدمت محدوده‌دار"
     ))
+    db_session.add(models.ProviderLiveLocation(provider_id=profile.id, latitude=35.6892,
+        longitude=51.3890, consented=True, expires_at=datetime.now(timezone.utc) + timedelta(minutes=3)))
     db_session.add(models.ProviderServiceArea(
         provider_id=profile.id,
         radius_meters=5000,
@@ -1041,6 +1046,8 @@ def test_development_login_is_disabled_in_production(client, monkeypatch):
 def test_immediate_order_can_be_claimed_quoted_and_completed(client, db_session, customer, provider, category):
     provider_user, profile = provider
     db_session.add(models.Service(provider_id=profile.id, category_id=category.id, title="تعمیر فوری"))
+    db_session.add(models.ProviderLiveLocation(provider_id=profile.id, latitude=35.7,
+        longitude=51.4, consented=True, expires_at=datetime.now(timezone.utc) + timedelta(minutes=3)))
     order = models.Order(
         customer_id=customer.id,
         category_id=category.id,
@@ -1207,3 +1214,30 @@ def test_call_invitation_and_webrtc_signaling_are_private_to_order_participants(
     stranger = make_user(db_session, "+989120000077")
     authenticate_as(stranger)
     assert client.get(f"/api/v1/calls/{call_id}").status_code == 403
+
+
+def test_customer_can_redeem_loyalty_points_for_private_coupon(client, db_session, customer):
+    account = models.LoyaltyAccount(customer_id=customer.id, points_balance=500, lifetime_points=900, tier="silver")
+    db_session.add(account)
+    db_session.commit()
+    authenticate_as(customer)
+
+    redeemed = client.post("/api/v1/loyalty/redeem")
+    assert redeemed.status_code == 200
+    voucher = redeemed.json()
+    assert voucher["discount_toman"] == 50000
+    assert voucher["points_spent"] == 500
+    assert db_session.get(models.LoyaltyAccount, account.id).points_balance == 0
+
+    valid = client.get("/api/v1/promotions/validate", params={
+        "code": voucher["code"], "order_amount_rial": 1_000_000,
+    })
+    assert valid.status_code == 200
+    assert valid.json()["discount_rial"] == 500_000
+
+    other = make_user(db_session, "+989120000077")
+    authenticate_as(other)
+    denied = client.get("/api/v1/promotions/validate", params={
+        "code": voucher["code"], "order_amount_rial": 1_000_000,
+    })
+    assert denied.status_code == 422

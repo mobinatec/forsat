@@ -40,7 +40,7 @@ def finance_overview(db: Session = Depends(get_db), _admin: User = Depends(requi
     payment_rows = db.query(PaymentIntent.status, func.count(PaymentIntent.id), func.coalesce(func.sum(PaymentIntent.amount_rial), 0)).group_by(PaymentIntent.status).all()
     tx_count = db.scalar(select(func.count(WalletTransaction.id)) ) or 0
     return {
-        "currency": "IRR", "sandbox_only": settings.environment.lower() in {"development", "test", "staging"}, "environment": settings.environment.lower(), "wallet_count": wallet_count,
+        "currency": "IRR", "sandbox_only": settings.environment.lower() in {"development", "test", "staging", "qa"}, "environment": settings.environment.lower(), "wallet_count": wallet_count,
         "available_balance_rial": int(available), "held_balance_rial": int(held),
         "total_wallet_balance_rial": int(available + held), "frozen_wallet_count": int(frozen),
         "transaction_count": tx_count,
@@ -119,7 +119,7 @@ def set_wallet_freeze(
     user_id: UUID, payload: WalletFreezeUpdate, db: Session = Depends(get_db),
     admin: User = Depends(require_finance_admin),
 ):
-    if settings.environment.lower() not in {"development", "test", "staging"}:
+    if settings.environment.lower() not in {"development", "test", "staging", "qa"}:
         raise HTTPException(status_code=404, detail="عملیات مدیریتی کیف پول فقط در محیط QA و آزمایشی فعال است.")
     wallet = db.scalar(select(WalletAccount).where(WalletAccount.user_id == user_id).with_for_update())
     if wallet is None:
