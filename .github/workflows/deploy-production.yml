@@ -155,6 +155,14 @@ jobs:
           chmod 600 .env.production.tmp
           mv .env.production.tmp .env.production
           docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml config --quiet
+          # Preserve any existing private identity files before the new persistent volume is mounted.
+          docker volume create forsat_prod_private_onboarding_data >/dev/null
+          migration_dir="$(mktemp -d)"
+          if docker inspect forsat-prod-api-1 >/dev/null 2>&1; then
+            docker cp forsat-prod-api-1:/app/private_onboarding/. "$migration_dir/" >/dev/null 2>&1 || true
+          fi
+          docker run --rm -v forsat_prod_private_onboarding_data:/target -v "$migration_dir":/source:ro node:22-alpine sh -c 'cp -an /source/. /target/ 2>/dev/null || true'
+          rm -rf "$migration_dir"
           docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml up --pull never -d --build
           # Ensure the web container actually loads the freshly built Nginx proxy config.
           docker compose --env-file .env.production -p forsat-prod -f docker-compose.production.yml up --pull never -d --no-deps --force-recreate web
