@@ -104,14 +104,24 @@ def upgrade() -> None:
             sa.Column("evidence_reference", sa.String(500), nullable=True),
             sa.Column("status", sa.String(24), nullable=False, server_default="under_review"),
             sa.Column("penalty_rial", sa.BigInteger(), nullable=False, server_default="0"),
+            sa.Column("penalty_collected_rial", sa.BigInteger(), nullable=False, server_default="0"),
             sa.Column("action_taken", sa.String(32), nullable=False, server_default="review"),
             sa.Column("reviewed_by_user_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("users.id"), nullable=True),
             sa.Column("reviewed_at", sa.DateTime(timezone=True), nullable=True),
             sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
             sa.CheckConstraint("severity BETWEEN 1 AND 4", name="ck_provider_violation_severity"),
             sa.CheckConstraint("status IN ('under_review','confirmed','dismissed','appealed')", name="ck_provider_violation_status"))
+    violation_columns = {c["name"] for c in sa.inspect(conn).get_columns("provider_violations")}
+    if "penalty_collected_rial" not in violation_columns:
+        op.add_column("provider_violations", sa.Column("penalty_collected_rial", sa.BigInteger(), nullable=False, server_default="0"))
     if "ix_provider_violations_provider_id" not in {i["name"] for i in sa.inspect(conn).get_indexes("provider_violations")}:
         op.create_index("ix_provider_violations_provider_id", "provider_violations", ["provider_id"])
+
+    wallet_checks = {c["name"]: c.get("sqltext", "") for c in sa.inspect(conn).get_check_constraints("wallet_transactions")}
+    if "ck_wallet_transaction_type" in wallet_checks and "provider_penalty" not in wallet_checks["ck_wallet_transaction_type"]:
+        op.drop_constraint("ck_wallet_transaction_type", "wallet_transactions", type_="check")
+        op.create_check_constraint("ck_wallet_transaction_type", "wallet_transactions",
+            "transaction_type IN ('sandbox_topup','order_hold','order_release','provider_payout','order_refund','provider_penalty','provider_reward')")
 
     if not sa.inspect(conn).has_table("provider_rewards"):
         op.create_table("provider_rewards",
@@ -140,6 +150,14 @@ def downgrade() -> None:
     ]:
         if inspector.has_table(table) and index in {i["name"] for i in sa.inspect(conn).get_indexes(table)}:
             op.drop_index(index, table_name=table)
+    violation_columns = {c["name"] for c in sa.inspect(conn).get_columns("provider_violations")} if sa.inspect(conn).has_table("provider_violations") else set()
+    if "penalty_collected_rial" in violation_columns:
+        op.drop_column("provider_violations", "penalty_collected_rial")
+    wallet_checks = {c["name"]: c.get("sqltext", "") for c in sa.inspect(conn).get_check_constraints("wallet_transactions")}
+    if "ck_wallet_transaction_type" in wallet_checks:
+        op.drop_constraint("ck_wallet_transaction_type", "wallet_transactions", type_="check")
+        op.create_check_constraint("ck_wallet_transaction_type", "wallet_transactions",
+            "transaction_type IN ('sandbox_topup','order_hold','order_release','provider_payout','order_refund')")
     for table in ["provider_rewards", "provider_violations", "loyalty_ledger_entries",
                   "loyalty_accounts", "promotion_redemptions"]:
         if sa.inspect(conn).has_table(table):
