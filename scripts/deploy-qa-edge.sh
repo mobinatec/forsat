@@ -90,7 +90,7 @@ find_qa_certificate() {
       [ -s "$candidate/fullchain.pem" ] && [ -s "$candidate/privkey.pem" ] || continue
       if openssl x509 -in "$candidate/fullchain.pem" -noout -checkhost "$domain" >/dev/null 2>&1 \
         && openssl x509 -in "$candidate/fullchain.pem" -noout -checkend "$minimum_seconds" >/dev/null 2>&1; then
-        printf "%s\\n" "$candidate"
+        printf "%s\n" "$candidate"
         exit 0
       fi
     done
