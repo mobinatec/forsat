@@ -361,6 +361,8 @@ def review_provider_verification(
 
     profile.verification_status = payload.verification_status
     profile.is_verified = payload.verification_status == "approved"
+    if payload.verification_status == "rejected":
+        profile.is_accepting_orders = False
     profile.verification_reviewed_at = datetime.now(timezone.utc)
     profile.verification_reviewed_by_user_id = admin.id
     db.commit()
