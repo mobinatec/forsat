@@ -11,7 +11,7 @@ from app.admin_operations import AdminAuditLog
 from app.db import get_db
 from app.models import (
     LoyaltyAccount, LoyaltyLedgerEntry, PromotionCode, PromotionRedemption, ProviderProfile,
-    ProviderReward, ProviderViolation, User, WalletAccount, WalletTransaction,
+    ProviderReward, ProviderViolation, ProviderLiveLocation, User, WalletAccount, WalletTransaction,
 )
 from app.security import get_current_user
 
@@ -195,11 +195,20 @@ def adjust_loyalty(customer_id: UUID, payload: LoyaltyAdjustment, db: Session = 
 def provider_reputation(db: Session = Depends(get_db), _admin: User = Depends(admin_user)):
     rows = db.execute(select(ProviderProfile, User).join(User, User.id == ProviderProfile.user_id)
         .order_by(ProviderProfile.performance_score.desc()).limit(500)).all()
-    return {"items": [{"id": str(p.id), "name": u.full_name, "phone": u.phone,
+    items = []
+    now = datetime.now(timezone.utc)
+    for p, u in rows:
+        live = db.get(ProviderLiveLocation, p.id)
+        expiry = live.expires_at if live is not None else None
+        if expiry is not None and expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=timezone.utc)
+        online = bool(p.is_accepting_orders and live is not None and live.consented and expiry is not None and expiry > now)
+        items.append({"id": str(p.id), "name": u.full_name, "phone": u.phone,
         "score": p.performance_score, "tier": p.provider_tier, "disciplinary_status": p.disciplinary_status,
         "is_suspended": p.is_suspended, "is_terminated": p.is_terminated,
-        "is_online": p.is_accepting_orders, "violation_count": db.scalar(select(func.count(ProviderViolation.id)).where(
-            ProviderViolation.provider_id == p.id, ProviderViolation.status == "confirmed")) or 0} for p,u in rows]}
+        "is_online": online, "is_accepting_orders": p.is_accepting_orders, "violation_count": db.scalar(select(func.count(ProviderViolation.id)).where(
+            ProviderViolation.provider_id == p.id, ProviderViolation.status == "confirmed")) or 0})
+    return {"items": items}
 
 
 @router.patch("/admin/providers/{provider_id}/score")
