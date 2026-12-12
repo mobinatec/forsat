@@ -277,3 +277,22 @@ def create_provider_reward(provider_id: UUID, payload: RewardCreate, db: Session
     db.refresh(reward)
     return {"id": str(reward.id), "amount_rial": reward.amount_rial, "status": reward.status,
         "message": "پاداش ثبت شد و تا زمان تسویهٔ مالی، به کیف پول واریز نشده است."}
+
+
+@router.get("/admin/providers/violations")
+def list_provider_violations(
+    status_filter: str = Query(default="under_review", pattern=r"^(under_review|confirmed|dismissed|appealed|all)$"),
+    db: Session = Depends(get_db),
+    _admin: User = Depends(admin_user),
+):
+    query = select(ProviderViolation, ProviderProfile, User).join(
+        ProviderProfile, ProviderProfile.id == ProviderViolation.provider_id
+    ).join(User, User.id == ProviderProfile.user_id)
+    if status_filter != "all":
+        query = query.where(ProviderViolation.status == status_filter)
+    rows = db.execute(query.order_by(ProviderViolation.created_at.desc()).limit(500)).all()
+    return {"items": [{"id": str(v.id), "provider_id": str(p.id), "provider_name": u.full_name,
+        "provider_phone": u.phone, "severity": v.severity, "category": v.category,
+        "description": v.description, "evidence_reference": v.evidence_reference,
+        "status": v.status, "penalty_rial": v.penalty_rial, "action_taken": v.action_taken,
+        "created_at": v.created_at} for v,p,u in rows]}
