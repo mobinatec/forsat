@@ -9,9 +9,8 @@ Requirements: Docker Engine and the Docker Compose v2 plugin.
 From the repository root:
 
 ```bash
-docker compose -f docker-compose.qa.yml up --build -d
-docker compose -f docker-compose.qa.yml ps
-curl --fail http://127.0.0.1:58100/health
+chmod +x scripts/qa-up.sh
+./scripts/qa-up.sh
 ```
 
 The API is at `http://127.0.0.1:58100`; PostgreSQL is bound to `127.0.0.1:55433` and Redis to `127.0.0.1:56380`. All data is held in explicitly named `forsat_qa_*` volumes. No service is bound to a public network interface. This file is standalone: do not combine it with production or regular development Compose files.
