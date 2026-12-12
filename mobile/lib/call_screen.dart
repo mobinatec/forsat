@@ -32,7 +32,6 @@ class _ForsatCallScreenState extends State<ForsatCallScreen> {
   bool _polling = false;
   bool _remoteDescriptionSet = false;
   bool _offerSent = false;
-  bool _answerSent = false;
   bool _muted = false;
   bool _connected = false;
   bool _closing = false;
@@ -132,7 +131,6 @@ class _ForsatCallScreenState extends State<ForsatCallScreen> {
         final answer = await _peer!.createAnswer();
         await _peer!.setLocalDescription(answer);
         await widget.api.sendCallSignal(widget.callId, kind: 'answer', payload: {'sdp': answer.sdp ?? ''});
-        _answerSent = true;
         if (mounted) setState(() => _status = 'در حال برقراری تماس صوتی...');
       }
 
