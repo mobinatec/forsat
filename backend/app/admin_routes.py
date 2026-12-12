@@ -280,6 +280,14 @@ def list_provider_verification_queue(
     for profile, phone, full_name in rows:
         draft = drafts_by_user.get(profile.user_id)
         documents = (draft.data or {}).get("documents") or {} if draft else {}
+        private_root = Path(settings.media_root).parent / "private_onboarding"
+        def document_available(kind: str) -> bool:
+            file_name = documents.get(kind)
+            return (
+                isinstance(file_name, str)
+                and re.fullmatch(r"[a-f0-9]{32}\.(?:jpg|png|webp)", file_name) is not None
+                and (private_root / file_name).is_file()
+            )
         items.append({
             "id": str(profile.id),
             "user_id": str(profile.user_id),
@@ -290,8 +298,8 @@ def list_provider_verification_queue(
             "verification_status": profile.verification_status,
             "is_accepting_orders": profile.is_accepting_orders,
             "documents": {
-                "national_id": bool(documents.get("national_id")),
-                "selfie": bool(documents.get("selfie")),
+                "national_id": document_available("national_id"),
+                "selfie": document_available("selfie"),
             },
             "created_at": profile.created_at,
         })
