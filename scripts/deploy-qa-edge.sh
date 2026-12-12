@@ -88,8 +88,7 @@ find_qa_certificate() {
   # /etc/letsencrypt is a Docker named/bind-mounted volume on this host.
   # Certbot writes inside the container, so inspect the mounted volume from
   # the same image rather than looking for files on the runner/host filesystem.
-  discovered="$(docker run --rm --entrypoint sh \
-    -v /etc/letsencrypt:/etc/letsencrypt \
+  discovered="$(docker run --rm --volumes-from "$EDGE_CONTAINER" --entrypoint sh \
     certbot/certbot:latest -c '
       domain="$1"
       minimum_seconds="$2"
@@ -120,7 +119,7 @@ else
   QA_CERT_NAME="forsat-qa-test-forsat-mobinatec-ir"
   docker run --rm --network autoparts_proxy \
     -v forsat_qa_certbot_webroot:/var/www/certbot \
-    -v /etc/letsencrypt:/etc/letsencrypt \
+    --volumes-from "$EDGE_CONTAINER" \
     certbot/certbot:latest certonly --webroot -w /var/www/certbot \
     --cert-name "$QA_CERT_NAME" -d "$DOMAIN" --agree-tos --non-interactive \
     --register-unsafely-without-email --keep-until-expiring --no-directory-hooks || certbot_status=$?
@@ -139,12 +138,20 @@ fi
 # at the same filesystem path even though both containers mount the same volume.
 if ! docker exec "$EDGE_CONTAINER" test -s "$CERT_DIR/fullchain.pem"; then
   echo "QA edge proxy cannot read the discovered certificate: $CERT_DIR/fullchain.pem" >&2
-  echo "Check that the edge proxy and Certbot share the same /etc/letsencrypt volume." >&2
+  echo "The Certbot container must use the edge proxy's /etc/letsencrypt volume." >&2
   exit 1
 fi
 if ! docker exec "$EDGE_CONTAINER" test -s "$CERT_DIR/privkey.pem"; then
   echo "QA edge proxy cannot read the discovered private key: $CERT_DIR/privkey.pem" >&2
-  echo "Check that the edge proxy and Certbot share the same /etc/letsencrypt volume." >&2
+  echo "The Certbot container must use the edge proxy's /etc/letsencrypt volume." >&2
+  exit 1
+fi
+if ! docker exec "$EDGE_CONTAINER" openssl x509 -in "$CERT_DIR/fullchain.pem" -noout -checkhost "$DOMAIN" >/dev/null 2>&1; then
+  echo "The certificate visible to the edge proxy does not cover $DOMAIN: $CERT_DIR/fullchain.pem" >&2
+  exit 1
+fi
+if ! docker exec "$EDGE_CONTAINER" openssl x509 -in "$CERT_DIR/fullchain.pem" -noout -checkend 86400 >/dev/null 2>&1; then
+  echo "The certificate visible to the edge proxy expires too soon: $CERT_DIR/fullchain.pem" >&2
   exit 1
 fi
 
