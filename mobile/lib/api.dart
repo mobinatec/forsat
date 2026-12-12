@@ -91,6 +91,8 @@ class ForsatApi {
 
   Future<Map<String, dynamic>> loyalty() async => get('/api/v1/loyalty/me', authenticated: true);
 
+  Future<Map<String, dynamic>> redeemLoyalty() async => post('/api/v1/loyalty/redeem', authenticated: true);
+
   Future<Map<String, dynamic>> sandboxTopUp({required int amountRial, required String idempotencyKey}) async =>
       post('/api/v1/wallet/sandbox/topups', authenticated: true, body: {
         'amount_rial': amountRial, 'idempotency_key': idempotencyKey,
