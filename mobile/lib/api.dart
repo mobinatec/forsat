@@ -134,6 +134,28 @@ class ForsatApi {
   Future<Map<String, dynamic>> setProviderAvailability(bool online) async =>
       patch('/api/v1/providers/me/availability', authenticated: true, body: {'is_accepting_orders': online});
 
+  Future<List<dynamic>> geoUnits({String? unitType, String? parentId}) async {
+    final query = <String, String>{
+      if (unitType != null) 'unit_type': unitType,
+      if (parentId != null) 'parent_id': parentId,
+    };
+    return ((await get('/api/v1/geo/units', query: query))['items'] as List?) ?? const [];
+  }
+
+  Future<List<dynamic>> providerServiceAreas() async =>
+      ((await get('/api/v1/providers/me/service-areas', authenticated: true))['items'] as List?) ?? const [];
+
+  Future<Map<String, dynamic>> addProviderServiceArea(String geoUnitId) async =>
+      post('/api/v1/providers/me/service-areas', authenticated: true, body: {'geo_unit_id': geoUnitId});
+
+  Future<void> deleteProviderServiceArea(String areaId) async {
+    final headers = <String, String>{'Accept': 'application/json'};
+    final value = await token;
+    if (value != null) headers['Authorization'] = 'Bearer $value';
+    final response = await http.delete(_uri('/api/v1/providers/me/service-areas/$areaId'), headers: headers);
+    if (response.statusCode != 204) _decode(response);
+  }
+
   Future<Map<String, dynamic>> publicProviderProfile(String providerId) async =>
       get('/api/v1/providers/$providerId/public');
 

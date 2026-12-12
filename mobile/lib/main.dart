@@ -4,6 +4,7 @@ import 'package:video_player/video_player.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api.dart';
+import 'provider_service_areas.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1317,6 +1318,20 @@ class _HomeScreenState extends State<HomeScreen> {
     title.dispose(); description.dispose(); price.dispose();
   }
 
+  Future<void> _openServiceAreasPanel() async {
+    try {
+      await widget.api.providerProfile();
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(
+        builder: (_) => ProviderServiceAreasScreen(api: widget.api),
+      ));
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(e.statusCode == 404 ? 'ابتدا پروفایل متخصص را ایجاد کنید.' : e.message),
+      ));
+    }
+  }
+
   Future<void> _openPortfolioPanel() async {
     try {
       await widget.api.providerProfile();
@@ -1348,6 +1363,8 @@ class _HomeScreenState extends State<HomeScreen> {
       OutlinedButton.icon(onPressed: _openIncomingRequests, icon: const Icon(Icons.bolt_outlined), label: const Text('درخواست‌های فوری ورودی')),
       const SizedBox(height: 10),
       OutlinedButton.icon(onPressed: _openPortfolioPanel, icon: const Icon(Icons.collections_outlined), label: const Text('مدیریت نمونه‌کارهای من')),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(onPressed: _openServiceAreasPanel, icon: const Icon(Icons.location_on_outlined), label: const Text('مدیریت محدوده فعالیت')),
       const SizedBox(height: 10),
       OutlinedButton.icon(onPressed: widget.onSignOut, icon: const Icon(Icons.logout), label: const Text('خروج از حساب')),
     ],

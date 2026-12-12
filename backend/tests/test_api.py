@@ -834,8 +834,17 @@ def test_provider_cannot_change_profession_while_linked_service_conflicts(client
 
 def test_provider_can_list_and_delete_only_own_service_areas(client, db_session, provider):
     provider_user, profile = provider
+    unit = models.GeoUnit(
+        unit_type="province",
+        name="تهران",
+        normalized_name="تهران",
+        source="test",
+    )
+    db_session.add(unit)
+    db_session.flush()
     area = models.ProviderServiceArea(
         provider_id=profile.id,
+        geo_unit_id=unit.id,
         radius_meters=10000,
         center_latitude=35.7,
         center_longitude=51.4,
@@ -848,10 +857,30 @@ def test_provider_can_list_and_delete_only_own_service_areas(client, db_session,
     listed = client.get("/api/v1/providers/me/service-areas")
     assert listed.status_code == 200
     assert [item["id"] for item in listed.json()["items"]] == [str(area_id)]
+    assert listed.json()["items"][0]["geo_unit_name"] == "تهران"
+    assert listed.json()["items"][0]["geo_unit_type"] == "province"
 
     deleted = client.delete(f"/api/v1/providers/me/service-areas/{area_id}")
     assert deleted.status_code == 204
     assert db_session.get(models.ProviderServiceArea, area_id) is None
+
+
+def test_provider_service_area_rejects_duplicate_and_inactive_geo_units(client, db_session, provider):
+    provider_user, _ = provider
+    active = models.GeoUnit(unit_type="province", name="البرز", normalized_name="البرز", source="test")
+    inactive = models.GeoUnit(unit_type="province", name="استان غیرفعال", normalized_name="استان غیرفعال", source="test", is_active=False)
+    db_session.add_all([active, inactive])
+    db_session.commit()
+
+    authenticate_as(provider_user)
+    payload = {"geo_unit_id": str(active.id)}
+    created = client.post("/api/v1/providers/me/service-areas", json=payload)
+    assert created.status_code == 201
+    duplicate = client.post("/api/v1/providers/me/service-areas", json=payload)
+    assert duplicate.status_code == 409
+
+    rejected = client.post("/api/v1/providers/me/service-areas", json={"geo_unit_id": str(inactive.id)})
+    assert rejected.status_code == 404
 
 
 def test_provider_cannot_delete_another_providers_service_area(client, db_session, provider):
