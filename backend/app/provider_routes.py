@@ -472,6 +472,12 @@ def create_provider_review(
         comment=payload.comment.strip(),
     )
     db.add(review)
+    db.flush()
+    profile = db.get(ProviderProfile, accepted_quote.provider_id)
+    average_rating = db.scalar(select(func.avg(ProviderReview.rating)).where(ProviderReview.provider_id == accepted_quote.provider_id))
+    if profile is not None and average_rating is not None:
+        profile.performance_score = round(float(average_rating) * 20, 2)
+        profile.provider_tier = "diamond" if profile.performance_score >= 90 else "gold" if profile.performance_score >= 80 else "silver" if profile.performance_score >= 65 else "standard"
     db.commit()
     db.refresh(review)
     return review
