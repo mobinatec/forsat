@@ -69,3 +69,4 @@ jobs:
           : > .env.production
           export POSTGRES_PASSWORD=ci-only-compose-password-1234567890123456
           docker compose -f docker-compose.production.yml config --quiet
+          docker compose -f docker-compose.qa.yml config --quiet
