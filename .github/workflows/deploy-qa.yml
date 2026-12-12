@@ -192,7 +192,7 @@ jobs:
             getent ahostsv4 test.forsat.mobinatec.ir || true
             getent ahostsv6 test.forsat.mobinatec.ir || true
             echo 'QA certificate SAN:'
-            openssl x509 -in "$cert/fullchain.pem" -noout -subject -issuer -ext subjectAltName
+            docker exec codesazan-edge-1 sh -lc "openssl x509 -in '$cert/fullchain.pem' -noout -subject -issuer -ext subjectAltName"
             echo 'Active edge QA TLS vhost:'
             docker exec codesazan-edge-1 nginx -T 2>&1 | grep -n -A18 -B2 'server_name test.forsat.mobinatec.ir' || true
             curl --fail --silent --show-error --max-time 20 https://test.forsat.mobinatec.ir/ >/dev/null
