@@ -54,7 +54,12 @@ def customer(db_session):
 @pytest.fixture
 def provider(db_session):
     user = make_user(db_session, "+989120000002")
-    profile = models.ProviderProfile(user_id=user.id)
+    profile = models.ProviderProfile(
+        user_id=user.id,
+        is_verified=True,
+        verification_status="approved",
+        is_accepting_orders=True,
+    )
     db_session.add(profile)
     db_session.commit()
     db_session.refresh(profile)
@@ -839,6 +844,28 @@ def test_provider_cannot_change_profession_while_linked_service_conflicts(client
     response = client.patch("/api/v1/providers/me/profession", json={"profession_id": str(second.id)})
     assert response.status_code == 409
     assert db_session.get(models.ProviderProfile, profile.id).profession_id == first.id
+
+
+def test_unverified_provider_cannot_activate_or_receive_orders(client, db_session, category):
+    user = make_user(db_session, "+989120000087")
+    profile = models.ProviderProfile(user_id=user.id, is_accepting_orders=False)
+    db_session.add(profile)
+    db_session.commit()
+
+    authenticate_as(user)
+    availability = client.patch(
+        "/api/v1/providers/me/availability",
+        json={"is_accepting_orders": True},
+    )
+    assert availability.status_code == 403
+    incoming = client.get("/api/v1/provider/orders/incoming")
+    assert incoming.status_code == 403
+    service = client.post("/api/v1/services", json={
+        "category_id": str(category.id),
+        "title": "خدمت متخصص تأییدنشده",
+        "pricing_mode": "quote",
+    })
+    assert service.status_code == 403
 
 
 def test_provider_can_list_and_delete_only_own_service_areas(client, db_session, provider):
