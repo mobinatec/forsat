@@ -84,7 +84,7 @@ jobs:
             {
               printf 'QA_JWT_SECRET_KEY=%s\n' "$(openssl rand -hex 48)"
               printf 'QA_OTP_PEPPER=%s\n' "$(openssl rand -hex 48)"
-              printf 'QA_ADMIN_BOOTSTRAP_PASSWORD=%s\n' "$(openssl rand -base64 36 | tr -d '\n')"
+              printf 'QA_ADMIN_BOOTSTRAP_PASSWORD=%s\n' "$(openssl rand -hex 32)"
             } > .env.qa
             chmod 600 .env.qa
           fi
