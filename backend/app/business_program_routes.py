@@ -236,6 +236,25 @@ def decide_violation(violation_id: UUID, payload: ViolationDecision, db: Session
     item.reviewed_at = datetime.now(timezone.utc)
     if payload.decision == "dismissed":
         item.action_taken = "dismissed"
+        remaining_cases = db.scalars(select(ProviderViolation).where(
+            ProviderViolation.provider_id == provider.id,
+            ProviderViolation.status == "confirmed",
+        )).all()
+        confirmed_count = len(remaining_cases)
+        if any(v.severity >= 4 for v in remaining_cases) or confirmed_count >= 5:
+            provider.is_terminated = True
+            provider.is_suspended = True
+            provider.is_accepting_orders = False
+            provider.disciplinary_status = "terminated"
+        elif any(v.severity >= 3 for v in remaining_cases) or confirmed_count >= 3:
+            provider.is_terminated = False
+            provider.is_suspended = True
+            provider.is_accepting_orders = False
+            provider.disciplinary_status = "suspended"
+        else:
+            provider.is_terminated = False
+            provider.is_suspended = False
+            provider.disciplinary_status = "penalty" if any(v.penalty_rial > v.penalty_collected_rial for v in remaining_cases) else "warning" if confirmed_count else "good"
     else:
         confirmed = db.scalar(select(func.count(ProviderViolation.id)).where(
             ProviderViolation.provider_id == provider.id,
