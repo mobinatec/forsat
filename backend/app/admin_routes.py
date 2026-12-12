@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from app.core import settings
 from app.db import get_db
-from app.models import Category, Profession, CatalogService, Order, ProviderProfile, ProviderOnboardingDraft, User, Service, Quote, ProviderReview, PortfolioItem
+from app.models import Category, Profession, CatalogService, Order, ProviderProfile, ProviderOnboardingDraft, User, Service, Quote, ProviderReview, PortfolioItem, SupportCase
 from app.schemas import AdminProviderReviewUpdate
 from app.security import get_current_user
 
@@ -391,6 +391,15 @@ def list_all_orders(db: Session = Depends(get_db), _admin: User = Depends(requir
         select(Order, User.phone).join(User, User.id == Order.customer_id)
         .order_by(Order.created_at.desc()).limit(500)
     ).all()
+    order_ids = [order.id for order, _ in rows]
+    cases = db.scalars(select(SupportCase).where(SupportCase.order_id.in_(order_ids)).order_by(SupportCase.updated_at.desc())).all() if order_ids else []
+    cases_by_order: dict = {}
+    for case in cases:
+        cases_by_order.setdefault(case.order_id, []).append({
+            "id": str(case.id), "subject": case.subject, "status": case.status,
+            "priority": case.priority, "assigned_to_user_id": str(case.assigned_to_user_id) if case.assigned_to_user_id else None,
+            "created_at": case.created_at, "updated_at": case.updated_at,
+        })
     return {"items": [{
         "id": str(order.id), "customer_phone": phone, "title": order.title,
         "description": order.description, "status": order.status,
@@ -400,6 +409,7 @@ def list_all_orders(db: Session = Depends(get_db), _admin: User = Depends(requir
         "assigned_provider_id": str(order.assigned_provider_id) if order.assigned_provider_id else None,
         "location_latitude": order.location_latitude,
         "location_longitude": order.location_longitude,
+        "support_cases": cases_by_order.get(order.id, []),
         "created_at": order.created_at,
     } for order, phone in rows]}
 
