@@ -1016,3 +1016,19 @@ def test_public_provider_directory_rejects_invalid_filters(client):
     assert client.get("/api/v1/providers?min_rating=6").status_code == 422
     assert client.get("/api/v1/providers?sort=unknown").status_code == 422
     assert client.get("/api/v1/providers?page_size=100").status_code == 422
+
+
+def test_public_profile_does_not_expose_unverified_provider(client, db_session):
+    user = make_user(db_session, "+989120000077")
+    profile = models.ProviderProfile(
+        user_id=user.id,
+        headline="متخصص در انتظار احراز هویت",
+        bio="اطلاعات پیش‌نویس",
+        is_verified=False,
+        verification_status="pending",
+        is_accepting_orders=False,
+    )
+    db_session.add(profile)
+    db_session.commit()
+    response = client.get(f"/api/v1/providers/{profile.id}/public")
+    assert response.status_code == 404
