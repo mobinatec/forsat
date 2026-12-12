@@ -221,7 +221,7 @@ def create_quote(
     provider = db.scalar(
         select(ProviderProfile).where(ProviderProfile.user_id == current_user.id)
     )
-    if provider is None or not provider.is_verified or provider.verification_status != "approved" or not provider.is_accepting_orders:
+    if provider is None or not provider.is_verified or provider.verification_status != "approved" or provider.is_suspended or provider.is_terminated or not provider.is_accepting_orders:
         raise HTTPException(status_code=403, detail="متخصص باید تأیید شده و آنلاین باشد تا پیشنهاد ارسال کند.")
     order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
     if order is None:
