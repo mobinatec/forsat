@@ -3,12 +3,12 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import settings
 from app.db import get_db
-from app.models import CallSession, Order, PaymentIntent, ProviderProfile, User, WalletAccount, WalletTransaction
+from app.models import CallSession, LoyaltyAccount, LoyaltyLedgerEntry, Order, PaymentIntent, PromotionCode, PromotionRedemption, ProviderProfile, User, WalletAccount, WalletTransaction
 from app.security import get_current_user
 
 router = APIRouter(prefix="/api/v1", tags=["wallet-payments-and-calls"])
@@ -60,6 +60,7 @@ def _intent_json(row: PaymentIntent) -> dict:
         "id": str(row.id), "order_id": str(row.order_id), "amount_rial": row.amount_rial,
         "payment_method": row.payment_method, "status": row.status,
         "gateway": "Forsat Sandbox", "gateway_reference": row.gateway_reference,
+        "discount_rial": row.discount_rial, "subtotal_rial": row.amount_rial + row.discount_rial,
         "failure_reason": row.failure_reason, "created_at": row.created_at,
         "confirmed_at": row.confirmed_at,
     }
@@ -73,6 +74,7 @@ class SandboxTopUp(BaseModel):
 class PaymentIntentCreate(BaseModel):
     order_id: UUID
     payment_method: str = Field(pattern=r"^(sandbox_card|wallet)$")
+    coupon_code: str | None = Field(default=None, min_length=3, max_length=40)
     idempotency_key: str = Field(min_length=8, max_length=50)
 
 
@@ -162,8 +164,31 @@ def create_sandbox_payment_intent(payload: PaymentIntentCreate, db: Session = De
     ))
     if completed_or_active is not None:
         raise HTTPException(status_code=409, detail="برای این سفارش یک تراکنش فعال یا موفق وجود دارد.")
+    promotion = None
+    discount = 0
+    if payload.coupon_code:
+        now = datetime.now(timezone.utc)
+        promotion = db.scalar(select(PromotionCode).where(
+            PromotionCode.code == payload.coupon_code.strip().upper()
+        ).with_for_update())
+        if promotion is None or not promotion.is_active or (promotion.starts_at and promotion.starts_at > now) or (promotion.ends_at and promotion.ends_at < now):
+            raise HTTPException(status_code=422, detail="کد تخفیف معتبر یا فعال نیست.")
+        if order.agreed_price_rial < promotion.min_order_rial:
+            raise HTTPException(status_code=422, detail="مبلغ سفارش به حداقل لازم برای این کد تخفیف نمی‌رسد.")
+        uses = db.scalar(select(func.count(PromotionRedemption.id)).where(PromotionRedemption.promotion_id == promotion.id)) or 0
+        customer_uses = db.scalar(select(func.count(PromotionRedemption.id)).where(
+            PromotionRedemption.promotion_id == promotion.id, PromotionRedemption.customer_id == current_user.id
+        )) or 0
+        if (promotion.max_uses is not None and uses >= promotion.max_uses) or customer_uses >= promotion.per_customer_limit:
+            raise HTTPException(status_code=409, detail="سقف استفاده از این کد تخفیف تکمیل شده است.")
+        discount = (order.agreed_price_rial * promotion.discount_value // 100
+                    if promotion.discount_type == "percent" else promotion.discount_value)
+        if promotion.max_discount_rial is not None:
+            discount = min(discount, promotion.max_discount_rial)
+        discount = min(discount, order.agreed_price_rial - 1)
     intent = PaymentIntent(
-        user_id=current_user.id, order_id=order.id, amount_rial=order.agreed_price_rial,
+        user_id=current_user.id, order_id=order.id, amount_rial=order.agreed_price_rial - discount,
+        promotion_id=promotion.id if promotion else None, discount_rial=discount,
         payment_method=payload.payment_method, idempotency_key=key,
     )
     db.add(intent)
@@ -183,7 +208,7 @@ def confirm_sandbox_payment(intent_id: UUID, payload: SandboxConfirm, db: Sessio
     if intent.status != "requires_confirmation":
         return {**_intent_json(intent), "replayed": True}
     order = db.scalar(select(Order).where(Order.id == intent.order_id).with_for_update())
-    if order is None or order.status != "accepted" or order.agreed_price_rial != intent.amount_rial:
+    if order is None or order.status != "accepted" or order.agreed_price_rial - intent.discount_rial != intent.amount_rial:
         raise HTTPException(status_code=409, detail="وضعیت یا مبلغ سفارش تغییر کرده است.")
     intent.confirmed_at = datetime.now(timezone.utc)
     if payload.outcome == "failure":
@@ -202,6 +227,22 @@ def confirm_sandbox_payment(intent_id: UUID, payload: SandboxConfirm, db: Sessio
     wallet.held_balance_rial += intent.amount_rial
     intent.status = "succeeded"
     intent.gateway_reference = f"FS-SANDBOX-{uuid4().hex[:16].upper()}"
+    if intent.promotion_id is not None:
+        db.add(PromotionRedemption(
+            promotion_id=intent.promotion_id, customer_id=current_user.id,
+            order_id=order.id, discount_rial=intent.discount_rial,
+        ))
+    points = max(1, intent.amount_rial // 100_000)
+    loyalty = db.scalar(select(LoyaltyAccount).where(LoyaltyAccount.customer_id == current_user.id).with_for_update())
+    if loyalty is None:
+        loyalty = LoyaltyAccount(customer_id=current_user.id)
+        db.add(loyalty)
+        db.flush()
+    loyalty.points_balance += points
+    loyalty.lifetime_points += points
+    loyalty.tier = "platinum" if loyalty.lifetime_points >= 5000 else "gold" if loyalty.lifetime_points >= 1500 else "silver" if loyalty.lifetime_points >= 500 else "bronze"
+    db.add(LoyaltyLedgerEntry(account_id=loyalty.id, points_delta=points,
+        reason="امتیاز خرید موفق سفارش", reference_type="order", reference_id=str(order.id)))
     db.add(WalletTransaction(
         wallet_account_id=wallet.id, user_id=current_user.id, transaction_type="order_hold",
         amount_rial=intent.amount_rial, available_balance_after_rial=wallet.available_balance_rial,
