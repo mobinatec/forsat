@@ -134,8 +134,19 @@ else
   }
 fi
 
-test -s "$CERT_DIR/fullchain.pem"
-test -s "$CERT_DIR/privkey.pem"
+# The certificate lineage is discovered inside the Certbot volume. Validate it
+# from the edge proxy container too: the host may not expose Docker volume data
+# at the same filesystem path even though both containers mount the same volume.
+if ! docker exec "$EDGE_CONTAINER" test -s "$CERT_DIR/fullchain.pem"; then
+  echo "QA edge proxy cannot read the discovered certificate: $CERT_DIR/fullchain.pem" >&2
+  echo "Check that the edge proxy and Certbot share the same /etc/letsencrypt volume." >&2
+  exit 1
+fi
+if ! docker exec "$EDGE_CONTAINER" test -s "$CERT_DIR/privkey.pem"; then
+  echo "QA edge proxy cannot read the discovered private key: $CERT_DIR/privkey.pem" >&2
+  echo "Check that the edge proxy and Certbot share the same /etc/letsencrypt volume." >&2
+  exit 1
+fi
 
 if grep -q 'FORSAT-QA-MANAGED-BEGIN HTTPS' "$EDGE_CONFIG"; then
   EDGE_CONFIG_PATH="$EDGE_CONFIG" EDGE_CERT_DIR="$CERT_DIR" python3 - <<'PY'
