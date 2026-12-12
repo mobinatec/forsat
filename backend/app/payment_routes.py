@@ -160,7 +160,7 @@ def create_sandbox_payment_intent(payload: PaymentIntentCreate, db: Session = De
         return {**_intent_json(existing), "replayed": True}
     completed_or_active = db.scalar(select(PaymentIntent).where(
         PaymentIntent.order_id == order.id,
-        PaymentIntent.status == "requires_confirmation",
+        PaymentIntent.status == "requires_confirmation", PaymentIntent.created_at >= now - timedelta(minutes=15), PaymentIntent.created_at >= now - timedelta(minutes=15),
     ))
     if completed_or_active is not None:
         raise HTTPException(status_code=409, detail="برای این سفارش یک تراکنش فعال یا موفق وجود دارد.")
@@ -221,6 +221,15 @@ def confirm_sandbox_payment(intent_id: UUID, payload: SandboxConfirm, db: Sessio
         raise HTTPException(status_code=403, detail="این تراکنش متعلق به شما نیست.")
     if intent.status != "requires_confirmation":
         return {**_intent_json(intent), "replayed": True}
+    created_at = intent.created_at
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) - created_at > timedelta(minutes=15):
+        intent.status = "failed"
+        intent.failure_reason = "مهلت پرداخت آزمایشی به پایان رسیده است"
+        db.commit()
+        db.refresh(intent)
+        return {**_intent_json(intent), "replayed": False}
     order = db.scalar(select(Order).where(Order.id == intent.order_id).with_for_update())
     if order is None or order.status != "accepted" or order.agreed_price_rial - intent.discount_rial != intent.amount_rial:
         raise HTTPException(status_code=409, detail="وضعیت یا مبلغ سفارش تغییر کرده است.")
