@@ -701,6 +701,8 @@ def list_public_providers(
     filters = [
         (ProviderProfile.is_verified.is_(True) | ProviderProfile.bio.ilike("%صرفاً نمونه نمایشی سامانه فرصت%")),
         ProviderProfile.is_accepting_orders.is_(True),
+        ProviderProfile.is_suspended.is_(False),
+        ProviderProfile.is_terminated.is_(False),
     ]
     query = (
         select(ProviderProfile, User.full_name, Profession.title,
