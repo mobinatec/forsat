@@ -171,7 +171,13 @@ def create_sandbox_payment_intent(payload: PaymentIntentCreate, db: Session = De
         promotion = db.scalar(select(PromotionCode).where(
             PromotionCode.code == payload.coupon_code.strip().upper()
         ).with_for_update())
-        if promotion is None or not promotion.is_active or (promotion.customer_id is not None and promotion.customer_id != current_user.id) or (promotion.starts_at and promotion.starts_at > now) or (promotion.ends_at and promotion.ends_at < now):
+        starts = promotion.starts_at if promotion is not None else None
+        ends = promotion.ends_at if promotion is not None else None
+        if starts is not None and starts.tzinfo is None:
+            starts = starts.replace(tzinfo=timezone.utc)
+        if ends is not None and ends.tzinfo is None:
+            ends = ends.replace(tzinfo=timezone.utc)
+        if promotion is None or not promotion.is_active or (promotion.customer_id is not None and promotion.customer_id != current_user.id) or (starts and starts > now) or (ends and ends < now):
             raise HTTPException(status_code=422, detail="کد تخفیف معتبر یا فعال نیست.")
         if order.agreed_price_rial < promotion.min_order_rial:
             raise HTTPException(status_code=422, detail="مبلغ سفارش به حداقل لازم برای این کد تخفیف نمی‌رسد.")
