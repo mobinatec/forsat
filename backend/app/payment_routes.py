@@ -67,13 +67,13 @@ def _intent_json(row: PaymentIntent) -> dict:
 
 class SandboxTopUp(BaseModel):
     amount_rial: int = Field(ge=10_000, le=500_000_000)
-    idempotency_key: str = Field(min_length=8, max_length=100)
+    idempotency_key: str = Field(min_length=8, max_length=50)
 
 
 class PaymentIntentCreate(BaseModel):
     order_id: UUID
     payment_method: str = Field(pattern=r"^(sandbox_card|wallet)$")
-    idempotency_key: str = Field(min_length=8, max_length=100)
+    idempotency_key: str = Field(min_length=8, max_length=50)
 
 
 class SandboxConfirm(BaseModel):
@@ -232,6 +232,14 @@ def refund_sandbox_payment(intent_id: UUID, db: Session = Depends(get_db), curre
     db.commit()
     db.refresh(intent)
     return {**_intent_json(intent), "wallet": _wallet_json(wallet), "replayed": False}
+
+
+def require_order_paid(db: Session, order: Order) -> None:
+    if not (settings.payments_require_checkout and sandbox_payments_enabled()):
+        return
+    intent = db.scalar(select(PaymentIntent.id).where(PaymentIntent.order_id == order.id, PaymentIntent.status.in_(["succeeded", "settled"])))
+    if intent is None:
+        raise HTTPException(status_code=402, detail="پیش از شروع خدمت، پرداخت آزمایشی سفارش باید موفق شود.")
 
 
 def settle_order_payment(db: Session, order: Order) -> None:
