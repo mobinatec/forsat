@@ -3,7 +3,7 @@ from math import asin, cos, radians, sin, sqrt
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -409,3 +409,84 @@ def complete_order(
     db.commit()
     db.refresh(order)
     return order
+
+
+@router.get("/orders/{order_id}/nearby-providers")
+def list_nearby_providers_for_immediate_order(
+    order_id: UUID,
+    radius_km: float = 25.0,
+    limit: int = 30,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Return only consented, recently located, verified and available specialists, nearest first."""
+    if db.get_bind().dialect.name != "postgresql":
+        raise HTTPException(status_code=503, detail="جست‌وجوی متخصصان نزدیک به PostGIS نیاز دارد.")
+    if not 1 <= radius_km <= 100 or not 1 <= limit <= 100:
+        raise HTTPException(status_code=422, detail="محدوده جست‌وجو نامعتبر است.")
+    order = db.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="سفارش پیدا نشد.")
+    if order.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="فقط ثبت‌کننده سفارش می‌تواند متخصصان نزدیک را ببیند.")
+    if order.request_mode != "immediate" or order.status != "open" or order.assigned_provider_id is not None:
+        raise HTTPException(status_code=409, detail="این سفارش دیگر در مرحله انتخاب متخصص آنی نیست.")
+    if order.location_latitude is None or order.location_longitude is None:
+        raise HTTPException(status_code=422, detail="موقعیت مکانی سفارش ثبت نشده است.")
+    rows = db.execute(text("""
+        SELECT p.id AS provider_id, u.full_name, p.headline, p.provider_tier,
+               p.performance_score,
+               ST_Distance(
+                 ST_SetSRID(ST_MakePoint(pl.longitude, pl.latitude),4326)::geography,
+                 ST_SetSRID(ST_MakePoint(:longitude,:latitude),4326)::geography
+               ) AS distance_meters,
+               s.id AS service_id, s.title AS service_title, s.pricing_mode, s.base_price_rial
+        FROM provider_profiles p
+        JOIN users u ON u.id=p.user_id
+        JOIN provider_live_locations pl ON pl.provider_id=p.id
+        JOIN services s ON s.provider_id=p.id
+        WHERE p.is_verified IS TRUE AND p.verification_status='approved'
+          AND p.is_accepting_orders IS TRUE AND p.is_suspended IS FALSE
+          AND p.is_terminated IS FALSE AND u.is_active IS TRUE
+          AND pl.consented IS TRUE AND pl.expires_at > now()
+          AND s.is_active IS TRUE AND s.category_id=:category_id
+          AND (:taxonomy_service_id IS NULL OR s.catalog_service_id=:taxonomy_service_id)
+          AND ST_DWithin(
+              ST_SetSRID(ST_MakePoint(pl.longitude,pl.latitude),4326)::geography,
+              ST_SetSRID(ST_MakePoint(:longitude,:latitude),4326)::geography,
+              :radius_meters
+          )
+          AND (
+            NOT EXISTS (SELECT 1 FROM provider_service_areas psa
+                        WHERE psa.provider_id=p.id AND psa.is_active IS TRUE)
+            OR EXISTS (
+              SELECT 1 FROM provider_service_areas psa
+              WHERE psa.provider_id=p.id AND psa.is_active IS TRUE AND (
+                (psa.radius_meters IS NOT NULL AND psa.center_latitude IS NOT NULL
+                 AND psa.center_longitude IS NOT NULL AND ST_DWithin(
+                   ST_SetSRID(ST_MakePoint(psa.center_longitude,psa.center_latitude),4326)::geography,
+                   ST_SetSRID(ST_MakePoint(:longitude,:latitude),4326)::geography,
+                   LEAST(psa.radius_meters,:radius_meters)))
+                OR (psa.geo_unit_id IS NOT NULL AND :geo_unit_id IS NOT NULL AND EXISTS (
+                  SELECT 1 FROM geo_units gu WHERE gu.id=:geo_unit_id
+                  AND (gu.id=psa.geo_unit_id OR gu.parent_id=psa.geo_unit_id)))
+              )
+            )
+          )
+        ORDER BY distance_meters ASC, p.performance_score DESC
+        LIMIT :limit
+    """), {
+        "longitude": order.location_longitude, "latitude": order.location_latitude,
+        "category_id": order.category_id, "taxonomy_service_id": order.taxonomy_service_id,
+        "radius_meters": int(radius_km * 1000), "limit": limit,
+        "geo_unit_id": order.location_geo_unit_id,
+    }).mappings().all()
+    return {"items": [{
+        "provider_id": str(x["provider_id"]), "full_name": x["full_name"],
+        "headline": x["headline"], "tier": x["provider_tier"],
+        "performance_score": float(x["performance_score"]),
+        "distance_meters": round(float(x["distance_meters"]), 1),
+        "service_id": str(x["service_id"]), "service_title": x["service_title"],
+        "pricing_mode": x["pricing_mode"], "base_price_rial": x["base_price_rial"],
+    } for x in rows], "total": len(rows), "radius_km": radius_km,
+       "sort": "distance_then_performance", "location_shared": False}
