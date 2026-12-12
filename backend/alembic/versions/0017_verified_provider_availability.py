@@ -3,7 +3,7 @@
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0017_verified_provider_availability"
+revision = "0017_provider_verify_guard"
 down_revision = "0016_provider_taxonomy_links"
 branch_labels = None
 depends_on = None
