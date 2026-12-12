@@ -28,6 +28,7 @@ def upgrade() -> None:
         op.create_table("promotion_codes",
             sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
             sa.Column("code", sa.String(40), nullable=False, unique=True),
+            sa.Column("customer_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=True),
             sa.Column("title", sa.String(160), nullable=False),
             sa.Column("discount_type", sa.String(16), nullable=False),
             sa.Column("discount_value", sa.Integer(), nullable=False),
@@ -42,9 +43,14 @@ def upgrade() -> None:
             sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
             sa.CheckConstraint("discount_type IN ('percent','fixed')", name="ck_promotion_discount_type"),
             sa.CheckConstraint("discount_value > 0", name="ck_promotion_discount_positive"))
+    promotion_columns = {c["name"] for c in sa.inspect(conn).get_columns("promotion_codes")}
+    if "customer_id" not in promotion_columns:
+        op.add_column("promotion_codes", sa.Column("customer_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=True))
     inspector = sa.inspect(conn)
     if "ix_promotion_codes_code" not in {i["name"] for i in inspector.get_indexes("promotion_codes")}:
         op.create_index("ix_promotion_codes_code", "promotion_codes", ["code"], unique=True)
+    if "ix_promotion_codes_customer_id" not in {i["name"] for i in inspector.get_indexes("promotion_codes")}:
+        op.create_index("ix_promotion_codes_customer_id", "promotion_codes", ["customer_id"])
 
     payment_columns = {c["name"] for c in sa.inspect(conn).get_columns("payment_intents")}
     if "promotion_id" not in payment_columns:
@@ -175,6 +181,8 @@ def downgrade() -> None:
     if "promotion_id" in payment_columns:
         op.drop_column("payment_intents", "promotion_id")
     if sa.inspect(conn).has_table("promotion_codes"):
+        if "ix_promotion_codes_customer_id" in {i["name"] for i in sa.inspect(conn).get_indexes("promotion_codes")}:
+            op.drop_index("ix_promotion_codes_customer_id", table_name="promotion_codes")
         op.drop_table("promotion_codes")
     provider_columns = {c["name"] for c in sa.inspect(conn).get_columns("provider_profiles")}
     for column in ["is_terminated", "is_suspended", "disciplinary_status", "provider_tier", "performance_score"]:
