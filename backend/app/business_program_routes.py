@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import (
-    LoyaltyAccount, LoyaltyLedgerEntry, PromotionCode, ProviderProfile,
+    LoyaltyAccount, LoyaltyLedgerEntry, PromotionCode, PromotionRedemption, ProviderProfile,
     ProviderReward, ProviderViolation, User,
 )
 from app.security import get_current_user
@@ -86,7 +86,7 @@ def _promotion_json(x: PromotionCode, uses: int = 0) -> dict:
 @router.get("/admin/promotions")
 def list_promotions(db: Session = Depends(get_db), _admin: User = Depends(admin_user)):
     rows = db.scalars(select(PromotionCode).order_by(PromotionCode.created_at.desc()).limit(500)).all()
-    return {"items": [_promotion_json(x, db.scalar(select(func.count()).select_from(__import__("app.models", fromlist=["PromotionRedemption"]).PromotionRedemption).where(
+    return {"items": [_promotion_json(x, db.scalar(select(func.count()).select_from(PromotionRedemption).where(
         __import__("app.models", fromlist=["PromotionRedemption"]).PromotionRedemption.promotion_id == x.id)) or 0) for x in rows]}
 
 
