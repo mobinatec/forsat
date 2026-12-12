@@ -489,7 +489,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final Set<String> _handledCallIds = {};
   List<dynamic> get visibleCategories => categories.where((item) => (item as Map)['parent_id']?.toString() == categoryId).toList();
   @override
-  void initState() { super.initState(); _load(); if (widget.signedIn) _startIncomingCallPolling(); }
+  void initState() { super.initState(); _load(); if (widget.signedIn) { _startIncomingCallPolling(); if (widget.role == "provider") _resumeProviderPresence(); } }
 
   @override
   void dispose() { _incomingCallTimer?.cancel(); _providerPresenceTimer?.cancel(); super.dispose(); }
@@ -1538,6 +1538,17 @@ class _HomeScreenState extends State<HomeScreen> {
     } on ApiException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     }
+  }
+
+  Future<void> _resumeProviderPresence() async {
+    try {
+      final profile = await widget.api.providerProfile();
+      if (profile['is_accepting_orders'] == true && mounted) {
+        await _refreshProviderPresence();
+        _providerPresenceTimer?.cancel();
+        _providerPresenceTimer = Timer.periodic(const Duration(minutes: 1), (_) => _refreshProviderPresence());
+      }
+    } catch (_) {}
   }
 
   Future<void> _refreshProviderPresence() async {
