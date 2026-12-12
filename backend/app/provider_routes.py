@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core import settings
 from app.db import get_db
-from app.models import CatalogService, Category, Profession, Order, PortfolioItem, ProviderOnboardingDraft, ProviderProfile, ProviderReview, ProviderLiveLocation, Quote, Service, User
+from app.models import CatalogService, Category, Profession, Order, PortfolioItem, ProviderOnboardingDraft, ProviderProfile, ProviderReview, ProviderViolation, ProviderLiveLocation, Quote, Service, User
 from app.schemas import (
     OrderRead, ProviderAvailabilityUpdate, PortfolioItemUpdate, ProviderProfileCreate, ProviderProfileRead, ProviderReviewCreate, ProviderReviewRead, ServiceCreate, ServiceRead, ServiceStatusUpdate,
 )
@@ -818,3 +818,36 @@ def stop_provider_live_location(
         location.expires_at = datetime.now(timezone.utc)
         db.commit()
     return {"tracking": False}
+
+
+class ProviderViolationAppeal(BaseModel):
+    reason: str = Field(min_length=20, max_length=3000)
+
+
+@router.post("/providers/me/violations/{violation_id}/appeal")
+def appeal_provider_violation(
+    violation_id: UUID,
+    payload: ProviderViolationAppeal,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    profile = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if profile is None:
+        raise HTTPException(status_code=404, detail="پروفایل متخصص پیدا نشد.")
+    item = db.scalar(select(ProviderViolation).where(
+        ProviderViolation.id == violation_id, ProviderViolation.provider_id == profile.id
+    ).with_for_update())
+    if item is None:
+        raise HTTPException(status_code=404, detail="پرونده تخلف پیدا نشد.")
+    if item.status != "confirmed":
+        raise HTTPException(status_code=409, detail="فقط تخلف تأییدشده قابل اعتراض است.")
+    created = item.created_at
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) - created > timedelta(days=7):
+        raise HTTPException(status_code=409, detail="مهلت هفت‌روزه ثبت اعتراض به پایان رسیده است.")
+    item.status = "appealed"
+    item.appeal_reason = payload.reason.strip()
+    db.commit()
+    return {"id": str(item.id), "status": item.status,
+        "message": "اعتراض ثبت شد و برای بازبینی مدیر ارسال شد."}
