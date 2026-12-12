@@ -113,7 +113,7 @@ else
   QA_CERT_NAME="forsat-qa-test-forsat-mobinatec-ir"
   docker run --rm --network autoparts_proxy \
     -v forsat_qa_certbot_webroot:/var/www/certbot \
-    --volumes-from "$EDGE_CONTAINER" \
+    --volumes-from "$EDGE_CONTAINER:rw" \
     certbot/certbot:latest certonly --webroot -w /var/www/certbot \
     --cert-name "$QA_CERT_NAME" -d "$DOMAIN" --agree-tos --non-interactive \
     --register-unsafely-without-email --keep-until-expiring --no-directory-hooks || certbot_status=$?
