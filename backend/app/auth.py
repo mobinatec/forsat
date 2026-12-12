@@ -8,11 +8,41 @@ from sqlalchemy.orm import Session
 from app.core import settings
 from app.db import get_db
 from app.models import OtpChallenge, User
-from app.schemas import OtpRequest, OtpVerify, TokenResponse
+from app.schemas import DevLoginRequest, OtpRequest, OtpVerify, TokenResponse
 from app.security import create_access_token, hash_otp
 from app.sms import SmsDeliveryError, send_otp
 
 router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
+
+def _dev_login_is_enabled() -> bool:
+    # Never permit passwordless authentication in a production environment.
+    return settings.dev_auth_enabled and settings.environment.lower() in {"development", "test", "staging"}
+
+
+@router.get("/mode")
+def authentication_mode():
+    return {"dev_login_enabled": _dev_login_is_enabled(), "otp_enabled": True}
+
+
+@router.post("/dev-login", response_model=TokenResponse)
+def development_login(payload: DevLoginRequest, db: Session = Depends(get_db)):
+    """Passwordless test login, explicitly disabled in production."""
+    if not _dev_login_is_enabled():
+        raise HTTPException(status_code=404, detail="Not found.")
+    user = db.scalar(select(User).where(User.phone == payload.phone))
+    if user is not None and user.role == "admin":
+        raise HTTPException(status_code=403, detail="حساب مدیر از مسیر ورود آزمایشی قابل استفاده نیست.")
+    if user is None:
+        user = User(phone=payload.phone)
+        db.add(user)
+        db.flush()
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="حساب کاربری غیرفعال است.")
+    token = create_access_token(user)
+    db.commit()
+    return TokenResponse(access_token=token, expires_in=settings.access_token_minutes * 60)
+
+
 
 
 @router.post("/otp/request")
