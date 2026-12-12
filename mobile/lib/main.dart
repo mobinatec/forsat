@@ -1142,6 +1142,23 @@ class _HomeScreenState extends State<HomeScreen> {
                     Text('مجموع امتیازهای کسب‌شده: ' + (data['lifetime_points'] ?? 0).toString(),
                       style: const TextStyle(fontSize: 11, color: Color(0xFF81530E))),
                   ])),
+                  TextButton(
+                    onPressed: ((data['points_balance'] as num?)?.toInt() ?? 0) < 500 ? null : () async {
+                      try {
+                        final voucher = await widget.api.redeemLoyalty();
+                        if (!mounted) return;
+                        setState(() { loyaltyFuture = widget.api.loyalty(); });
+                        await showDialog<void>(context: context, builder: (context) => AlertDialog(
+                          title: const Text('کد تخفیف باشگاه شما'),
+                          content: SelectableText('کد: ' + voucher['code'].toString() + '\\nتخفیف: ۵۰٬۰۰۰ تومان\\nاعتبار: ۳۰ روز'),
+                          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('بستن'))],
+                        ));
+                      } on ApiException catch (e) {
+                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+                      }
+                    },
+                    child: const Text('تبدیل ۵۰۰ امتیاز'),
+                  ),
                   IconButton(onPressed: () => setState(() { loyaltyFuture = widget.api.loyalty(); }),
                     icon: const Icon(Icons.refresh, color: Color(0xFF81530E))),
                 ]));
