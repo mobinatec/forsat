@@ -114,6 +114,15 @@ class ForsatApi {
   Future<Map<String, dynamic>> respondToCall(String callId, String decision) async =>
       post('/api/v1/calls/$callId/respond', authenticated: true, body: {'decision': decision});
 
+  Future<Map<String, dynamic>> getCall(String callId) async =>
+      get('/api/v1/calls/$callId', authenticated: true);
+
+  Future<Map<String, dynamic>> sendCallSignal(String callId, {required String kind, required Map<String, dynamic> payload}) async =>
+      post('/api/v1/calls/$callId/signal', authenticated: true, body: {'kind': kind, 'payload': payload});
+
+  Future<Map<String, dynamic>> endCall(String callId) async =>
+      post('/api/v1/calls/$callId/end', authenticated: true);
+
   Future<List<dynamic>> categories() async =>
       ((await get('/api/v1/categories'))['items'] as List?) ?? const [];
 
