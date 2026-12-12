@@ -203,6 +203,21 @@ def confirm_sandbox_payment(intent_id: UUID, payload: SandboxConfirm, db: Sessio
     return {**_intent_json(intent), "wallet": _wallet_json(wallet), "replayed": False}
 
 
+@router.get("/orders/{order_id}/payment")
+def get_order_payment(order_id: UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    order = db.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="سفارش پیدا نشد.")
+    if order.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="فقط مشتری سفارش می‌تواند وضعیت پرداخت را ببیند.")
+    intent = db.scalar(select(PaymentIntent).where(
+        PaymentIntent.order_id == order.id, PaymentIntent.user_id == current_user.id
+    ).order_by(PaymentIntent.created_at.desc()))
+    if intent is None:
+        raise HTTPException(status_code=404, detail="برای این سفارش پرداختی ثبت نشده است.")
+    return _intent_json(intent)
+
+
 @router.post("/payments/sandbox/intents/{intent_id}/refund")
 def refund_sandbox_payment(intent_id: UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     _require_sandbox_payments()
