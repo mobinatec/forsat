@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api.dart';
 import 'provider_service_areas.dart';
+import 'support_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1318,6 +1319,12 @@ class _HomeScreenState extends State<HomeScreen> {
     title.dispose(); description.dispose(); price.dispose();
   }
 
+  Future<void> _openSupportScreen() async {
+    await Navigator.push(context, MaterialPageRoute(
+      builder: (_) => SupportScreen(api: widget.api),
+    ));
+  }
+
   Future<void> _openServiceAreasPanel() async {
     try {
       await widget.api.providerProfile();
@@ -1365,6 +1372,8 @@ class _HomeScreenState extends State<HomeScreen> {
       OutlinedButton.icon(onPressed: _openPortfolioPanel, icon: const Icon(Icons.collections_outlined), label: const Text('مدیریت نمونه‌کارهای من')),
       const SizedBox(height: 10),
       OutlinedButton.icon(onPressed: _openServiceAreasPanel, icon: const Icon(Icons.location_on_outlined), label: const Text('مدیریت محدوده فعالیت')),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(onPressed: _openSupportScreen, icon: const Icon(Icons.support_agent_outlined), label: const Text('پشتیبانی و گزارش تخلف')),
       const SizedBox(height: 10),
       OutlinedButton.icon(onPressed: widget.onSignOut, icon: const Icon(Icons.logout), label: const Text('خروج از حساب')),
     ],
