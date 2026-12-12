@@ -69,4 +69,5 @@ jobs:
           : > .env.production
           export POSTGRES_PASSWORD=ci-only-compose-password-1234567890123456
           docker compose -f docker-compose.production.yml config --quiet
-          export QA_JWT_SECRET_KEY=ci-only-qa-jwt-secret QA_OTP_PEPPER=ci-only-qa-otp-pepper QA_ADMIN_BOOTSTRAP_PASSWORD=ci-only-qa-admin-password-123\n          docker compose -f docker-compose.qa.yml config --quiet
+          export QA_JWT_SECRET_KEY=ci-only-qa-jwt-secret QA_OTP_PEPPER=ci-only-qa-otp-pepper QA_ADMIN_BOOTSTRAP_PASSWORD=ci-only-qa-admin-password-123
+          docker compose -f docker-compose.qa.yml config --quiet
