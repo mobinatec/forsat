@@ -211,6 +211,24 @@ jobs:
           echo "QA API: https://test.forsat.mobinatec.ir"
           REMOTE
 
+      - name: Inspect QA TLS routing on the origin server
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/forsat_deploy" -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" 'bash -se' <<'REMOTE'
+          set -euo pipefail
+          host=test.forsat.mobinatec.ir
+          echo "=== Origin DNS ==="
+          getent ahostsv4 "$host" || true
+          echo "=== Origin certificate file ==="
+          openssl x509 -in /etc/letsencrypt/live/test.forsat.mobinatec.ir/fullchain.pem -noout -subject -issuer -ext subjectAltName
+          echo "=== Loaded Nginx QA TLS block ==="
+          docker exec codesazan-edge-1 nginx -T 2>&1 | grep -n -A20 -B3 'ssl_certificate /etc/letsencrypt/live/test.forsat.mobinatec.ir/fullchain.pem' || true
+          echo "=== Local SNI probe ==="
+          curl --resolve "$host:443:127.0.0.1" --fail --silent --show-error --max-time 20 "https://$host/" >/dev/null
+          echo "Origin SNI and QA certificate are valid."
+          REMOTE
+
       - name: Verify QA ingress from runner
         shell: bash
         run: |
