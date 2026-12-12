@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -381,3 +381,30 @@ def credit_provider_reward_wallet(reward_id: UUID, db: Session = Depends(get_db)
     db.commit()
     return {"id": str(reward.id), "status": reward.status, "credited_amount_rial": reward.amount_rial,
         "message": "اعتبار پاداش در کیف پول آزمایشی ثبت شد؛ پرداخت بانکی واقعی انجام نشده است."}
+
+
+@router.post("/loyalty/redeem")
+def redeem_loyalty_points(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    if user.role != "customer":
+        raise HTTPException(status_code=403, detail="تبدیل امتیاز باشگاه فقط برای حساب مشتری فعال است.")
+    account = db.scalar(select(LoyaltyAccount).where(LoyaltyAccount.customer_id == user.id).with_for_update())
+    if account is None or account.points_balance < 500:
+        raise HTTPException(status_code=409, detail="برای دریافت کد تخفیف، حداقل ۵۰۰ امتیاز لازم است.")
+    now = datetime.now(timezone.utc)
+    code = "LOYALTY-" + uuid4().hex[:10].upper()
+    promotion = PromotionCode(
+        code=code, customer_id=user.id, title="جایزه تبدیل ۵۰۰ امتیاز باشگاه",
+        discount_type="fixed", discount_value=500_000, min_order_rial=1,
+        max_uses=1, per_customer_limit=1, starts_at=now,
+        ends_at=now + timedelta(days=30), is_active=True,
+    )
+    account.points_balance -= 500
+    db.add(promotion)
+    db.flush()
+    db.add(LoyaltyLedgerEntry(account_id=account.id, points_delta=-500,
+        reason="تبدیل ۵۰۰ امتیاز به کد تخفیف ۵۰ هزار تومانی",
+        reference_type="promotion", reference_id=code))
+    db.commit()
+    return {"code": code, "discount_rial": 500_000, "discount_toman": 50_000,
+        "points_spent": 500, "points_balance": account.points_balance,
+        "expires_at": promotion.ends_at}
