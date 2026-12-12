@@ -1,0 +1,25 @@
+services:
+  db:
+    environment:
+      POSTGRES_DB: forsat_qa
+      POSTGRES_USER: forsat_qa
+      POSTGRES_PASSWORD: forsat_qa_local_only
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U forsat_qa -d forsat_qa"]
+
+  api:
+    environment:
+      DATABASE_URL: postgresql+psycopg://forsat_qa:forsat_qa_local_only@db:5432/forsat_qa
+      ENVIRONMENT: staging
+      DEV_AUTH_ENABLED: "true"
+      PAYMENTS_SANDBOX_ENABLED: "true"
+      PAYMENTS_REQUIRE_CHECKOUT: "true"
+      OTP_DEBUG_RESPONSE: "false"
+      JWT_SECRET_KEY: local-qa-only-change-before-sharing
+      OTP_PEPPER: local-qa-only-change-before-sharing
+    ports:
+      - "127.0.0.1:58100:8000"
+
+  redis:
+    ports:
+      - "127.0.0.1:56380:6379"
