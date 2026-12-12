@@ -11,8 +11,6 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("payment_intents", sa.Column("promotion_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("promotion_codes.id", ondelete="SET NULL"), nullable=True))
-    op.add_column("payment_intents", sa.Column("discount_rial", sa.BigInteger(), nullable=False, server_default="0"))
     op.add_column("provider_profiles", sa.Column("performance_score", sa.Float(), server_default="50", nullable=False))
     op.add_column("provider_profiles", sa.Column("provider_tier", sa.String(24), server_default="standard", nullable=False))
     op.add_column("provider_profiles", sa.Column("disciplinary_status", sa.String(24), server_default="good", nullable=False))
@@ -37,6 +35,9 @@ def upgrade() -> None:
         sa.CheckConstraint("discount_type IN ('percent','fixed')", name="ck_promotion_discount_type"),
         sa.CheckConstraint("discount_value > 0", name="ck_promotion_discount_positive"))
     op.create_index("ix_promotion_codes_code", "promotion_codes", ["code"], unique=True)
+    op.add_column("payment_intents", sa.Column("promotion_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("promotion_codes.id", ondelete="SET NULL"), nullable=True))
+    op.add_column("payment_intents", sa.Column("discount_rial", sa.BigInteger(), nullable=False, server_default="0"))
+
 
     op.create_table("promotion_redemptions",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
