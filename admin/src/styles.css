@@ -37,3 +37,49 @@
     margin-top: auto;
   }
 }
+
+/* Keep the desktop menu independently scrollable while the brand and account controls stay fixed. */
+@media (min-width: 701px) {
+  .sidebar {
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+  .sidebar > .brand,
+  .sidebar > .side-caption,
+  .sidebar > .side-bottom {
+    flex: 0 0 auto;
+  }
+  .sidebar-nav {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #b8d2c8 transparent;
+  }
+  .sidebar-nav .nav-item {
+    flex: 0 0 auto;
+  }
+}
+@media (max-width: 700px) {
+  .sidebar {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .sidebar-nav {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: 5px;
+  }
+  .sidebar-nav .nav-item {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
