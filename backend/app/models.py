@@ -245,6 +245,8 @@ class PaymentIntent(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
     order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.id", ondelete="CASCADE"), index=True, nullable=False)
     amount_rial: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    promotion_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("promotion_codes.id", ondelete="SET NULL"), nullable=True)
+    discount_rial: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     payment_method: Mapped[str] = mapped_column(String(24), nullable=False)
     status: Mapped[str] = mapped_column(String(32), default="requires_confirmation", nullable=False)
     idempotency_key: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
