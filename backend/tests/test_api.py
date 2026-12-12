@@ -1076,3 +1076,127 @@ def test_immediate_order_can_be_claimed_quoted_and_completed(client, db_session,
     authenticate_as(provider_user)
     assert client.post(f"/api/v1/orders/{order.id}/start").json()["status"] == "in_progress"
     assert client.post(f"/api/v1/orders/{order.id}/complete").json()["status"] == "completed"
+
+
+def test_sandbox_wallet_topup_is_idempotent_and_private(client, db_session, customer, monkeypatch):
+    monkeypatch.setattr(settings, "environment", "development")
+    monkeypatch.setattr(settings, "payments_sandbox_enabled", True)
+    authenticate_as(customer)
+    payload = {"amount_rial": 5000000, "idempotency_key": "wallet-topup-0001"}
+    first = client.post("/api/v1/wallet/sandbox/topups", json=payload)
+    replay = client.post("/api/v1/wallet/sandbox/topups", json=payload)
+    assert first.status_code == 201
+    assert first.json()["wallet"]["available_balance_rial"] == 5000000
+    assert replay.json()["replayed"] is True
+    assert db_session.query(models.WalletTransaction).filter_by(user_id=customer.id).count() == 1
+    other = make_user(db_session, "+989120000088")
+    authenticate_as(other)
+    assert client.get("/api/v1/wallet").json()["available_balance_rial"] == 0
+
+
+def test_sandbox_gateway_failure_and_success_escrow_release(client, db_session, customer, provider, category, monkeypatch):
+    monkeypatch.setattr(settings, "environment", "development")
+    monkeypatch.setattr(settings, "payments_sandbox_enabled", True)
+    monkeypatch.setattr(settings, "payments_require_checkout", True)
+    provider_user, profile = provider
+    db_session.add(models.Service(provider_id=profile.id, category_id=category.id, title="خدمت آزمایشی"))
+    order = models.Order(
+        customer_id=customer.id, category_id=category.id, title="سفارش دارای پرداخت",
+        status="accepted", assigned_provider_id=profile.id, agreed_price_rial=2400000,
+    )
+    db_session.add(order)
+    db_session.commit()
+    authenticate_as(provider_user)
+    blocked = client.post(f"/api/v1/orders/{order.id}/start")
+    assert blocked.status_code == 402
+
+    authenticate_as(customer)
+    failed_intent = client.post("/api/v1/payments/sandbox/intents", json={
+        "order_id": str(order.id), "payment_method": "sandbox_card", "idempotency_key": "gateway-fail-0001",
+    })
+    assert failed_intent.status_code == 201
+    failed = client.post(f"/api/v1/payments/sandbox/intents/{failed_intent.json()['id']}/confirm", json={"outcome": "failure"})
+    assert failed.json()["status"] == "failed"
+    assert client.get("/api/v1/wallet").json()["held_balance_rial"] == 0
+
+    successful_intent = client.post("/api/v1/payments/sandbox/intents", json={
+        "order_id": str(order.id), "payment_method": "sandbox_card", "idempotency_key": "gateway-success-01",
+    })
+    success = client.post(f"/api/v1/payments/sandbox/intents/{successful_intent.json()['id']}/confirm", json={"outcome": "success"})
+    assert success.json()["status"] == "succeeded"
+    assert success.json()["gateway_reference"].startswith("FS-SANDBOX-")
+    assert success.json()["wallet"]["held_balance_rial"] == 2400000
+
+    authenticate_as(provider_user)
+    started = client.post(f"/api/v1/orders/{order.id}/start")
+    assert started.status_code == 200
+    completed = client.post(f"/api/v1/orders/{order.id}/complete")
+    assert completed.status_code == 200
+    provider_wallet = client.get("/api/v1/wallet").json()
+    assert provider_wallet["available_balance_rial"] == 2400000
+    assert provider_wallet["held_balance_rial"] == 0
+
+    authenticate_as(customer)
+    customer_wallet = client.get("/api/v1/wallet").json()
+    assert customer_wallet["held_balance_rial"] == 0
+    assert customer_wallet["available_balance_rial"] == 0
+
+
+def test_sandbox_wallet_checkout_insufficient_balance_and_refund(client, db_session, customer, provider, category, monkeypatch):
+    monkeypatch.setattr(settings, "environment", "test")
+    monkeypatch.setattr(settings, "payments_sandbox_enabled", True)
+    provider_user, profile = provider
+    order = models.Order(customer_id=customer.id, category_id=category.id, title="بازپرداخت آزمایشی",
+                         status="accepted", assigned_provider_id=profile.id, agreed_price_rial=700000)
+    db_session.add(order)
+    db_session.commit()
+    authenticate_as(customer)
+    client.post("/api/v1/wallet/sandbox/topups", json={"amount_rial": 200000, "idempotency_key": "small-topup-001"})
+    intent = client.post("/api/v1/payments/sandbox/intents", json={
+        "order_id": str(order.id), "payment_method": "wallet", "idempotency_key": "wallet-checkout-001",
+    }).json()
+    insufficient = client.post(f"/api/v1/payments/sandbox/intents/{intent['id']}/confirm", json={"outcome": "success"})
+    assert insufficient.status_code == 402
+    assert client.get("/api/v1/wallet").json()["available_balance_rial"] == 200000
+
+    client.post("/api/v1/wallet/sandbox/topups", json={"amount_rial": 800000, "idempotency_key": "large-topup-001"})
+    paid = client.post(f"/api/v1/payments/sandbox/intents/{intent['id']}/confirm", json={"outcome": "success"})
+    assert paid.json()["wallet"]["held_balance_rial"] == 700000
+    refunded = client.post(f"/api/v1/payments/sandbox/intents/{intent['id']}/refund")
+    assert refunded.json()["status"] == "refunded"
+    wallet = client.get("/api/v1/wallet").json()
+    assert wallet["available_balance_rial"] == 1000000
+    assert wallet["held_balance_rial"] == 0
+
+
+def test_call_invitation_and_webrtc_signaling_are_private_to_order_participants(client, db_session, customer, provider, category):
+    provider_user, profile = provider
+    order = models.Order(customer_id=customer.id, category_id=category.id, title="تماس هماهنگی",
+                         status="accepted", assigned_provider_id=profile.id, agreed_price_rial=1000)
+    db_session.add(order)
+    db_session.commit()
+
+    authenticate_as(customer)
+    created = client.post("/api/v1/calls", json={"order_id": str(order.id)})
+    assert created.status_code == 201
+    call_id = created.json()["id"]
+    assert created.json()["status"] == "ringing"
+
+    authenticate_as(provider_user)
+    incoming = client.get("/api/v1/calls/incoming")
+    assert incoming.status_code == 200
+    assert incoming.json()["items"][0]["id"] == call_id
+    accepted = client.post(f"/api/v1/calls/{call_id}/respond", json={"decision": "accept"})
+    assert accepted.json()["status"] == "accepted"
+
+    authenticate_as(customer)
+    offer = client.post(f"/api/v1/calls/{call_id}/signal", json={"kind": "offer", "payload": {"sdp": "v=0\\r\\no=test"}})
+    assert offer.status_code == 200
+    assert offer.json()["offer_sdp"] is None
+
+    authenticate_as(provider_user)
+    answer = client.post(f"/api/v1/calls/{call_id}/signal", json={"kind": "answer", "payload": {"sdp": "v=0\\r\\na=answer"}})
+    assert answer.status_code == 200
+    stranger = make_user(db_session, "+989120000077")
+    authenticate_as(stranger)
+    assert client.get(f"/api/v1/calls/{call_id}").status_code == 403
