@@ -966,3 +966,49 @@ def test_provider_order_matching_respects_configured_radius(client, db_session, 
     assert str(distant.id) not in visible_ids
     assert client.post(f"/api/v1/orders/{distant.id}/accept").status_code == 403
     assert client.post(f"/api/v1/orders/{nearby.id}/accept").status_code == 200
+
+
+def test_public_provider_directory_filters_by_profession_category_and_paginates(client, db_session, provider, category):
+    provider_user, profile = provider
+    profession = models.Profession(
+        category_id=category.id, title="لوله‌کشی", slug="plumbing"
+    )
+    other_category = models.Category(title="نظافت", slug="cleaning")
+    db_session.add(other_category)
+    db_session.flush()
+    other_profession = models.Profession(
+        category_id=other_category.id, title="نظافت منزل", slug="home-cleaning"
+    )
+    other_user = make_user(db_session, "+989120000099")
+    other_profile = models.ProviderProfile(
+        user_id=other_user.id, profession=other_profession,
+        is_verified=True, verification_status="approved", is_accepting_orders=True,
+    )
+    profile.profession = profession
+    db_session.add_all([profession, other_profession, other_profile])
+    db_session.commit()
+
+    all_rows = client.get("/api/v1/providers?page=1&page_size=1")
+    assert all_rows.status_code == 200
+    assert all_rows.json()["total"] == 2
+    assert len(all_rows.json()["items"]) == 1
+    assert all_rows.json()["page"] == 1
+
+    by_profession = client.get(f"/api/v1/providers?profession_id={profession.id}")
+    assert by_profession.status_code == 200
+    assert [row["id"] for row in by_profession.json()["items"]] == [str(profile.id)]
+    assert by_profession.json()["items"][0]["profession"] == "لوله‌کشی"
+
+    by_category = client.get(f"/api/v1/providers?category_id={other_category.id}")
+    assert by_category.status_code == 200
+    assert [row["id"] for row in by_category.json()["items"]] == [str(other_profile.id)]
+
+    high_rating = client.get("/api/v1/providers?min_rating=4")
+    assert high_rating.status_code == 200
+    assert high_rating.json()["total"] == 0
+
+
+def test_public_provider_directory_rejects_invalid_filters(client):
+    assert client.get("/api/v1/providers?min_rating=6").status_code == 422
+    assert client.get("/api/v1/providers?sort=unknown").status_code == 422
+    assert client.get("/api/v1/providers?page_size=100").status_code == 422
