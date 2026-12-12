@@ -1,0 +1,206 @@
+name: Deploy Forsat QA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docker-compose.qa.yml"
+      - "deploy/nginx.qa.conf"
+      - "scripts/qa-up.sh"
+      - ".github/workflows/deploy-qa.yml"
+      - "backend/**"
+      - "web/**"
+      - "mobile/**"
+      - "deploy/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forsat-qa-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate deployment access
+        shell: bash
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST || secrets.SSH_HOST || secrets.DEPLOY_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER || secrets.SSH_USER || secrets.DEPLOY_USER }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          : "${SERVER_HOST:?Missing server host secret}"
+          : "${SERVER_USER:?Missing server user secret}"
+          : "${SERVER_SSH_KEY:?Missing SSH private key secret}"
+
+      - name: Prepare SSH
+        shell: bash
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST || secrets.SSH_HOST || secrets.DEPLOY_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER || secrets.SSH_USER || secrets.DEPLOY_USER }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT || secrets.SSH_PORT || '22' }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY || secrets.SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$SERVER_SSH_KEY" > "$HOME/.ssh/forsat_deploy"
+          chmod 600 "$HOME/.ssh/forsat_deploy"
+          ssh-keyscan -p "$SERVER_PORT" -H "$SERVER_HOST" >> "$HOME/.ssh/known_hosts"
+          printf 'SERVER_HOST=%s\nSERVER_USER=%s\nSERVER_PORT=%s\n' "$SERVER_HOST" "$SERVER_USER" "$SERVER_PORT" >> "$GITHUB_ENV"
+
+      - name: Transfer tested source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/forsat_deploy" -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" 'mkdir -p /opt/forsat'
+          tar --exclude=.git --exclude=node_modules --exclude=.venv -czf - . |
+            ssh -i "$HOME/.ssh/forsat_deploy" -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" 'tar -xzf - -C /opt/forsat'
+
+      - name: Deploy isolated QA stack and configure ingress
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/forsat_deploy" -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" 'bash -se' <<'REMOTE'
+          set -euo pipefail
+          cd /opt/forsat
+
+          # The edge proxy already uses this network; only the QA web container joins it.
+          docker network inspect autoparts_proxy >/dev/null
+          if ! getent ahostsv4 test.forsat.mobinatec.ir >/dev/null; then
+            echo "DNS test.forsat.mobinatec.ir does not resolve on the server yet."
+            exit 1
+          fi
+
+          # Keep sandbox credentials private and stable across redeployments.
+          if [ ! -s .env.qa ]; then
+            umask 077
+            {
+              printf 'QA_POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+              printf 'QA_JWT_SECRET_KEY=%s\n' "$(openssl rand -hex 48)"
+              printf 'QA_OTP_PEPPER=%s\n' "$(openssl rand -hex 48)"
+              printf 'QA_ADMIN_BOOTSTRAP_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+            } > .env.qa
+            chmod 600 .env.qa
+          fi
+
+          docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml config --quiet
+          docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml up --build -d --wait
+          docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml exec -T api alembic upgrade head
+          docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml exec -T api python -m scripts.import_geo_units
+          docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml exec -T api python -m scripts.seed_catalog
+          docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml exec -T api python -m scripts.verify_catalog
+          docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml exec -T api python -m scripts.seed_demo
+
+          # Add a dedicated virtual host without changing the production Forsat vhost.
+          edge_conf=/srv/codesazan/deploy/nginx/default.conf
+          test -f "$edge_conf"
+          cp -a "$edge_conf" "${edge_conf}.before-forsat-qa"
+          if ! grep -q 'server_name test.forsat.mobinatec.ir;' "$edge_conf"; then
+            cat >> "$edge_conf" <<'NGINX'
+
+          # Forsat isolated QA website. This vhost routes only to the QA web container.
+          server {
+            listen 80;
+            server_name test.forsat.mobinatec.ir;
+            server_tokens off;
+            location ^~ /.well-known/acme-challenge/ {
+              root /var/www/certbot;
+              default_type text/plain;
+              try_files $uri =404;
+            }
+            location / {
+              proxy_pass http://forsat-qa-web:80;
+              proxy_http_version 1.1;
+              proxy_set_header Host $host;
+              proxy_set_header X-Real-IP $remote_addr;
+              proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+              proxy_set_header X-Forwarded-Proto $scheme;
+              proxy_read_timeout 120s;
+            }
+          }
+          NGINX
+          fi
+          docker exec codesazan-edge-1 nginx -t
+          docker exec codesazan-edge-1 nginx -s reload
+
+          # Use an existing certificate if it already covers the QA hostname.
+          cert=/etc/letsencrypt/live/test.forsat.mobinatec.ir
+          if [ ! -s "$cert/fullchain.pem" ] || ! openssl x509 -in "$cert/fullchain.pem" -noout -checkhost test.forsat.mobinatec.ir >/dev/null 2>&1; then
+            # Certbot runs inside the edge container so HTTP-01 challenges share Nginx's webroot.
+            if ! docker exec codesazan-edge-1 sh -lc 'command -v certbot >/dev/null 2>&1'; then
+              if docker exec codesazan-edge-1 sh -lc 'command -v apk >/dev/null 2>&1'; then
+                docker exec codesazan-edge-1 sh -lc 'apk add --no-cache certbot'
+              elif docker exec codesazan-edge-1 sh -lc 'command -v apt-get >/dev/null 2>&1'; then
+                docker exec codesazan-edge-1 sh -lc 'apt-get update && apt-get install -y certbot'
+              fi
+            fi
+            if docker exec codesazan-edge-1 sh -lc 'command -v certbot >/dev/null 2>&1'; then
+              docker exec codesazan-edge-1 sh -lc 'mkdir -p /var/www/certbot'
+              docker exec codesazan-edge-1 certbot certonly --webroot -w /var/www/certbot -d test.forsat.mobinatec.ir --register-unsafely-without-email --agree-tos --non-interactive
+            else
+              echo "Certbot unavailable in edge container; QA HTTP ingress is configured, TLS remains pending."
+            fi
+          fi
+
+          if [ -s "$cert/fullchain.pem" ] && openssl x509 -in "$cert/fullchain.pem" -noout -checkhost test.forsat.mobinatec.ir >/dev/null 2>&1; then
+            if ! grep -q 'ssl_certificate /etc/letsencrypt/live/test.forsat.mobinatec.ir/fullchain.pem' "$edge_conf"; then
+              cat >> "$edge_conf" <<'NGINX'
+
+          # TLS ingress for the isolated Forsat QA environment.
+          server {
+            listen 443 ssl;
+            server_name test.forsat.mobinatec.ir;
+            ssl_certificate /etc/letsencrypt/live/test.forsat.mobinatec.ir/fullchain.pem;
+            ssl_certificate_key /etc/letsencrypt/live/test.forsat.mobinatec.ir/privkey.pem;
+            ssl_protocols TLSv1.2 TLSv1.3;
+            add_header X-Content-Type-Options "nosniff" always;
+            add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+            location / {
+              proxy_pass http://forsat-qa-web:80;
+              proxy_http_version 1.1;
+              proxy_set_header Host $host;
+              proxy_set_header X-Real-IP $remote_addr;
+              proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+              proxy_set_header X-Forwarded-Proto https;
+              proxy_read_timeout 120s;
+            }
+          }
+          NGINX
+            fi
+            docker exec codesazan-edge-1 nginx -t
+            docker exec codesazan-edge-1 nginx -s reload
+            curl --fail --silent --show-error --max-time 20 https://test.forsat.mobinatec.ir/ >/dev/null
+            curl --fail --silent --show-error --max-time 20 https://test.forsat.mobinatec.ir/admin/ >/dev/null
+            curl --fail --silent --show-error --max-time 20 https://test.forsat.mobinatec.ir/api/v1/auth/mode >/dev/null
+            echo "QA HTTPS website, admin SPA, and API route are responding."
+          else
+            curl --fail --silent --show-error --max-time 20 http://test.forsat.mobinatec.ir/ >/dev/null
+            echo "QA website is responding over HTTP; HTTPS certificate issuance still needs attention."
+            exit 1
+          fi
+
+          echo "QA admin email: qa-admin@forsat.local"
+          echo "QA admin bootstrap password (store securely): $(sed -n 's/^QA_ADMIN_BOOTSTRAP_PASSWORD=//p' .env.qa)"
+          echo "QA website: https://test.forsat.mobinatec.ir"
+          echo "QA admin: https://test.forsat.mobinatec.ir/admin/"
+          echo "QA API: https://test.forsat.mobinatec.ir"
+          REMOTE
+
+      - name: Verify QA ingress from runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 20 https://test.forsat.mobinatec.ir/ >/dev/null
+          curl --fail --silent --show-error --max-time 20 https://test.forsat.mobinatec.ir/admin/ >/dev/null
+          curl --fail --silent --show-error --max-time 20 https://test.forsat.mobinatec.ir/api/v1/auth/mode
+
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f "$HOME/.ssh/forsat_deploy"

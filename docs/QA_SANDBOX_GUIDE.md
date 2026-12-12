@@ -13,7 +13,7 @@ chmod +x scripts/qa-up.sh
 ./scripts/qa-up.sh
 ```
 
-The public website is at `http://127.0.0.1:58180`, the admin panel at `http://127.0.0.1:58180/admin/`, and the API at `http://127.0.0.1:58100`. The website and admin panel proxy only to the QA API service over the private Compose network; they never route to production. PostgreSQL is bound to `127.0.0.1:55433` and Redis to `127.0.0.1:56380`. All data is held in explicitly named `forsat_qa_*` volumes. No service is bound to a public network interface. This file is standalone: do not combine it with production or regular development Compose files.
+The local website is at `http://127.0.0.1:58180`, the admin panel at `http://127.0.0.1:58180/admin/`, and the API at `http://127.0.0.1:58100`. The script creates a private `.env.qa` file with random secrets on first run; do not commit or share it. The QA web container also joins the Docker `autoparts_proxy` network when that network exists, allowing the same isolated stack to be published through the existing edge proxy. The website and admin panel proxy only to the QA API service over the private Compose network; they never route to production. PostgreSQL is bound to `127.0.0.1:55433` and Redis to `127.0.0.1:56380`. All data is held in explicitly named `forsat_qa_*` volumes. No service is bound to a public network interface. This file is standalone: do not combine it with production or regular development Compose files.
 
 ## QA capabilities enabled
 
@@ -22,23 +22,23 @@ The public website is at `http://127.0.0.1:58180`, the admin panel at `http://12
 - Mandatory sandbox checkout before starting/completing a paid order.
 - In-app call signaling and WebRTC audio support.
 - Persistent QA media and private provider-document storage.
-- A separate QA admin bootstrap login at `qa-admin@forsat.local`; initial password is the local-only placeholder in Compose. Change it before using the admin panel.
+- A separate QA admin bootstrap login at `qa-admin@forsat.local`; its random bootstrap password is stored in the private `.env.qa` file. On the shared server, retrieve it through the secured deployment workflow output or rotate it before sharing access.
 
 No SMS is sent: Kavenegar credentials are intentionally empty and OTP debug responses are disabled. Admin MFA is disabled only for this disposable local stack. Never reuse any local placeholder credentials outside QA.
 
 ## Initialize database and catalog
 
 ```bash
-docker compose -f docker-compose.qa.yml exec api alembic upgrade head
-docker compose -f docker-compose.qa.yml exec api python -m scripts.import_geo_units
-docker compose -f docker-compose.qa.yml exec api python -m scripts.seed_catalog
-docker compose -f docker-compose.qa.yml exec api python -m scripts.verify_catalog
+docker compose --env-file .env.qa -f docker-compose.qa.yml exec api alembic upgrade head
+docker compose --env-file .env.qa -f docker-compose.qa.yml exec api python -m scripts.import_geo_units
+docker compose --env-file .env.qa -f docker-compose.qa.yml exec api python -m scripts.seed_catalog
+docker compose --env-file .env.qa -f docker-compose.qa.yml exec api python -m scripts.verify_catalog
 ```
 
 To add clearly marked demo providers/services for discovery testing:
 
 ```bash
-docker compose -f docker-compose.qa.yml exec -e FORSAT_SEED_DEMO_DATA=1 api python -m scripts.seed_demo
+docker compose --env-file .env.qa -f docker-compose.qa.yml exec api python -m scripts.seed_demo
 ```
 
 Demo providers/services are explicitly marked «نمونه». Do not seed fake customer accounts or fake orders; create those interactively using dev login and the real order flow.
@@ -60,7 +60,9 @@ Demo providers/services are explicitly marked «نمونه». Do not seed fake c
 
 ## Build and connect the mobile app
 
-For a public two-device QA APK, first deploy this isolated stack to a dedicated staging host with HTTPS and restricted access. Then run the manual **Forsat QA Android APK** GitHub Actions workflow and supply that staging API base URL. The workflow rejects the production hostname and non-HTTPS URLs. Do not point a QA APK at production.\n\nFor a phone on the same computer/network, build with an API address reachable from that phone (not localhost on the phone):
+For public two-device testing, deploy this stack to `https://test.forsat.mobinatec.ir`. After the QA deployment succeeds, the **Forsat QA Android APK** workflow automatically builds an APK with `API_BASE_URL=https://test.forsat.mobinatec.ir` and stores it as the `Forsat-QA-Android-APK` artifact. The workflow rejects the production hostname and non-HTTPS URLs. Do not point a QA APK at production.
+
+For a phone on the same computer/network, build with an API address reachable from that phone (not localhost on the phone):
 
 ```bash
 flutter build apk --release --dart-define=API_BASE_URL=http://YOUR_COMPUTER_LAN_IP:58100
@@ -85,13 +87,13 @@ Do not bake long-lived TURN credentials into a public APK. Background/terminated
 Stop while preserving QA data:
 
 ```bash
-docker compose -f docker-compose.qa.yml down
+docker compose --env-file .env.qa -f docker-compose.qa.yml down
 ```
 
 Delete the QA stack and all QA database/media/private-document data for a clean run:
 
 ```bash
-docker compose -f docker-compose.qa.yml down -v
+docker compose --env-file .env.qa -f docker-compose.qa.yml down -v
 ```
 
 ## Explicit non-goals
@@ -99,6 +101,6 @@ docker compose -f docker-compose.qa.yml down -v
 - Sandbox top-ups/gateway outcomes are fake ledger entries, not real deposits, card charges, refunds or bank settlement.
 - Provider wallet balances are not withdrawable.
 - No production gateway or SMS credentials are included.
-- This local stack is not a public staging deployment; public staging still requires a separately provisioned host, DNS/TLS ingress and dedicated access controls.
+- The public QA stack shares the production server and edge proxy, but uses its own Compose project, database, Redis, media and private-document volumes. It never uses the production database or production credentials.
 - Incoming call notifications are foreground-only until push infrastructure is configured.
 - CI success does not replace two-device testing with real microphones, mobile carriers and TURN connectivity.
