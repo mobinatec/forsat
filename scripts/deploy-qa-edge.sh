@@ -149,6 +149,10 @@ docker cp "$CERT_STAGE_DIR/privkey.pem" "$EDGE_CONTAINER:/etc/nginx/qa-certs/pri
 cleanup_cert_copy
 trap - EXIT
 
+echo "Host-staged QA certificate:"
+openssl x509 -in "$CERT_STAGE_DIR/fullchain.pem" -noout -subject -issuer -dates -fingerprint -sha256
+echo "Edge-staged QA certificate:"
+docker exec "$EDGE_CONTAINER" openssl x509 -in /etc/nginx/qa-certs/fullchain.pem -noout -subject -issuer -dates -fingerprint -sha256 || true
 if ! docker exec "$EDGE_CONTAINER" openssl x509 -in /etc/nginx/qa-certs/fullchain.pem -noout -checkhost "$DOMAIN" >/dev/null 2>&1; then
   echo "The QA certificate copied into the edge proxy does not cover $DOMAIN." >&2
   exit 1
