@@ -106,10 +106,16 @@ class LoginScreen extends StatefulWidget {
 }
 class _LoginScreenState extends State<LoginScreen> {
   final phone = TextEditingController(text: '+98'), code = TextEditingController();
-  bool requested = false, busy = false;
+  bool requested = false, busy = false, devAuthEnabled = false;
   final headline = TextEditingController(text: 'ارائه خدمات تخصصی');
   final bio = TextEditingController();
   String? error;
+  @override
+  void initState() { super.initState(); _loadAuthMode(); }
+  Future<void> _loadAuthMode() async {
+    try { final enabled = await widget.api.developmentLoginEnabled(); if (mounted) setState(() => devAuthEnabled = enabled); }
+    catch (_) { if (mounted) setState(() => devAuthEnabled = false); }
+  }
   @override
   void dispose() { phone.dispose(); code.dispose(); headline.dispose(); bio.dispose(); super.dispose(); }
 
@@ -157,7 +163,13 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 18),
           FilledButton(
             onPressed: busy ? null : () => _run(() async {
-              if (!requested) {
+              if (devAuthEnabled) {
+                await widget.api.developmentLogin(phone.text.trim());
+                if (widget.role == 'provider') {
+                  await widget.api.createProviderProfile(headline: headline.text.trim(), bio: bio.text.trim());
+                }
+                if (mounted) Navigator.pop(context, true);
+              } else if (!requested) {
                 await widget.api.requestOtp(phone.text.trim());
                 if (mounted) setState(() => requested = true);
               } else {
@@ -170,8 +182,9 @@ class _LoginScreenState extends State<LoginScreen> {
             }),
             child: Padding(padding: const EdgeInsets.all(14),
               child: busy ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : Text(requested ? 'تأیید و ورود' : 'دریافت کد ورود')),
+                : Text(devAuthEnabled ? 'ورود آزمایشی بدون کد' : requested ? 'تأیید و ورود' : 'دریافت کد ورود')),
           ),
+          if (devAuthEnabled) const Padding(padding: EdgeInsets.only(top: 10), child: Text('محیط توسعه: بدون ارسال پیامک و بدون هزینه', style: TextStyle(color: Colors.teal, fontSize: 12))),
           if (requested) TextButton(
             onPressed: busy ? null : () => setState(() { requested = false; code.clear(); }),
             child: const Text('اصلاح شماره موبایل')),
