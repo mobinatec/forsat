@@ -232,17 +232,6 @@ def confirm_sandbox_payment(intent_id: UUID, payload: SandboxConfirm, db: Sessio
             promotion_id=intent.promotion_id, customer_id=current_user.id,
             order_id=order.id, discount_rial=intent.discount_rial,
         ))
-    points = max(1, intent.amount_rial // 100_000)
-    loyalty = db.scalar(select(LoyaltyAccount).where(LoyaltyAccount.customer_id == current_user.id).with_for_update())
-    if loyalty is None:
-        loyalty = LoyaltyAccount(customer_id=current_user.id)
-        db.add(loyalty)
-        db.flush()
-    loyalty.points_balance += points
-    loyalty.lifetime_points += points
-    loyalty.tier = "platinum" if loyalty.lifetime_points >= 5000 else "gold" if loyalty.lifetime_points >= 1500 else "silver" if loyalty.lifetime_points >= 500 else "bronze"
-    db.add(LoyaltyLedgerEntry(account_id=loyalty.id, points_delta=points,
-        reason="امتیاز خرید موفق سفارش", reference_type="order", reference_id=str(order.id)))
     db.add(WalletTransaction(
         wallet_account_id=wallet.id, user_id=current_user.id, transaction_type="order_hold",
         amount_rial=intent.amount_rial, available_balance_after_rial=wallet.available_balance_rial,
@@ -340,6 +329,17 @@ def settle_order_payment(db: Session, order: Order) -> None:
             idempotency_key=f"payout:{intent.id}", description="واریز آزمایشی سهم متخصص بابت سفارش تکمیل‌شده",
         ),
     ])
+    points = max(1, intent.amount_rial // 100_000)
+    loyalty = db.scalar(select(LoyaltyAccount).where(LoyaltyAccount.customer_id == intent.user_id).with_for_update())
+    if loyalty is None:
+        loyalty = LoyaltyAccount(customer_id=intent.user_id)
+        db.add(loyalty)
+        db.flush()
+    loyalty.points_balance += points
+    loyalty.lifetime_points += points
+    loyalty.tier = "platinum" if loyalty.lifetime_points >= 5000 else "gold" if loyalty.lifetime_points >= 1500 else "silver" if loyalty.lifetime_points >= 500 else "bronze"
+    db.add(LoyaltyLedgerEntry(account_id=loyalty.id, points_delta=points,
+        reason="امتیاز سفارش تکمیل‌شده", reference_type="order", reference_id=str(order.id)))
     intent.status = "settled"
 
 
