@@ -211,6 +211,24 @@ jobs:
           echo "QA API: https://test.forsat.mobinatec.ir"
           REMOTE
 
+      - name: Diagnose QA certificate issuance prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/forsat_deploy" -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" 'bash -se' <<'REMOTE'
+          set -euo pipefail
+          host=test.forsat.mobinatec.ir
+          echo "=== Edge image and certificate tooling ==="
+          docker inspect --format 'image={{.Config.Image}}' codesazan-edge-1
+          docker exec codesazan-edge-1 sh -lc 'cat /etc/os-release 2>/dev/null || true; command -v apk || true; command -v apt-get || true; command -v certbot || true'
+          echo "=== Certificate and webroot directories ==="
+          docker exec codesazan-edge-1 sh -lc 'ls -la /etc/letsencrypt/live 2>&1 || true; ls -la /var/www/certbot 2>&1 || true'
+          echo "=== QA HTTP ACME location ==="
+          docker exec codesazan-edge-1 sh -lc 'mkdir -p /var/www/certbot/.well-known/acme-challenge && printf qa-probe > /var/www/certbot/.well-known/acme-challenge/qa-probe'
+          curl --fail --silent --show-error --max-time 15 --resolve "$host:80:127.0.0.1" "http://$host/.well-known/acme-challenge/qa-probe"
+          echo
+          REMOTE
+
       - name: Inspect QA TLS routing on the origin server
         shell: bash
         run: |
