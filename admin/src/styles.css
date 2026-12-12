@@ -121,3 +121,19 @@
 .support-empty{color:var(--muted);text-align:center;padding:35px 12px}
 .support-error{padding:12px;border-radius:10px;background:#fef2f2;color:#991b1b}
 @media(max-width:850px){.support-admin-grid{grid-template-columns:1fr}.support-case-list{max-height:300px}.support-admin-head{align-items:flex-start;flex-direction:column}}
+
+.attention{width:100%;border:0;border-bottom:1px solid #eef2f0;background:transparent;text-align:right;cursor:pointer;font:inherit}
+.attention:hover{background:#f7fbf9}
+.order-detail-card{margin:0 0 20px;padding:18px;border:1px solid #dcece5;border-radius:16px;background:#f9fcfa}
+.order-detail-card h4{font-size:13px;margin:18px 0 8px}
+.order-detail-card>p,.order-detail-meta{font-size:11px;color:#71867e;line-height:2}
+.order-detail-meta{display:flex;flex-wrap:wrap;gap:18px}
+.order-case-list>div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #e8efec}
+.order-case-list b,.order-case-list small{display:block;font-size:11px}
+.order-case-list small{color:#879a94;margin-top:4px}
+.order-case-badge{display:block;color:#a66b25;font-size:9px;margin-top:5px}
+.text-link{border:0;background:transparent;padding:0;color:#087f72;font:inherit;text-align:right}
+.text-link:hover{text-decoration:underline}
+.selected-order{background:#f3faf6}
+.order-detail-card select,.panel-head select{border:1px solid #e3ebe7;border-radius:10px;padding:8px;background:#fff;color:#42635a;font:inherit;font-size:11px}
+@media(max-width:700px){.order-detail-meta{display:block}.order-case-list>div{align-items:flex-start;flex-direction:column}}
