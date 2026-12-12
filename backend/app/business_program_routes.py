@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import settings
+from app.admin_operations import AdminAuditLog
 from app.db import get_db
 from app.models import (
     LoyaltyAccount, LoyaltyLedgerEntry, PromotionCode, PromotionRedemption, ProviderProfile,
@@ -99,6 +100,8 @@ def create_promotion(payload: PromotionCreate, db: Session = Depends(get_db), ad
         raise HTTPException(status_code=422, detail="پایان اعتبار باید بعد از شروع باشد.")
     item = PromotionCode(**{**payload.model_dump(), "code": payload.code.upper(), "created_by_user_id": admin.id})
     db.add(item)
+    db.add(AdminAuditLog(actor_user_id=admin.id, action="promotion.created", target_type="promotion",
+        target_id=payload.code.upper(), reason="ایجاد کد تخفیف", details=payload.model_dump(mode="json")))
     try:
         db.commit()
     except Exception:
@@ -177,6 +180,8 @@ def adjust_loyalty(customer_id: UUID, payload: LoyaltyAdjustment, db: Session = 
     if account.points_balance + payload.points_delta < 0:
         raise HTTPException(status_code=409, detail="امتیاز قابل کسر کافی نیست.")
     account.points_balance += payload.points_delta
+    db.add(AdminAuditLog(actor_user_id=admin.id, action="loyalty.adjusted", target_type="customer",
+        target_id=str(customer_id), reason=payload.reason, details={"points_delta": payload.points_delta}))
     if payload.points_delta > 0:
         account.lifetime_points += payload.points_delta
     account.tier = "platinum" if account.lifetime_points >= 5000 else "gold" if account.lifetime_points >= 1500 else "silver" if account.lifetime_points >= 500 else "bronze"
@@ -202,8 +207,11 @@ def update_provider_score(provider_id: UUID, payload: ScoreUpdate, db: Session =
     provider = db.get(ProviderProfile, provider_id)
     if provider is None:
         raise HTTPException(status_code=404, detail="متخصص پیدا نشد.")
+    previous_score = provider.performance_score
     provider.performance_score = payload.score
     provider.provider_tier = provider_tier(payload.score)
+    db.add(AdminAuditLog(actor_user_id=_admin.id, action="provider.score_updated", target_type="provider",
+        target_id=str(provider.id), reason=payload.reason, details={"from": previous_score, "to": payload.score, "tier": provider.provider_tier}))
     db.commit()
     return {"score": provider.performance_score, "tier": provider.provider_tier, "reason": payload.reason}
 
@@ -217,6 +225,8 @@ def create_violation(provider_id: UUID, payload: ViolationCreate, db: Session = 
         description=payload.description, order_id=payload.order_id, evidence_reference=payload.evidence_reference,
         penalty_rial=payload.penalty_rial, status="under_review", action_taken="review")
     db.add(item)
+    db.add(AdminAuditLog(actor_user_id=admin.id, action="provider.violation_reported", target_type="provider",
+        target_id=str(provider.id), reason=payload.description, details={"violation_id": str(item.id), "severity": payload.severity, "category": payload.category, "penalty_rial": payload.penalty_rial}))
     db.commit()
     db.refresh(item)
     return {"id": str(item.id), "status": item.status, "action_taken": item.action_taken,
@@ -279,6 +289,8 @@ def decide_violation(violation_id: UUID, payload: ViolationDecision, db: Session
         else:
             provider.disciplinary_status = "warning"
             item.action_taken = "warning"
+    db.add(AdminAuditLog(actor_user_id=admin.id, action="provider.violation_decided", target_type="provider_violation",
+        target_id=str(item.id), reason=payload.reason, details={"decision": payload.decision, "action_taken": item.action_taken, "severity": item.severity}))
     db.commit()
     return {"status": item.status, "action_taken": item.action_taken,
         "provider_status": provider.disciplinary_status, "is_suspended": provider.is_suspended,
