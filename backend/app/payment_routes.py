@@ -184,7 +184,7 @@ def create_sandbox_payment_intent(payload: PaymentIntentCreate, db: Session = De
         uses = db.scalar(select(func.count(PromotionRedemption.id)).where(PromotionRedemption.promotion_id == promotion.id)) or 0
         reserved = db.scalar(select(func.count(PaymentIntent.id)).where(
             PaymentIntent.promotion_id == promotion.id,
-            PaymentIntent.status.in_(["requires_confirmation", "succeeded", "settled"]),
+            PaymentIntent.status == "requires_confirmation", PaymentIntent.created_at >= now - timedelta(minutes=15),
         )) or 0
         customer_uses = db.scalar(select(func.count(PromotionRedemption.id)).where(
             PromotionRedemption.promotion_id == promotion.id, PromotionRedemption.customer_id == current_user.id
