@@ -111,8 +111,12 @@ def list_nearby_services(
           ))
         )
     )"""
-    filters = ["s.is_active IS TRUE", "p.is_accepting_orders IS TRUE",
-               f"({service_location_match} OR {live_location_match} OR {area_match})"]
+    filters = [
+        "s.is_active IS TRUE",
+        "p.is_accepting_orders IS TRUE",
+        "(p.is_verified IS TRUE OR p.bio ILIKE '%صرفاً نمونه نمایشی سامانه فرصت%')",
+        f"({service_location_match} OR {live_location_match} OR {area_match})",
+    ]
     params = {
         "latitude": latitude,
         "longitude": longitude,

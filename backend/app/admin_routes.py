@@ -1,14 +1,18 @@
 from datetime import datetime, timezone
+from pathlib import Path
+import re
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import FileResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
+from app.core import settings
 from app.db import get_db
-from app.models import Category, Profession, CatalogService, Order, ProviderProfile, User, Service, Quote, ProviderReview, PortfolioItem
+from app.models import Category, Profession, CatalogService, Order, ProviderProfile, ProviderOnboardingDraft, User, Service, Quote, ProviderReview, PortfolioItem
 from app.schemas import AdminProviderReviewUpdate
 from app.security import get_current_user
 
@@ -261,29 +265,76 @@ def list_provider_verification_queue(
     _admin: User = Depends(require_admin),
 ):
     rows = db.execute(
-        select(ProviderProfile, User.phone)
+        select(ProviderProfile, User.phone, User.full_name)
         .join(User, User.id == ProviderProfile.user_id)
         .where(ProviderProfile.verification_status == verification_status, _real_provider_filter())
         .order_by(ProviderProfile.created_at.asc())
         .limit(100)
     ).all()
-    return {
-        "items": [
-            {
-                "id": str(profile.id),
-                "user_id": str(profile.user_id),
-                "phone": phone,
-                "headline": profile.headline,
-                "bio": profile.bio,
-                "verification_status": profile.verification_status,
-                "is_accepting_orders": profile.is_accepting_orders,
-                "created_at": profile.created_at,
-            }
-            for profile, phone in rows
-        ],
-        "status": verification_status,
-        "limit": 100,
-    }
+    user_ids = [profile.user_id for profile, _, _ in rows]
+    drafts = db.scalars(
+        select(ProviderOnboardingDraft).where(ProviderOnboardingDraft.user_id.in_(user_ids))
+    ).all() if user_ids else []
+    drafts_by_user = {draft.user_id: draft for draft in drafts}
+    items = []
+    for profile, phone, full_name in rows:
+        draft = drafts_by_user.get(profile.user_id)
+        documents = (draft.data or {}).get("documents") or {} if draft else {}
+        private_root = Path(settings.media_root).parent / "private_onboarding"
+        def document_available(kind: str) -> bool:
+            file_name = documents.get(kind)
+            return (
+                isinstance(file_name, str)
+                and re.fullmatch(r"[a-f0-9]{32}\.(?:jpg|png|webp)", file_name) is not None
+                and (private_root / file_name).is_file()
+            )
+        items.append({
+            "id": str(profile.id),
+            "user_id": str(profile.user_id),
+            "phone": phone,
+            "full_name": full_name,
+            "headline": profile.headline,
+            "bio": profile.bio,
+            "verification_status": profile.verification_status,
+            "is_accepting_orders": profile.is_accepting_orders,
+            "documents": {
+                "national_id": document_available("national_id"),
+                "selfie": document_available("selfie"),
+            },
+            "created_at": profile.created_at,
+        })
+    return {"items": items, "status": verification_status, "limit": 100}
+
+
+@router.get("/providers/{provider_id}/documents/{kind}")
+def get_provider_verification_document(
+    provider_id: UUID,
+    kind: str,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
+    if kind not in {"national_id", "selfie"}:
+        raise HTTPException(status_code=404, detail="مدرک موردنظر پیدا نشد.")
+    profile = db.get(ProviderProfile, provider_id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Provider profile not found.")
+    draft = db.scalar(select(ProviderOnboardingDraft).where(
+        ProviderOnboardingDraft.user_id == profile.user_id
+    ))
+    documents = (draft.data or {}).get("documents") or {} if draft else {}
+    file_name = documents.get(kind)
+    if not isinstance(file_name, str) or not re.fullmatch(r"[a-f0-9]{32}\.(?:jpg|png|webp)", file_name):
+        raise HTTPException(status_code=404, detail="مدرک بارگذاری نشده است.")
+    private_root = Path(settings.media_root).parent / "private_onboarding"
+    file_path = private_root / file_name
+    if not file_path.is_file():
+        raise HTTPException(status_code=404, detail="فایل مدرک در دسترس نیست.")
+    media_type = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}[file_path.suffix]
+    return FileResponse(
+        file_path,
+        media_type=media_type,
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.patch("/providers/{provider_id}/verification")
@@ -301,8 +352,25 @@ def review_provider_verification(
     if profile is None:
         raise HTTPException(status_code=404, detail="Provider profile not found.")
 
+    if payload.verification_status == "approved":
+        draft = db.scalar(select(ProviderOnboardingDraft).where(
+            ProviderOnboardingDraft.user_id == profile.user_id
+        ))
+        documents = (draft.data or {}).get("documents") or {} if draft else {}
+        private_root = Path(settings.media_root).parent / "private_onboarding"
+        for kind in ("national_id", "selfie"):
+            file_name = documents.get(kind)
+            if (
+                not isinstance(file_name, str)
+                or not re.fullmatch(r"[a-f0-9]{32}\.(?:jpg|png|webp)", file_name)
+                or not (private_root / file_name).is_file()
+            ):
+                raise HTTPException(status_code=409, detail="برای تأیید متخصص، تصویر کارت ملی و عکس چهره باید موجود و قابل مشاهده باشند.")
+
     profile.verification_status = payload.verification_status
     profile.is_verified = payload.verification_status == "approved"
+    if payload.verification_status == "rejected":
+        profile.is_accepting_orders = False
     profile.verification_reviewed_at = datetime.now(timezone.utc)
     profile.verification_reviewed_by_user_id = admin.id
     db.commit()

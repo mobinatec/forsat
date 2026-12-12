@@ -1,3 +1,4 @@
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
@@ -7,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import models
+from app.core import settings
 from app.db import Base, get_db
 from app.main import app
 from app.security import get_current_user
@@ -52,7 +54,12 @@ def customer(db_session):
 @pytest.fixture
 def provider(db_session):
     user = make_user(db_session, "+989120000002")
-    profile = models.ProviderProfile(user_id=user.id)
+    profile = models.ProviderProfile(
+        user_id=user.id,
+        is_verified=True,
+        verification_status="approved",
+        is_accepting_orders=True,
+    )
     db_session.add(profile)
     db_session.commit()
     db_session.refresh(profile)
@@ -665,7 +672,7 @@ def test_selected_specialist_order_is_private_to_that_provider(client, db_sessio
 
     authenticate_as(other_user)
     assert client.post(f"/api/v1/orders/{created.json()['id']}/accept").status_code == 403
-    assert client.get("/api/v1/provider/orders/incoming").json() == []
+    assert client.get("/api/v1/provider/orders/incoming").status_code == 403
 
     authenticate_as(provider_user)
     assert any(x["id"] == created.json()["id"] for x in client.get("/api/v1/provider/orders/incoming").json())
@@ -701,7 +708,12 @@ def test_parent_category_browsing_includes_services_from_subcategories(client, d
 def test_marketplace_order_stays_open_for_multiple_provider_quotes(client, db_session, customer, provider, category):
     first_user, first_profile = provider
     second_user = make_user(db_session, "+989120000088")
-    second_profile = models.ProviderProfile(user_id=second_user.id)
+    second_profile = models.ProviderProfile(
+        user_id=second_user.id,
+        is_verified=True,
+        verification_status="approved",
+        is_accepting_orders=True,
+    )
     db_session.add_all([
         second_profile,
         models.Service(provider_id=first_profile.id, category_id=category.id, title="خدمت اول"),
@@ -772,7 +784,7 @@ def test_provider_cannot_link_service_from_another_profession(client, db_session
     assert response.status_code == 422
 
 
-def test_provider_onboarding_persists_selected_profession(client, db_session):
+def test_provider_onboarding_persists_selected_profession(client, db_session, tmp_path, monkeypatch):
     provider_user = make_user(db_session, "+989120000088")
     category = models.Category(title="تأسیسات", slug="plumbing")
     db_session.add(category)
@@ -780,6 +792,12 @@ def test_provider_onboarding_persists_selected_profession(client, db_session):
     profession = models.Profession(category_id=category.id, title="لوله‌کش", slug="plumber-onboard")
     db_session.add(profession)
     db_session.flush()
+    monkeypatch.setattr(settings, "media_root", str(tmp_path / "media"))
+    private_root = Path(settings.media_root).parent / "private_onboarding"
+    private_root.mkdir(parents=True, exist_ok=True)
+    documents = {"national_id": "c" * 32 + ".jpg", "selfie": "d" * 32 + ".png"}
+    for file_name in documents.values():
+        (private_root / file_name).write_bytes(b"test-image")
     db_session.add(models.ProviderOnboardingDraft(
         user_id=provider_user.id,
         current_step=4,
@@ -790,6 +808,7 @@ def test_provider_onboarding_persists_selected_profession(client, db_session):
             "address": "تهران، خیابان نمونه، پلاک ۱",
             "postal_code": "1234567890",
             "profession_id": str(profession.id),
+            "documents": documents,
         },
     ))
     db_session.commit()
@@ -830,6 +849,28 @@ def test_provider_cannot_change_profession_while_linked_service_conflicts(client
     response = client.patch("/api/v1/providers/me/profession", json={"profession_id": str(second.id)})
     assert response.status_code == 409
     assert db_session.get(models.ProviderProfile, profile.id).profession_id == first.id
+
+
+def test_unverified_provider_cannot_activate_or_receive_orders(client, db_session, category):
+    user = make_user(db_session, "+989120000087")
+    profile = models.ProviderProfile(user_id=user.id, is_accepting_orders=False)
+    db_session.add(profile)
+    db_session.commit()
+
+    authenticate_as(user)
+    availability = client.patch(
+        "/api/v1/providers/me/availability",
+        json={"is_accepting_orders": True},
+    )
+    assert availability.status_code == 403
+    incoming = client.get("/api/v1/provider/orders/incoming")
+    assert incoming.status_code == 403
+    service = client.post("/api/v1/services", json={
+        "category_id": str(category.id),
+        "title": "خدمت متخصص تأییدنشده",
+        "pricing_mode": "quote",
+    })
+    assert service.status_code == 403
 
 
 def test_provider_can_list_and_delete_only_own_service_areas(client, db_session, provider):

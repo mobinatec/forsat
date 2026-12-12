@@ -1,3 +1,4 @@
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -6,12 +7,13 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import models
+from app.core import settings
 from app.db import Base, get_db
 from app.main import app
 from app.security import get_current_user
 
 
-def test_admin_can_review_provider_and_non_admin_is_forbidden():
+def test_admin_can_review_provider_and_non_admin_is_forbidden(tmp_path, monkeypatch):
     engine = create_engine(
         "sqlite+pysqlite://",
         connect_args={"check_same_thread": False},
@@ -28,6 +30,7 @@ def test_admin_can_review_provider_and_non_admin_is_forbidden():
     db.add(profile)
     db.commit()
     db.refresh(profile)
+    monkeypatch.setattr(settings, "media_root", str(tmp_path / "media"))
 
     def override_db():
         yield db
@@ -38,12 +41,41 @@ def test_admin_can_review_provider_and_non_admin_is_forbidden():
         with TestClient(app) as client:
             denied = client.get("/api/v1/admin/providers")
             assert denied.status_code == 403
+            denied_document = client.get(f"/api/v1/admin/providers/{profile.id}/documents/national_id")
+            assert denied_document.status_code == 403
 
             app.dependency_overrides[get_current_user] = lambda: admin
             queue = client.get("/api/v1/admin/providers")
             assert queue.status_code == 200
             assert queue.json()["items"][0]["id"] == str(profile.id)
             assert queue.json()["items"][0]["phone"] == customer.phone
+            assert queue.json()["items"][0]["documents"] == {"national_id": False, "selfie": False}
+
+            missing_documents = client.patch(
+                f"/api/v1/admin/providers/{profile.id}/verification",
+                json={"verification_status": "approved"},
+            )
+            assert missing_documents.status_code == 409
+
+            file_names = {"national_id": "a" * 32 + ".jpg", "selfie": "b" * 32 + ".png"}
+            private_root = Path(settings.media_root).parent / "private_onboarding"
+            private_root.mkdir(parents=True, exist_ok=True)
+            (private_root / file_names["national_id"]).write_bytes(b"private-national-id")
+            (private_root / file_names["selfie"]).write_bytes(b"private-selfie")
+            db.add(models.ProviderOnboardingDraft(
+                user_id=customer.id,
+                current_step=5,
+                status="submitted",
+                data={"documents": file_names},
+            ))
+            db.commit()
+
+            queue = client.get("/api/v1/admin/providers")
+            assert queue.json()["items"][0]["documents"] == {"national_id": True, "selfie": True}
+            document = client.get(f"/api/v1/admin/providers/{profile.id}/documents/national_id")
+            assert document.status_code == 200
+            assert document.content == b"private-national-id"
+            assert document.headers["cache-control"] == "no-store"
 
             approved = client.patch(
                 f"/api/v1/admin/providers/{profile.id}/verification",
@@ -59,7 +91,6 @@ def test_admin_can_review_provider_and_non_admin_is_forbidden():
         db.close()
         Base.metadata.drop_all(engine)
         engine.dispose()
-
 
 def test_admin_review_rejects_invalid_decisions():
     engine = create_engine(

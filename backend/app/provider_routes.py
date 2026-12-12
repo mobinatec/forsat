@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -150,6 +151,16 @@ def submit_provider_onboarding(
         raise HTTPException(status_code=422, detail="کد ملی باید ۱۰ رقم باشد.")
     if len(address) < 8 or not postal_code.isdigit() or len(postal_code) != 10:
         raise HTTPException(status_code=422, detail="نشانی و کد پستی معتبر الزامی است.")
+    documents = data.get("documents") or {}
+    private_root = Path(settings.media_root).parent / "private_onboarding"
+    for kind in ("national_id", "selfie"):
+        file_name = documents.get(kind)
+        if (
+            not isinstance(file_name, str)
+            or not re.fullmatch(r"[a-f0-9]{32}\.(?:jpg|png|webp)", file_name)
+            or not (private_root / file_name).is_file()
+        ):
+            raise HTTPException(status_code=422, detail="بارگذاری تصویر کارت ملی و عکس چهره برای ثبت درخواست همکاری الزامی است.")
     full_name = str(data.get("full_name") or "").strip()
     if full_name:
         current_user.full_name = full_name[:160]
@@ -180,6 +191,7 @@ def create_provider_profile(
         profession_id=profession.id if profession else None,
         headline=payload.headline,
         bio=payload.bio,
+        is_accepting_orders=False,
     )
     current_user.role = "provider"
     db.add(profile)
@@ -225,6 +237,10 @@ def update_provider_availability(
     profile = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
     if profile is None:
         raise HTTPException(status_code=404, detail="Provider profile not found.")
+    if payload.is_accepting_orders and (
+        not profile.is_verified or profile.verification_status != "approved"
+    ):
+        raise HTTPException(status_code=403, detail="تأیید هویت و مدارک متخصص برای فعال‌کردن دریافت سفارش الزامی است.")
     profile.is_accepting_orders = payload.is_accepting_orders
     if not payload.is_accepting_orders:
         db.query(ProviderLiveLocation).filter(ProviderLiveLocation.provider_id == profile.id).delete()
@@ -240,8 +256,8 @@ def create_service(
     current_user: User = Depends(get_current_user),
 ):
     provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
-    if provider is None or not provider.is_accepting_orders:
-        raise HTTPException(status_code=403, detail="An active provider profile is required.")
+    if provider is None or not provider.is_verified or provider.verification_status != "approved" or not provider.is_accepting_orders:
+        raise HTTPException(status_code=403, detail="پروفایل متخصص باید تأیید شده و در وضعیت پذیرش سفارش باشد.")
     category = db.get(Category, payload.category_id)
     if category is None or not category.is_active:
         raise HTTPException(status_code=404, detail="Active category not found.")
@@ -283,7 +299,14 @@ def list_services(
     page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
-    filters = [Service.is_active.is_(True), ProviderProfile.is_accepting_orders.is_(True)]
+    filters = [
+        Service.is_active.is_(True),
+        ProviderProfile.is_accepting_orders.is_(True),
+        or_(
+            ProviderProfile.is_verified.is_(True),
+            ProviderProfile.bio.ilike("%صرفاً نمونه نمایشی سامانه فرصت%"),
+        ),
+    ]
     if category_id is not None:
         selected_category = db.get(Category, category_id)
         if selected_category is None or not selected_category.is_active:
