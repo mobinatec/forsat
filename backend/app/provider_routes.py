@@ -663,28 +663,89 @@ def list_assigned_provider_orders(db: Session = Depends(get_db), current_user: U
 @router.get("/providers")
 def list_public_providers(
     q: str | None = Query(default=None, min_length=1, max_length=100),
+    profession_id: UUID | None = None,
+    category_id: UUID | None = None,
+    min_rating: float = Query(default=0, ge=0, le=5),
+    sort: str = Query(default="recommended", pattern=r"^(recommended|newest|rating|reviews)$"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=12, ge=1, le=48),
     db: Session = Depends(get_db),
 ):
+    """Public, paginated provider discovery with server-side filters and real review metrics."""
+    average_rating_expr = (
+        select(func.avg(ProviderReview.rating))
+        .where(ProviderReview.provider_id == ProviderProfile.id)
+        .correlate(ProviderProfile)
+        .scalar_subquery()
+    )
+    review_count_expr = (
+        select(func.count(ProviderReview.id))
+        .where(ProviderReview.provider_id == ProviderProfile.id)
+        .correlate(ProviderProfile)
+        .scalar_subquery()
+    )
+    services_count_expr = (
+        select(func.count(Service.id))
+        .where(Service.provider_id == ProviderProfile.id, Service.is_active.is_(True))
+        .correlate(ProviderProfile)
+        .scalar_subquery()
+    )
     filters = [
         (ProviderProfile.is_verified.is_(True) | ProviderProfile.bio.ilike("%صرفاً نمونه نمایشی سامانه فرصت%")),
         ProviderProfile.is_accepting_orders.is_(True),
     ]
-    query = select(ProviderProfile, User.full_name).join(User, User.id == ProviderProfile.user_id).where(*filters)
+    query = (
+        select(ProviderProfile, User.full_name, Profession.title,
+               average_rating_expr.label("average_rating"),
+               review_count_expr.label("review_count"),
+               services_count_expr.label("services_count"))
+        .join(User, User.id == ProviderProfile.user_id)
+        .outerjoin(Profession, Profession.id == ProviderProfile.profession_id)
+        .where(*filters)
+    )
     if q:
         term = f"%{q.strip()}%"
-        query = query.where(or_(ProviderProfile.headline.ilike(term), ProviderProfile.bio.ilike(term), User.full_name.ilike(term)))
-    rows = db.execute(query.order_by(ProviderProfile.created_at.desc()).limit(100)).all()
+        query = query.where(or_(
+            ProviderProfile.headline.ilike(term),
+            ProviderProfile.bio.ilike(term),
+            User.full_name.ilike(term),
+            Profession.title.ilike(term),
+        ))
+    if profession_id is not None:
+        query = query.where(ProviderProfile.profession_id == profession_id)
+    if category_id is not None:
+        query = query.where(Profession.category_id == category_id)
+    if min_rating > 0:
+        query = query.where(average_rating_expr >= min_rating)
+    total_query = select(func.count()).select_from(query.subquery())
+    total = db.scalar(total_query) or 0
+    if sort == "rating":
+        query = query.order_by(average_rating_expr.desc().nullslast(), review_count_expr.desc())
+    elif sort == "reviews":
+        query = query.order_by(review_count_expr.desc(), average_rating_expr.desc().nullslast())
+    elif sort == "newest":
+        query = query.order_by(ProviderProfile.created_at.desc())
+    else:
+        query = query.order_by(
+            (average_rating_expr * func.least(review_count_expr, 20)).desc().nullslast(),
+            review_count_expr.desc(),
+            ProviderProfile.created_at.desc(),
+        )
+    rows = db.execute(query.offset((page - 1) * page_size).limit(page_size)).all()
     result = []
-    for profile, full_name in rows:
+    for profile, full_name, profession_title, average_rating, review_count, services_count in rows:
         result.append({
             "id": str(profile.id),
             "display_name": full_name or "متخصص فرصت",
             "headline": profile.headline,
+            "profession": profession_title,
             "bio": profile.bio,
+            "is_verified": profile.is_verified and profile.verification_status == "approved",
             "is_demo": bool(profile.bio and "صرفاً نمونه نمایشی سامانه فرصت" in profile.bio),
             "member_since": profile.created_at,
-            "services_count": db.scalar(select(func.count(Service.id)).where(Service.provider_id == profile.id, Service.is_active.is_(True))) or 0,
-            "review_count": db.scalar(select(func.count(ProviderReview.id)).where(ProviderReview.provider_id == profile.id)) or 0,
-            "average_rating": db.scalar(select(func.avg(ProviderReview.rating)).where(ProviderReview.provider_id == profile.id)),
+            "services_count": int(services_count or 0),
+            "review_count": int(review_count or 0),
+            "average_rating": round(float(average_rating), 2) if average_rating is not None else None,
         })
-    return {"items": result}
+    return {"items": result, "total": total, "page": page, "page_size": page_size}
+
