@@ -1,0 +1,79 @@
+name: forsat-qa
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: forsat_qa
+      POSTGRES_USER: forsat_qa
+      POSTGRES_PASSWORD: forsat_qa_local_only
+    ports:
+      - "127.0.0.1:55433:5432"
+    volumes:
+      - forsat_qa_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U forsat_qa -d forsat_qa"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:56380:6379"
+    volumes:
+      - forsat_qa_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://forsat_qa:forsat_qa_local_only@db:5432/forsat_qa
+      ENVIRONMENT: staging
+      DEV_AUTH_ENABLED: "true"
+      PAYMENTS_SANDBOX_ENABLED: "true"
+      PAYMENTS_REQUIRE_CHECKOUT: "true"
+      OTP_DEBUG_RESPONSE: "false"
+      JWT_SECRET_KEY: local-qa-only-change-before-sharing
+      OTP_PEPPER: local-qa-only-change-before-sharing
+      KAVENEGAR_API_KEY: ""
+      KAVENEGAR_OTP_TEMPLATE: ""
+      MEDIA_ROOT: /app/media
+      ADMIN_LOGIN_EMAIL: qa-admin@forsat.local
+      ADMIN_BOOTSTRAP_PASSWORD: Forsat-QA-Admin-Only-Change
+      ADMIN_TOTP_ENCRYPTION_KEY: local-qa-only-encryption-key-change
+    ports:
+      - "127.0.0.1:58100:8000"
+    volumes:
+      - forsat_qa_media_data:/app/media
+      - forsat_qa_private_onboarding_data:/app/private_onboarding
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  forsat_qa_postgres_data:
+    name: forsat_qa_postgres_data
+  forsat_qa_redis_data:
+    name: forsat_qa_redis_data
+  forsat_qa_media_data:
+    name: forsat_qa_media_data
+  forsat_qa_private_onboarding_data:
+    name: forsat_qa_private_onboarding_data
