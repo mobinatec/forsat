@@ -858,6 +858,24 @@ def test_provider_can_list_and_delete_only_own_service_areas(client, db_session,
     assert db_session.get(models.ProviderServiceArea, area_id) is None
 
 
+def test_provider_service_area_rejects_duplicate_and_inactive_geo_units(client, db_session, provider):
+    provider_user, _ = provider
+    active = models.GeoUnit(unit_type="province", name="البرز", normalized_name="البرز", source="test")
+    inactive = models.GeoUnit(unit_type="province", name="استان غیرفعال", normalized_name="استان غیرفعال", source="test", is_active=False)
+    db_session.add_all([active, inactive])
+    db_session.commit()
+
+    authenticate_as(provider_user)
+    payload = {"geo_unit_id": str(active.id)}
+    created = client.post("/api/v1/providers/me/service-areas", json=payload)
+    assert created.status_code == 201
+    duplicate = client.post("/api/v1/providers/me/service-areas", json=payload)
+    assert duplicate.status_code == 409
+
+    rejected = client.post("/api/v1/providers/me/service-areas", json={"geo_unit_id": str(inactive.id)})
+    assert rejected.status_code == 404
+
+
 def test_provider_cannot_delete_another_providers_service_area(client, db_session, provider):
     _, owner_profile = provider
     area = models.ProviderServiceArea(
