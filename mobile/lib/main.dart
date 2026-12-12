@@ -489,7 +489,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final Set<String> _handledCallIds = {};
   List<dynamic> get visibleCategories => categories.where((item) => (item as Map)['parent_id']?.toString() == categoryId).toList();
   @override
-  void initState() { super.initState(); _load(); if (widget.signedIn) { _startIncomingCallPolling(); if (widget.role == "provider") _resumeProviderPresence(); } }
+  void initState() { super.initState(); _load(); if (widget.signedIn) { _startIncomingCallPolling(); _resumeProviderPresence(); } }
 
   @override
   void dispose() { _incomingCallTimer?.cancel(); _providerPresenceTimer?.cancel(); super.dispose(); }
