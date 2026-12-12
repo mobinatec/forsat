@@ -157,7 +157,7 @@ def submit_provider_onboarding(
         file_name = documents.get(kind)
         if (
             not isinstance(file_name, str)
-            or not re.fullmatch(r"[a-f0-9]{32}\\.(?:jpg|png|webp)", file_name)
+            or not re.fullmatch(r"[a-f0-9]{32}\.(?:jpg|png|webp)", file_name)
             or not (private_root / file_name).is_file()
         ):
             raise HTTPException(status_code=422, detail="بارگذاری تصویر کارت ملی و عکس چهره برای ثبت درخواست همکاری الزامی است.")
