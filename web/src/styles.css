@@ -107,3 +107,13 @@ body{background:#f7faf8;color:#183d35}
 .quoteOffer>p{margin:0;color:#526b60;line-height:1.9;white-space:pre-wrap}
 .quoteOffer .modalPrimary{justify-self:start;min-width:145px}
 .dangerLink{color:#b54747!important}
+
+
+/* Customer order completion and review */
+.orderReviewBox{display:grid;gap:9px;margin-top:14px;padding:15px;border:1px solid #dcebe1;border-radius:14px;background:#f7fbf8}
+.orderReviewBox>b{color:#176b52}
+.orderReviewBox>label{font-size:13px;color:#536b60}
+.orderReviewBox>select,.orderReviewBox>textarea{width:100%;border:1px solid #d5e2d9;border-radius:10px;padding:10px;background:#fff;font:inherit;color:#183b2d}
+.orderReviewBox>textarea{resize:vertical;line-height:1.8}
+.orderReviewBox>p{margin:0;line-height:1.8;color:#526b60}
+.orderReviewBox>.modalPrimary{justify-self:start}
