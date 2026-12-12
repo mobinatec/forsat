@@ -12,6 +12,7 @@ if [[ ! -f .env.qa ]]; then
   } > .env.qa
   chmod 600 .env.qa
 fi
+docker network inspect autoparts_proxy >/dev/null 2>&1 || docker network create autoparts_proxy >/dev/null
 COMPOSE=(docker compose --env-file .env.qa -f docker-compose.qa.yml)
 
 "${COMPOSE[@]}" up --build -d --wait
