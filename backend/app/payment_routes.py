@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api/v1", tags=["wallet-payments-and-calls"])
 
 
 def sandbox_payments_enabled() -> bool:
-    return settings.payments_sandbox_enabled and settings.environment.lower() in {"development", "test", "staging"}
+    return settings.payments_sandbox_enabled and settings.environment.lower() in {"development", "test", "staging", "qa"}
 
 
 def _require_sandbox_payments() -> None:
