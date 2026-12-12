@@ -130,7 +130,7 @@ fi
 # Stage from the dedicated volume and copy into the edge proxy. This avoids
 # writing through the edge proxy's read-only LetsEncrypt mount.
 docker rm -f "$QA_CERT_COPY_CONTAINER" >/dev/null 2>&1 || true
-docker create --name "$QA_CERT_COPY_CONTAINER" -v "$QA_CERT_VOLUME:/etc/letsencrypt:ro" certbot/certbot:latest sleep 300 >/dev/null
+docker create --name "$QA_CERT_COPY_CONTAINER" --entrypoint sh -v "$QA_CERT_VOLUME:/etc/letsencrypt:ro" certbot/certbot:latest -c "sleep 300" >/dev/null
 cleanup_cert_copy() { docker rm -f "$QA_CERT_COPY_CONTAINER" >/dev/null 2>&1 || true; }
 trap cleanup_cert_copy EXIT
 docker exec "$EDGE_CONTAINER" mkdir -p /etc/nginx/qa-certs
