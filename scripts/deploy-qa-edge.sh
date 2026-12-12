@@ -143,6 +143,7 @@ docker exec "$QA_CERT_COPY_CONTAINER" cat "$CERT_DIR/privkey.pem" > "$CERT_STAGE
 openssl x509 -in "$CERT_STAGE_DIR/fullchain.pem" -noout -checkhost "$DOMAIN" >/dev/null
 test -s "$CERT_STAGE_DIR/privkey.pem"
 docker exec "$EDGE_CONTAINER" mkdir -p /etc/nginx/qa-certs
+docker exec "$EDGE_CONTAINER" rm -f /etc/nginx/qa-certs/fullchain.pem /etc/nginx/qa-certs/privkey.pem
 docker cp "$CERT_STAGE_DIR/fullchain.pem" "$EDGE_CONTAINER:/etc/nginx/qa-certs/fullchain.pem"
 docker cp "$CERT_STAGE_DIR/privkey.pem" "$EDGE_CONTAINER:/etc/nginx/qa-certs/privkey.pem"
 cleanup_cert_copy
