@@ -10,6 +10,7 @@ from app.db import get_db
 from app.models import CatalogService, Profession, Category, GeoUnit, Order, ProviderProfile, ProviderServiceArea, Quote, Service, User
 from app.schemas import OrderCreate, OrderRead, QuoteCreate, QuoteRead
 from app.security import get_current_user
+from app.payment_routes import require_order_paid, settle_order_payment
 
 
 router = APIRouter(prefix="/api/v1", tags=["orders"])
@@ -384,6 +385,7 @@ def start_order(
     if order.status != "accepted":
         raise HTTPException(status_code=409, detail="Only accepted orders can be started.")
     _require_assigned_provider(db, order, current_user)
+    require_order_paid(db, order)
     order.status = "in_progress"
     db.commit()
     db.refresh(order)
@@ -402,6 +404,7 @@ def complete_order(
     if order.status != "in_progress":
         raise HTTPException(status_code=409, detail="Only in-progress orders can be completed.")
     _require_assigned_provider(db, order, current_user)
+    settle_order_payment(db, order)
     order.status = "completed"
     db.commit()
     db.refresh(order)

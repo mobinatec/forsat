@@ -74,6 +74,58 @@ class ForsatApi {
     await saveToken(value);
   }
 
+
+  Future<bool> developmentLoginEnabled() async {
+    final mode = await get('/api/v1/auth/mode');
+    return mode['dev_login_enabled'] == true;
+  }
+
+  Future<void> developmentLogin(String phone) async {
+    final result = await post('/api/v1/auth/dev-login', body: {'phone': phone});
+    final value = result['access_token']?.toString();
+    if (value == null || value.isEmpty) throw ApiException('پاسخ ورود آزمایشی معتبر نیست.');
+    await saveToken(value);
+  }
+
+  Future<Map<String, dynamic>> wallet() async => get('/api/v1/wallet', authenticated: true);
+
+  Future<Map<String, dynamic>> sandboxTopUp({required int amountRial, required String idempotencyKey}) async =>
+      post('/api/v1/wallet/sandbox/topups', authenticated: true, body: {
+        'amount_rial': amountRial, 'idempotency_key': idempotencyKey,
+      });
+
+  Future<Map<String, dynamic>> createSandboxPayment({required String orderId, required String method, required String idempotencyKey}) async =>
+      post('/api/v1/payments/sandbox/intents', authenticated: true, body: {
+        'order_id': orderId, 'payment_method': method, 'idempotency_key': idempotencyKey,
+      });
+
+  Future<Map<String, dynamic>> confirmSandboxPayment(String intentId, {required String outcome}) async =>
+      post('/api/v1/payments/sandbox/intents/$intentId/confirm', authenticated: true, body: {'outcome': outcome});
+
+  Future<Map<String, dynamic>> orderPayment(String orderId) async =>
+      get('/api/v1/orders/$orderId/payment', authenticated: true);
+
+  Future<Map<String, dynamic>> refundSandboxPayment(String intentId) async =>
+      post('/api/v1/payments/sandbox/intents/$intentId/refund', authenticated: true);
+
+  Future<List<dynamic>> incomingCalls() async =>
+      ((await get('/api/v1/calls/incoming', authenticated: true))['items'] as List?) ?? const [];
+
+  Future<Map<String, dynamic>> createCall(String orderId) async =>
+      post('/api/v1/calls', authenticated: true, body: {'order_id': orderId});
+
+  Future<Map<String, dynamic>> respondToCall(String callId, String decision) async =>
+      post('/api/v1/calls/$callId/respond', authenticated: true, body: {'decision': decision});
+
+  Future<Map<String, dynamic>> getCall(String callId) async =>
+      get('/api/v1/calls/$callId', authenticated: true);
+
+  Future<Map<String, dynamic>> sendCallSignal(String callId, {required String kind, required Map<String, dynamic> payload}) async =>
+      post('/api/v1/calls/$callId/signal', authenticated: true, body: {'kind': kind, 'payload': payload});
+
+  Future<Map<String, dynamic>> endCall(String callId) async =>
+      post('/api/v1/calls/$callId/end', authenticated: true);
+
   Future<List<dynamic>> categories() async =>
       ((await get('/api/v1/categories'))['items'] as List?) ?? const [];
 

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'package:geolocator/geolocator.dart';
@@ -6,6 +9,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api.dart';
 import 'provider_service_areas.dart';
 import 'support_screen.dart';
+import 'call_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -106,10 +110,16 @@ class LoginScreen extends StatefulWidget {
 }
 class _LoginScreenState extends State<LoginScreen> {
   final phone = TextEditingController(text: '+98'), code = TextEditingController();
-  bool requested = false, busy = false;
+  bool requested = false, busy = false, devAuthEnabled = false;
   final headline = TextEditingController(text: 'ارائه خدمات تخصصی');
   final bio = TextEditingController();
   String? error;
+  @override
+  void initState() { super.initState(); _loadAuthMode(); }
+  Future<void> _loadAuthMode() async {
+    try { final enabled = await widget.api.developmentLoginEnabled(); if (mounted) setState(() => devAuthEnabled = enabled); }
+    catch (_) { if (mounted) setState(() => devAuthEnabled = false); }
+  }
   @override
   void dispose() { phone.dispose(); code.dispose(); headline.dispose(); bio.dispose(); super.dispose(); }
 
@@ -157,7 +167,13 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 18),
           FilledButton(
             onPressed: busy ? null : () => _run(() async {
-              if (!requested) {
+              if (devAuthEnabled) {
+                await widget.api.developmentLogin(phone.text.trim());
+                if (widget.role == 'provider') {
+                  await widget.api.createProviderProfile(headline: headline.text.trim(), bio: bio.text.trim());
+                }
+                if (mounted) Navigator.pop(context, true);
+              } else if (!requested) {
                 await widget.api.requestOtp(phone.text.trim());
                 if (mounted) setState(() => requested = true);
               } else {
@@ -170,8 +186,9 @@ class _LoginScreenState extends State<LoginScreen> {
             }),
             child: Padding(padding: const EdgeInsets.all(14),
               child: busy ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : Text(requested ? 'تأیید و ورود' : 'دریافت کد ورود')),
+                : Text(devAuthEnabled ? 'ورود آزمایشی بدون کد' : requested ? 'تأیید و ورود' : 'دریافت کد ورود')),
           ),
+          if (devAuthEnabled) const Padding(padding: EdgeInsets.only(top: 10), child: Text('محیط توسعه: بدون ارسال پیامک و بدون هزینه', style: TextStyle(color: Colors.teal, fontSize: 12))),
           if (requested) TextButton(
             onPressed: busy ? null : () => setState(() { requested = false; code.clear(); }),
             child: const Text('اصلاح شماره موبایل')),
@@ -465,14 +482,99 @@ class _HomeScreenState extends State<HomeScreen> {
   List<dynamic> nearbyServices = [];
   bool locating = false;
   int funPoints = 120;
+  Future<Map<String, dynamic>>? walletFuture;
+  Timer? _incomingCallTimer;
+  bool _incomingDialogOpen = false;
+  final Set<String> _handledCallIds = {};
   List<dynamic> get visibleCategories => categories.where((item) => (item as Map)['parent_id']?.toString() == categoryId).toList();
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() { super.initState(); _load(); if (widget.signedIn) _startIncomingCallPolling(); }
+
+  @override
+  void dispose() { _incomingCallTimer?.cancel(); super.dispose(); }
+
+  void _startIncomingCallPolling() {
+    _incomingCallTimer?.cancel();
+    _incomingCallTimer = Timer.periodic(const Duration(seconds: 3), (_) => _checkIncomingCalls());
+    _checkIncomingCalls();
+  }
+
+  Future<void> _checkIncomingCalls() async {
+    if (!mounted || !widget.signedIn || _incomingDialogOpen) return;
+    try {
+      final calls = await widget.api.incomingCalls();
+      for (final raw in calls) {
+        final call = Map<String, dynamic>.from(raw as Map);
+        final id = call['id']?.toString() ?? '';
+        if (id.isNotEmpty && !_handledCallIds.contains(id)) {
+          _handledCallIds.add(id);
+          await _showIncomingCall(call);
+          break;
+        }
+      }
+    } catch (_) { /* Incoming call polling is best-effort while the app is open. */ }
+  }
+
+  Future<void> _showIncomingCall(Map<String, dynamic> call) async {
+    _incomingDialogOpen = true;
+    Timer? ringtone;
+    ringtone = Timer.periodic(const Duration(milliseconds: 1100), (_) {
+      SystemSound.play(SystemSoundType.alert);
+    });
+    String? decision;
+    try {
+      decision = await showDialog<String>(context: context, barrierDismissible: false, builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+          icon: const CircleAvatar(radius: 34, child: Icon(Icons.call, size: 32)),
+          title: const Text('تماس ورودی فرصت', textAlign: TextAlign.center),
+          content: const Text('یکی از طرفین سفارش برای هماهنگی خدمت با شما تماس می‌گیرد.', textAlign: TextAlign.center),
+          actionsAlignment: MainAxisAlignment.spaceEvenly,
+          actions: [
+            FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () => Navigator.pop(context, 'reject'), icon: const Icon(Icons.call_end), label: const Text('رد تماس')),
+            FilledButton.icon(onPressed: () => Navigator.pop(context, 'accept'),
+              icon: const Icon(Icons.call), label: const Text('پاسخ')),
+          ],
+        ),
+      ));
+    } finally {
+      ringtone.cancel();
+      _incomingDialogOpen = false;
+    }
+    if (decision == null || !mounted) return;
+    try {
+      await widget.api.respondToCall(call['id'].toString(), decision);
+      if (decision == 'accept' && mounted) {
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => ForsatCallScreen(
+          api: widget.api, callId: call['id'].toString(), isCaller: false,
+        )));
+      }
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _startOrderCall(Map<String, dynamic> order) async {
+    try {
+      final call = await widget.api.createCall(order['id'].toString());
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => ForsatCallScreen(
+        api: widget.api, callId: call['id'].toString(), isCaller: true,
+      )));
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
 
   @override
   void didUpdateWidget(covariant HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.signedIn != widget.signedIn) _load();
+    if (oldWidget.signedIn != widget.signedIn) {
+      _load();
+      if (widget.signedIn) { _startIncomingCallPolling(); } else { _incomingCallTimer?.cancel(); }
+    }
   }
 
   Future<void> _load() async {
@@ -740,7 +842,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [_catalog(), _orders(), _profile()];
+    final pages = [_catalog(), _orders(), _wallet(), _profile()];
     return Scaffold(
       appBar: AppBar(title: const Text('فرصت', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [if (!widget.signedIn) TextButton(onPressed: widget.onSignUp, child: const Text('ثبت‌نام')), IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
@@ -756,6 +858,7 @@ class _HomeScreenState extends State<HomeScreen> {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.search), label: 'خدمات'),
           NavigationDestination(icon: Icon(Icons.assignment_outlined), label: 'درخواست‌های من'),
+          NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), label: 'کیف پول'),
           NavigationDestination(icon: Icon(Icons.person_outline), label: 'حساب من'),
         ]),
     );
@@ -1088,6 +1191,140 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+
+
+  Future<void> _refundOrder(Map<String, dynamic> order) async {
+    final confirmed = await showDialog<bool>(context: context, builder: (context) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: AlertDialog(
+        title: const Text('بازپرداخت آزمایشی'),
+        content: const Text('اگر خدمت هنوز شروع نشده باشد، وجه آزمایشی به کیف پول مشتری برمی‌گردد و سفارش لغو می‌شود. ادامه می‌دهی؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('انصراف')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('تأیید بازپرداخت')),
+        ],
+      ),
+    ));
+    if (confirmed != true) return;
+    try {
+      final payment = await widget.api.orderPayment(order['id'].toString());
+      final result = await widget.api.refundSandboxPayment(payment['id'].toString());
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        result['status'] == 'refunded' ? 'بازپرداخت آزمایشی انجام شد و سفارش لغو شد.' : 'وضعیت بازپرداخت: '+result['status'].toString(),
+      )));
+      await _load();
+      setState(() { walletFuture = widget.api.wallet(); });
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _payOrder(Map<String, dynamic> order) async {
+    final choice = await showModalBottomSheet<String>(context: context, builder: (context) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: SafeArea(child: Padding(padding: const EdgeInsets.all(18), child: Column(
+        mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('درگاه پرداخت آزمایشی', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          const Text('هیچ پول واقعی جابه‌جا نمی‌شود. نتیجهٔ تراکنش را برای آزمون انتخاب کن.'),
+          const SizedBox(height: 12),
+          FilledButton.icon(onPressed: () => Navigator.pop(context, 'card_success'), icon: const Icon(Icons.credit_card), label: const Text('پرداخت کارت آزمایشی · موفق')),
+          OutlinedButton.icon(onPressed: () => Navigator.pop(context, 'card_failure'), icon: const Icon(Icons.error_outline), label: const Text('شبیه‌سازی پرداخت ناموفق')),
+          OutlinedButton.icon(onPressed: () => Navigator.pop(context, 'wallet_success'), icon: const Icon(Icons.account_balance_wallet), label: const Text('پرداخت از کیف پول')),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')),
+        ],
+      ))),
+    ));
+    if (choice == null) return;
+    try {
+      final method = choice.startsWith('wallet') ? 'wallet' : 'sandbox_card';
+      final intent = await widget.api.createSandboxPayment(
+        orderId: order['id'].toString(), method: method,
+        idempotencyKey: 'checkout-'+DateTime.now().microsecondsSinceEpoch.toString(),
+      );
+      final result = await widget.api.confirmSandboxPayment(
+        intent['id'].toString(), outcome: choice.endsWith('failure') ? 'failure' : 'success',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        result['status'] == 'succeeded' ? 'پرداخت آزمایشی موفق بود؛ وجه در حساب امانی قرار گرفت.' :
+        result['status'] == 'failed' ? 'تراکنش ناموفق آزمایشی ثبت شد.' : 'وضعیت پرداخت: '+result['status'].toString(),
+      )));
+      await _load();
+      setState(() { walletFuture = widget.api.wallet(); });
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _topUpSandboxWallet() async {
+    final amount = TextEditingController(text: '100000');
+    final toman = await showDialog<int>(context: context, builder: (context) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: AlertDialog(
+        title: const Text('شارژ آزمایشی کیف پول'),
+        content: TextField(controller: amount, keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'مبلغ به تومان')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')),
+          FilledButton(onPressed: () { final value = int.tryParse(amount.text.trim()); if (value != null && value >= 1000) Navigator.pop(context, value); },
+            child: const Text('شارژ آزمایشی')),
+        ],
+      ),
+    ));
+    amount.dispose();
+    if (toman == null) return;
+    try {
+      await widget.api.sandboxTopUp(amountRial: toman * 10,
+        idempotencyKey: 'mobile-topup-'+DateTime.now().microsecondsSinceEpoch.toString());
+      if (mounted) setState(() { walletFuture = widget.api.wallet(); });
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  String _toman(dynamic value) => '${((value as num?)?.toInt() ?? 0) ~/ 10} تومان';
+
+  Widget _wallet() {
+    if (!widget.signedIn) return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const Icon(Icons.lock_outline, size: 40), const SizedBox(height: 10),
+      const Text('برای مشاهده کیف پول وارد حساب شو.'),
+      const SizedBox(height: 10), FilledButton(onPressed: widget.onRequireAuth, child: const Text('ورود')),
+    ]));
+    walletFuture ??= widget.api.wallet();
+    return FutureBuilder<Map<String, dynamic>>(future: walletFuture, builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+      if (snapshot.hasError) return Center(child: TextButton(onPressed: () => setState(() { walletFuture = widget.api.wallet(); }), child: const Text('دریافت کیف پول ناموفق بود؛ تلاش دوباره')));
+      final data = snapshot.data ?? {};
+      final transactions = (data['transactions'] as List? ?? []).cast<Map>();
+      return RefreshIndicator(onRefresh: () async { setState(() { walletFuture = widget.api.wallet(); }); },
+        child: ListView(padding: const EdgeInsets.all(18), children: [
+          Card(child: Padding(padding: const EdgeInsets.all(22), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('موجودی قابل استفاده', style: TextStyle(color: Colors.black54)),
+            const SizedBox(height: 8),
+            Text(_toman(data['available_balance_rial']),
+              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF087F72))),
+            const SizedBox(height: 6),
+            Text('مبلغ امانی: '+_toman(data['held_balance_rial'])),
+            const SizedBox(height: 14),
+            FilledButton.icon(onPressed: _topUpSandboxWallet, icon: const Icon(Icons.add_card), label: const Text('شارژ آزمایشی کیف پول')),
+            const Text('محیط آزمایشی؛ این موجودی ارزش نقدی ندارد و قابل برداشت نیست.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+          ]))),
+          const SizedBox(height: 16),
+          const Text('تراکنش‌ها', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          if (transactions.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('هنوز تراکنشی ثبت نشده است.'))),
+          ...transactions.map((tx) => Card(margin: const EdgeInsets.only(bottom: 8), child: ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.receipt_long_outlined)),
+            title: Text(tx['description']?.toString() ?? 'تراکنش کیف پول'),
+            subtitle: Text(tx['type']?.toString() ?? ''),
+            trailing: Text(_toman(tx['amount_rial'])),
+          ))),
+        ]));
+    });
+  }
+
   Widget _orders() => !widget.signedIn ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.lock_outline, size: 42), const SizedBox(height: 12), const Text('برای مشاهده درخواست‌ها وارد حساب شو.'), const SizedBox(height: 12), FilledButton(onPressed: widget.onRequireAuth, child: const Text('ورود به حساب'))])) : RefreshIndicator(onRefresh: _load,
     child: orders.isEmpty
       ? ListView(children: const [SizedBox(height: 140), Center(child: Text('هنوز درخواستی ثبت نکرده‌ای.'))])
@@ -1108,6 +1345,33 @@ class _HomeScreenState extends State<HomeScreen> {
                     onPressed: () => _viewOrderQuotes(order),
                     icon: const Icon(Icons.compare_arrows),
                     label: const Text('مقایسه پیشنهادها و انتخاب متخصص'),
+                  ),
+                )),
+              if (order['status'] == 'accepted' && order['agreed_price_rial'] != null)
+                Align(alignment: Alignment.centerRight, child: Padding(
+                  padding: const EdgeInsets.only(right: 16, bottom: 8),
+                  child: FilledButton.icon(
+                    onPressed: () => _payOrder(order),
+                    icon: const Icon(Icons.lock_outline),
+                    label: Text('پرداخت آزمایشی · '+(((order['agreed_price_rial'] as num).toInt() / 10).round()).toString()+' تومان'),
+                  ),
+                )),
+              if (order['status'] == 'accepted')
+                Align(alignment: Alignment.centerRight, child: Padding(
+                  padding: const EdgeInsets.only(right: 16, bottom: 8),
+                  child: TextButton.icon(
+                    onPressed: () => _refundOrder(order),
+                    icon: const Icon(Icons.assignment_return_outlined),
+                    label: const Text('بازپرداخت آزمایشی و لغو سفارش'),
+                  ),
+                )),
+              if (order['status'] == 'accepted' || order['status'] == 'in_progress')
+                Align(alignment: Alignment.centerRight, child: Padding(
+                  padding: const EdgeInsets.only(right: 16, bottom: 8),
+                  child: OutlinedButton.icon(
+                    onPressed: () => _startOrderCall(order),
+                    icon: const Icon(Icons.call_outlined),
+                    label: const Text('تماس صوتی با متخصص'),
                   ),
                 )),
               if (order['status'] == 'completed')
