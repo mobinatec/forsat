@@ -120,6 +120,8 @@ def upgrade() -> None:
     wallet_checks = {c["name"]: c.get("sqltext", "") for c in sa.inspect(conn).get_check_constraints("wallet_transactions")}
     if "ck_wallet_transaction_type" in wallet_checks and "provider_penalty" not in wallet_checks["ck_wallet_transaction_type"]:
         op.drop_constraint("ck_wallet_transaction_type", "wallet_transactions", type_="check")
+        wallet_checks.pop("ck_wallet_transaction_type", None)
+    if "ck_wallet_transaction_type" not in wallet_checks:
         op.create_check_constraint("ck_wallet_transaction_type", "wallet_transactions",
             "transaction_type IN ('sandbox_topup','order_hold','order_release','provider_payout','order_refund','provider_penalty','provider_reward')")
 
