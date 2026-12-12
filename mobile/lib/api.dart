@@ -156,6 +156,27 @@ class ForsatApi {
     if (response.statusCode != 204) _decode(response);
   }
 
+  Future<List<dynamic>> mySupportCases() async =>
+      ((await get('/api/v1/support/cases', authenticated: true))['items'] as List?) ?? const [];
+
+  Future<Map<String, dynamic>> getSupportCase(String caseId) async =>
+      get('/api/v1/support/cases/$caseId', authenticated: true);
+
+  Future<Map<String, dynamic>> createSupportCase({
+    required String subject,
+    required String message,
+    String category = 'general',
+    String? orderId,
+  }) async => post('/api/v1/support/cases', authenticated: true, body: {
+    'subject': subject,
+    'message': message,
+    'category': category,
+    if (orderId != null && orderId.isNotEmpty) 'order_id': orderId,
+  });
+
+  Future<Map<String, dynamic>> replySupportCase(String caseId, String message) async =>
+      post('/api/v1/support/cases/$caseId/messages', authenticated: true, body: {'body': message});
+
   Future<Map<String, dynamic>> publicProviderProfile(String providerId) async =>
       get('/api/v1/providers/$providerId/public');
 
