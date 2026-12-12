@@ -91,7 +91,12 @@ jobs:
           fi
           # Rotate the bootstrap password once before handing out admin access.
           # Never echo QA credentials into public workflow logs.
-          if ! grep -q '^QA_ADMIN_PASSWORD_ROTATED=1
+          if ! grep -q '^QA_ADMIN_PASSWORD_ROTATED=1$' .env.qa; then
+            new_admin_password="$(openssl rand -hex 32)"
+            sed -i "s/^QA_ADMIN_BOOTSTRAP_PASSWORD=.*/QA_ADMIN_BOOTSTRAP_PASSWORD=$new_admin_password/" .env.qa
+            printf 'QA_ADMIN_PASSWORD_ROTATED=1\n' >> .env.qa
+            chmod 600 .env.qa
+          fi
           docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml config --quiet
           if ! docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml up --build -d --wait; then
             docker compose --env-file .env.qa -p forsat-qa -f docker-compose.qa.yml ps || true
