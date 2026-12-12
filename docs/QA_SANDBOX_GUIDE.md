@@ -60,7 +60,9 @@ Demo providers/services are explicitly marked «نمونه». Do not seed fake c
 
 ## Build and connect the mobile app
 
-For public two-device testing, deploy this stack to `https://test.forsat.mobinatec.ir`. After the QA deployment succeeds, the **Forsat QA Android APK** workflow automatically builds an APK with `API_BASE_URL=https://test.forsat.mobinatec.ir` and stores it as the `Forsat-QA-Android-APK` artifact. The workflow rejects the production hostname and non-HTTPS URLs. Do not point a QA APK at production.\n\nFor a phone on the same computer/network, build with an API address reachable from that phone (not localhost on the phone):
+For public two-device testing, deploy this stack to `https://test.forsat.mobinatec.ir`. After the QA deployment succeeds, the **Forsat QA Android APK** workflow automatically builds an APK with `API_BASE_URL=https://test.forsat.mobinatec.ir` and stores it as the `Forsat-QA-Android-APK` artifact. The workflow rejects the production hostname and non-HTTPS URLs. Do not point a QA APK at production.
+
+For a phone on the same computer/network, build with an API address reachable from that phone (not localhost on the phone):
 
 ```bash
 flutter build apk --release --dart-define=API_BASE_URL=http://YOUR_COMPUTER_LAN_IP:58100
