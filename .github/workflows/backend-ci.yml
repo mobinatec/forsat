@@ -74,3 +74,5 @@ jobs:
           docker compose -f docker-compose.production.yml config --quiet
           export QA_POSTGRES_PASSWORD=ci-only-qa-postgres-password QA_JWT_SECRET_KEY=ci-only-qa-jwt-secret QA_OTP_PEPPER=ci-only-qa-otp-pepper QA_ADMIN_BOOTSTRAP_PASSWORD=ci-only-qa-admin-password-123
           docker compose -f docker-compose.qa.yml config --quiet
+          bash -n scripts/deploy-qa-edge.sh
+          python -m py_compile backend/scripts/rotate_qa_admin.py
