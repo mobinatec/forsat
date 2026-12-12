@@ -672,7 +672,7 @@ def test_selected_specialist_order_is_private_to_that_provider(client, db_sessio
 
     authenticate_as(other_user)
     assert client.post(f"/api/v1/orders/{created.json()['id']}/accept").status_code == 403
-    assert client.get("/api/v1/provider/orders/incoming").json() == []
+    assert client.get("/api/v1/provider/orders/incoming").status_code == 403
 
     authenticate_as(provider_user)
     assert any(x["id"] == created.json()["id"] for x in client.get("/api/v1/provider/orders/incoming").json())
@@ -708,7 +708,12 @@ def test_parent_category_browsing_includes_services_from_subcategories(client, d
 def test_marketplace_order_stays_open_for_multiple_provider_quotes(client, db_session, customer, provider, category):
     first_user, first_profile = provider
     second_user = make_user(db_session, "+989120000088")
-    second_profile = models.ProviderProfile(user_id=second_user.id)
+    second_profile = models.ProviderProfile(
+        user_id=second_user.id,
+        is_verified=True,
+        verification_status="approved",
+        is_accepting_orders=True,
+    )
     db_session.add_all([
         second_profile,
         models.Service(provider_id=first_profile.id, category_id=category.id, title="خدمت اول"),
