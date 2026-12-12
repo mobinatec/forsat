@@ -191,7 +191,7 @@ def create_sandbox_payment_intent(payload: PaymentIntentCreate, db: Session = De
         )) or 0
         customer_reserved = db.scalar(select(func.count(PaymentIntent.id)).where(
             PaymentIntent.promotion_id == promotion.id, PaymentIntent.user_id == current_user.id,
-            PaymentIntent.status.in_(["requires_confirmation", "succeeded", "settled"]),
+            PaymentIntent.status == "requires_confirmation", PaymentIntent.created_at >= now - timedelta(minutes=15),
         )) or 0
         if (promotion.max_uses is not None and uses + reserved >= promotion.max_uses) or customer_uses + customer_reserved >= promotion.per_customer_limit:
             raise HTTPException(status_code=409, detail="سقف استفاده از این کد تخفیف تکمیل شده است.")
