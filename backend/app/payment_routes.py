@@ -160,14 +160,14 @@ def create_sandbox_payment_intent(payload: PaymentIntentCreate, db: Session = De
         return {**_intent_json(existing), "replayed": True}
     completed_or_active = db.scalar(select(PaymentIntent).where(
         PaymentIntent.order_id == order.id,
-        PaymentIntent.status == "requires_confirmation", PaymentIntent.created_at >= now - timedelta(minutes=15), PaymentIntent.created_at >= now - timedelta(minutes=15),
+        PaymentIntent.status.in_(["requires_confirmation", "succeeded", "settled"]),
     ))
     if completed_or_active is not None:
         raise HTTPException(status_code=409, detail="برای این سفارش یک تراکنش فعال یا موفق وجود دارد.")
     promotion = None
     discount = 0
+    now = datetime.now(timezone.utc)
     if payload.coupon_code:
-        now = datetime.now(timezone.utc)
         promotion = db.scalar(select(PromotionCode).where(
             PromotionCode.code == payload.coupon_code.strip().upper()
         ).with_for_update())
