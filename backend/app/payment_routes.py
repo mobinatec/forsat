@@ -160,7 +160,7 @@ def create_sandbox_payment_intent(payload: PaymentIntentCreate, db: Session = De
         return {**_intent_json(existing), "replayed": True}
     completed_or_active = db.scalar(select(PaymentIntent).where(
         PaymentIntent.order_id == order.id,
-        PaymentIntent.status.in_(["requires_confirmation", "succeeded", "settled"]),
+        PaymentIntent.status == "requires_confirmation",
     ))
     if completed_or_active is not None:
         raise HTTPException(status_code=409, detail="برای این سفارش یک تراکنش فعال یا موفق وجود دارد.")
