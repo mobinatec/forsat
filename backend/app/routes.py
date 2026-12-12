@@ -164,13 +164,13 @@ def list_incoming_provider_orders(db: Session = Depends(get_db), current_user: U
     immediate_distances = {}
     now = datetime.now(timezone.utc)
     filtered_orders = []
+    live = db.get(ProviderLiveLocation, provider.id)
+    expiry = live.expires_at if live is not None else None
+    if expiry is not None and expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
     for order in orders:
         if order.request_mode == "immediate":
-            live = db.get(ProviderLiveLocation, provider.id)
-            expiry = live.expires_at if live is not None else None
-            if expiry is not None and expiry.tzinfo is None:
-                expiry = expiry.replace(tzinfo=timezone.utc)
-            if live is None or not live.consented or expiry <= now or order.location_latitude is None or order.location_longitude is None:
+            if live is None or not live.consented or expiry is None or expiry <= now or order.location_latitude is None or order.location_longitude is None:
                 continue
             lat1, lon1, lat2, lon2 = map(radians, (live.latitude, live.longitude, order.location_latitude, order.location_longitude))
             dlat, dlon = lat2 - lat1, lon2 - lon1
