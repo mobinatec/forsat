@@ -241,7 +241,7 @@ def decide_violation(violation_id: UUID, payload: ViolationDecision, db: Session
             ProviderViolation.status == "confirmed",
         )) or 0
         # Include the current case, which is not yet committed as confirmed.
-        count = confirmed + 1
+        count = confirmed
         if item.severity >= 4 or count >= 5:
             provider.is_terminated = True
             provider.is_suspended = True
