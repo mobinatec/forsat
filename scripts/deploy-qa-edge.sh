@@ -103,11 +103,15 @@ if find_qa_certificate 604800; then
   echo "Reusing valid QA TLS certificate from $CERT_DIR."
 else
   certbot_status=0
+  # Use a dedicated lineage name. The default Certbot lineage on this host may
+  # belong to another vhost or contain a different SAN set; in that case Certbot
+  # reports "not yet due" for the unrelated lineage and no QA certificate exists.
+  QA_CERT_NAME="forsat-qa-test-forsat-mobinatec-ir"
   docker run --rm --network autoparts_proxy \
     -v forsat_qa_certbot_webroot:/var/www/certbot \
     -v /etc/letsencrypt:/etc/letsencrypt \
     certbot/certbot:latest certonly --webroot -w /var/www/certbot \
-    -d "$DOMAIN" --agree-tos --non-interactive \
+    --cert-name "$QA_CERT_NAME" -d "$DOMAIN" --agree-tos --non-interactive \
     --register-unsafely-without-email --keep-until-expiring --no-directory-hooks || certbot_status=$?
   if (( certbot_status != 0 )) && ! find_qa_certificate 86400; then
     echo "Certbot failed with exit code $certbot_status and no usable QA certificate exists." >&2
