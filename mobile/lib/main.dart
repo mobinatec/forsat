@@ -484,6 +484,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int funPoints = 120;
   Future<Map<String, dynamic>>? walletFuture;
   Timer? _incomingCallTimer;
+  Timer? _providerPresenceTimer;
   bool _incomingDialogOpen = false;
   final Set<String> _handledCallIds = {};
   List<dynamic> get visibleCategories => categories.where((item) => (item as Map)['parent_id']?.toString() == categoryId).toList();
@@ -491,7 +492,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() { super.initState(); _load(); if (widget.signedIn) _startIncomingCallPolling(); }
 
   @override
-  void dispose() { _incomingCallTimer?.cancel(); super.dispose(); }
+  void dispose() { _incomingCallTimer?.cancel(); _providerPresenceTimer?.cancel(); super.dispose(); }
 
   void _startIncomingCallPolling() {
     _incomingCallTimer?.cancel();
@@ -1531,16 +1532,47 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _refreshProviderPresence() async {
+    if (!mounted || !widget.signedIn) return;
+    try {
+      final position = await Geolocator.getCurrentPosition();
+      await widget.api.updateProviderLiveLocation(latitude: position.latitude,
+        longitude: position.longitude, accuracyMeters: position.accuracy);
+    } catch (_) {
+      // The server expires presence automatically if a fresh, consented location cannot be sent.
+    }
+  }
+
   Future<void> _toggleProviderAvailability() async {
     try {
       final profile = await widget.api.providerProfile();
       final next = profile['is_accepting_orders'] != true;
-      await widget.api.setProviderAvailability(next);
+      if (next) {
+        if (!await Geolocator.isLocationServiceEnabled()) throw ApiException('برای نمایش در فهرست متخصصان نزدیک، مکان‌یابی گوشی را روشن کن.');
+        var permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+          throw ApiException('برای دریافت درخواست‌های نزدیک، اجازه اشتراک موقعیت مکانی لازم است. هر زمان بخواهی می‌توانی آفلاین شوی.');
+        }
+        final position = await Geolocator.getCurrentPosition();
+        await widget.api.setProviderAvailability(true);
+        await widget.api.updateProviderLiveLocation(latitude: position.latitude,
+          longitude: position.longitude, accuracyMeters: position.accuracy);
+        _providerPresenceTimer?.cancel();
+        _providerPresenceTimer = Timer.periodic(const Duration(minutes: 1), (_) => _refreshProviderPresence());
+      } else {
+        _providerPresenceTimer?.cancel();
+        _providerPresenceTimer = null;
+        await widget.api.setProviderAvailability(false);
+        await widget.api.stopProviderLiveLocation();
+      }
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(next ? 'وضعیت شما آنلاین شد؛ سفارش‌های جدید را دریافت می‌کنید.' : 'وضعیت شما آفلاین شد؛ سفارش جدید برایتان ارسال نمی‌شود.'),
+        content: Text(next ? 'آنلاین شدید؛ موقعیت شما با رضایتتان هر یک دقیقه تازه می‌شود و فقط برای یافتن درخواست نزدیک استفاده می‌شود.' : 'آفلاین شدید؛ ارسال موقعیت و درخواست جدید متوقف شد.'),
       ));
     } on ApiException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.statusCode == 404 ? 'ابتدا پروفایل متخصص خود را ایجاد کن.' : e.message)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تغییر وضعیت آنلاین انجام نشد؛ دسترسی مکان و اینترنت را بررسی کنید.')));
     }
   }
 
