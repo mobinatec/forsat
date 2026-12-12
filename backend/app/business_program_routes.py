@@ -127,7 +127,13 @@ def validate_promotion(code: str = Query(min_length=3, max_length=40),
                        db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     now = datetime.now(timezone.utc)
     item = db.scalar(select(PromotionCode).where(PromotionCode.code == code.strip().upper()))
-    if item is None or not item.is_active or (item.customer_id is not None and item.customer_id != user.id) or (item.starts_at and item.starts_at > now) or (item.ends_at and item.ends_at < now):
+    starts = item.starts_at if item is not None else None
+    ends = item.ends_at if item is not None else None
+    if starts is not None and starts.tzinfo is None:
+        starts = starts.replace(tzinfo=timezone.utc)
+    if ends is not None and ends.tzinfo is None:
+        ends = ends.replace(tzinfo=timezone.utc)
+    if item is None or not item.is_active or (item.customer_id is not None and item.customer_id != user.id) or (starts and starts > now) or (ends and ends < now):
         raise HTTPException(status_code=422, detail="کد تخفیف معتبر یا فعال نیست.")
     if order_amount_rial < item.min_order_rial:
         raise HTTPException(status_code=422, detail="حداقل مبلغ سفارش برای این کد رعایت نشده است.")
