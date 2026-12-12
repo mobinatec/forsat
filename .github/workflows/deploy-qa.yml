@@ -70,6 +70,7 @@ jobs:
           ssh -i "$HOME/.ssh/forsat_deploy" -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" 'bash -se' <<'REMOTE'
           set -euo pipefail
           cd /opt/forsat
+          host=test.forsat.mobinatec.ir
 
           # The edge proxy already uses this network; only the QA web container joins it.
           docker network inspect autoparts_proxy >/dev/null
@@ -141,6 +142,16 @@ jobs:
           fi
           docker exec codesazan-edge-1 nginx -t
           docker exec codesazan-edge-1 nginx -s reload
+          echo "=== Active QA HTTP vhost ==="
+          docker exec codesazan-edge-1 nginx -T 2>&1 | grep -n -A18 -B2 'server_name test.forsat.mobinatec.ir' || true
+          docker exec codesazan-edge-1 sh -lc 'mkdir -p /var/www/certbot/.well-known/acme-challenge && printf qa-probe > /var/www/certbot/.well-known/acme-challenge/qa-probe'
+          challenge_body="$(curl --noproxy '*' --resolve "$host:80:127.0.0.1" --fail --silent --show-error --max-time 15 "http://$host/.well-known/acme-challenge/qa-probe")"
+          if [ "$challenge_body" != "qa-probe" ]; then
+            echo "QA HTTP-01 local route did not return the challenge file."
+            printf 'Received body: %s\n' "$challenge_body"
+            exit 1
+          fi
+          echo "QA HTTP-01 local webroot probe passed."
 
           # Use an existing certificate if it already covers the QA hostname.
           cert=/etc/letsencrypt/live/test.forsat.mobinatec.ir
@@ -192,15 +203,15 @@ jobs:
             getent ahostsv4 test.forsat.mobinatec.ir || true
             getent ahostsv6 test.forsat.mobinatec.ir || true
             echo 'QA certificate SAN:'
-            docker exec codesazan-edge-1 sh -lc "openssl x509 -in '$cert/fullchain.pem' -noout -subject -issuer -ext subjectAltName"
+            docker exec codesazan-edge-1 cat "$cert/fullchain.pem" | openssl x509 -noout -subject -issuer -ext subjectAltName
             echo 'Active edge QA TLS vhost:'
             docker exec codesazan-edge-1 nginx -T 2>&1 | grep -n -A18 -B2 'server_name test.forsat.mobinatec.ir' || true
-            curl --fail --silent --show-error --max-time 20 https://test.forsat.mobinatec.ir/ >/dev/null
-            curl --fail --silent --show-error --max-time 20 https://test.forsat.mobinatec.ir/admin/ >/dev/null
-            curl --fail --silent --show-error --max-time 20 https://test.forsat.mobinatec.ir/api/v1/auth/mode >/dev/null
+            curl --noproxy '*' --fail --silent --show-error --max-time 20 https://test.forsat.mobinatec.ir/ >/dev/null
+            curl --noproxy '*' --fail --silent --show-error --max-time 20 https://test.forsat.mobinatec.ir/admin/ >/dev/null
+            curl --noproxy '*' --fail --silent --show-error --max-time 20 https://test.forsat.mobinatec.ir/api/v1/auth/mode >/dev/null
             echo "QA HTTPS website, admin SPA, and API route are responding."
           else
-            curl --fail --silent --show-error --max-time 20 http://test.forsat.mobinatec.ir/ >/dev/null
+            curl --noproxy '*' --fail --silent --show-error --max-time 20 http://test.forsat.mobinatec.ir/ >/dev/null
             echo "QA website is responding over HTTP; HTTPS certificate issuance still needs attention."
             exit 1
           fi
@@ -225,7 +236,7 @@ jobs:
           docker exec codesazan-edge-1 sh -lc 'ls -la /etc/letsencrypt/live 2>&1 || true; ls -la /var/www/certbot 2>&1 || true'
           echo "=== QA HTTP ACME location ==="
           docker exec codesazan-edge-1 sh -lc 'mkdir -p /var/www/certbot/.well-known/acme-challenge && printf qa-probe > /var/www/certbot/.well-known/acme-challenge/qa-probe'
-          curl --fail --silent --show-error --max-time 15 --resolve "$host:80:127.0.0.1" "http://$host/.well-known/acme-challenge/qa-probe"
+          curl --noproxy '*' --fail --silent --show-error --max-time 15 --resolve "$host:80:127.0.0.1" "http://$host/.well-known/acme-challenge/qa-probe"
           echo
           REMOTE
 
@@ -243,7 +254,7 @@ jobs:
           echo "=== Loaded Nginx QA TLS block ==="
           docker exec codesazan-edge-1 nginx -T 2>&1 | grep -n -A20 -B3 'ssl_certificate /etc/letsencrypt/live/test.forsat.mobinatec.ir/fullchain.pem' || true
           echo "=== Local SNI probe ==="
-          curl --resolve "$host:443:127.0.0.1" --fail --silent --show-error --max-time 20 "https://$host/" >/dev/null
+          curl --noproxy '*' --resolve "$host:443:127.0.0.1" --fail --silent --show-error --max-time 20 "https://$host/" >/dev/null
           echo "Origin SNI and QA certificate are valid."
           REMOTE
 
