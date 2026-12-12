@@ -148,16 +148,13 @@ docker cp "$CERT_STAGE_DIR/fullchain.pem" "$EDGE_CONTAINER:/etc/nginx/qa-certs/f
 docker cp "$CERT_STAGE_DIR/privkey.pem" "$EDGE_CONTAINER:/etc/nginx/qa-certs/privkey.pem"
 echo "Host-staged QA certificate:"
 openssl x509 -in "$CERT_STAGE_DIR/fullchain.pem" -noout -subject -issuer -dates -fingerprint -sha256
-echo "Edge-staged QA certificate:"
-docker exec "$EDGE_CONTAINER" openssl x509 -in /etc/nginx/qa-certs/fullchain.pem -noout -subject -issuer -dates -fingerprint -sha256 || true
-if ! docker exec "$EDGE_CONTAINER" openssl x509 -in /etc/nginx/qa-certs/fullchain.pem -noout -checkhost "$DOMAIN" >/dev/null 2>&1; then
-  echo "The QA certificate copied into the edge proxy does not cover $DOMAIN." >&2
+host_cert_sha256="$(sha256sum "$CERT_STAGE_DIR/fullchain.pem" | awk '{print $1}')"
+edge_cert_sha256="$(docker exec "$EDGE_CONTAINER" cat /etc/nginx/qa-certs/fullchain.pem | sha256sum | awk '{print $1}')"
+if [[ -z "$edge_cert_sha256" || "$host_cert_sha256" != "$edge_cert_sha256" ]]; then
+  echo "The QA certificate bytes copied into the edge proxy do not match the validated host certificate." >&2
   exit 1
 fi
-if ! docker exec "$EDGE_CONTAINER" openssl x509 -in /etc/nginx/qa-certs/fullchain.pem -noout -checkend 86400 >/dev/null 2>&1; then
-  echo "The QA certificate copied into the edge proxy expires too soon." >&2
-  exit 1
-fi
+docker exec "$EDGE_CONTAINER" test -s /etc/nginx/qa-certs/privkey.pem
 cleanup_cert_copy
 trap - EXIT
 
