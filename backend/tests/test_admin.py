@@ -282,3 +282,59 @@ def test_qa_admin_can_approve_without_identity_images_and_filter_by_taxonomy(tmp
         db.close()
         Base.metadata.drop_all(engine)
         engine.dispose()
+
+
+def test_qa_provider_onboarding_can_be_submitted_without_identity_documents(monkeypatch):
+    engine = create_engine(
+        "sqlite+pysqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+    user = models.User(phone="+989120009201", full_name="متخصص آزمایشی")
+    db.add(user)
+    db.flush()
+    root = models.Category(title="ساختمان", slug="qa-onboarding-root")
+    db.add(root)
+    db.flush()
+    category = models.Category(title="تأسیسات", slug="qa-onboarding-sub", parent_id=root.id)
+    db.add(category)
+    db.flush()
+    profession = models.Profession(category_id=category.id, title="برق‌کار", slug="qa-onboarding-electrician")
+    db.add(profession)
+    db.flush()
+    draft = models.ProviderOnboardingDraft(
+        user_id=user.id,
+        current_step=5,
+        status="draft",
+        data={
+            "headline": "برق‌کار ساختمان",
+            "bio": "متخصص آزمایشی",
+            "profession_id": str(profession.id),
+            "address": "تهران، خیابان نمونه، پلاک ۱۰",
+            "postal_code": "1234567890",
+        },
+    )
+    db.add(draft)
+    db.commit()
+    monkeypatch.setattr(settings, "environment", "staging")
+
+    def override_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: user
+    try:
+        with TestClient(app) as client:
+            response = client.post("/api/v1/providers/me/onboarding/submit")
+            assert response.status_code == 201
+            assert response.json()["status"] == "submitted"
+            profile = db.query(models.ProviderProfile).filter_by(user_id=user.id).one()
+            assert profile.verification_status == "pending"
+            assert profile.is_verified is False
+    finally:
+        app.dependency_overrides.clear()
+        db.close()
+        Base.metadata.drop_all(engine)
+        engine.dispose()
