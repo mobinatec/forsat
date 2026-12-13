@@ -216,3 +216,125 @@ def test_catalog_service_used_by_order_cannot_be_deleted():
         db.close()
         Base.metadata.drop_all(engine)
         engine.dispose()
+
+
+
+def test_qa_admin_can_approve_without_identity_images_and_filter_by_taxonomy(tmp_path, monkeypatch):
+    engine = create_engine(
+        "sqlite+pysqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+    admin = models.User(phone="+989120009101", role="admin")
+    provider_user = models.User(phone="+989120009102", full_name="علی متخصص")
+    other_user = models.User(phone="+989120009103", full_name="رضا متخصص")
+    db.add_all([admin, provider_user, other_user])
+    db.flush()
+    root = models.Category(title="ساختمان", slug="qa-provider-root")
+    other_root = models.Category(title="خودرو", slug="qa-provider-other-root")
+    db.add_all([root, other_root])
+    db.flush()
+    service_category = models.Category(title="تأسیسات", slug="qa-provider-sub", parent_id=root.id)
+    other_category = models.Category(title="مکانیکی", slug="qa-provider-other-sub", parent_id=other_root.id)
+    db.add_all([service_category, other_category])
+    db.flush()
+    profession = models.Profession(category_id=service_category.id, title="لوله‌کش", slug="qa-provider-plumber")
+    other_profession = models.Profession(category_id=other_category.id, title="مکانیک", slug="qa-provider-mechanic")
+    db.add_all([profession, other_profession])
+    db.flush()
+    profile = models.ProviderProfile(user_id=provider_user.id, profession_id=profession.id, headline="لوله‌کش ساختمان")
+    other_profile = models.ProviderProfile(user_id=other_user.id, profession_id=other_profession.id, headline="مکانیک خودرو")
+    db.add_all([profile, other_profile])
+    db.commit()
+    monkeypatch.setattr(settings, "environment", "staging")
+    monkeypatch.setattr(settings, "media_root", str(tmp_path / "media"))
+
+    def override_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: admin
+    try:
+        with TestClient(app) as client:
+            response = client.get(
+                "/api/v1/admin/providers",
+                params={"verification_status": "pending", "category_id": str(service_category.id),
+                        "profession_id": str(profession.id), "q": "علی"},
+            )
+            assert response.status_code == 200
+            items = response.json()["items"]
+            assert len(items) == 1
+            assert items[0]["id"] == str(profile.id)
+            assert items[0]["profession_title"] == "لوله‌کش"
+            assert items[0]["category_title"] == "تأسیسات"
+            assert items[0]["can_approve_without_documents"] is True
+            approved = client.patch(
+                f"/api/v1/admin/providers/{profile.id}/verification",
+                json={"verification_status": "approved"},
+            )
+            assert approved.status_code == 200
+            assert approved.json()["is_verified"] is True
+            assert approved.json()["verification_status"] == "approved"
+    finally:
+        app.dependency_overrides.clear()
+        db.close()
+        Base.metadata.drop_all(engine)
+        engine.dispose()
+
+
+def test_qa_provider_onboarding_can_be_submitted_without_identity_documents(monkeypatch):
+    engine = create_engine(
+        "sqlite+pysqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+    user = models.User(phone="+989120009201", full_name="متخصص آزمایشی")
+    db.add(user)
+    db.flush()
+    root = models.Category(title="ساختمان", slug="qa-onboarding-root")
+    db.add(root)
+    db.flush()
+    category = models.Category(title="تأسیسات", slug="qa-onboarding-sub", parent_id=root.id)
+    db.add(category)
+    db.flush()
+    profession = models.Profession(category_id=category.id, title="برق‌کار", slug="qa-onboarding-electrician")
+    db.add(profession)
+    db.flush()
+    draft = models.ProviderOnboardingDraft(
+        user_id=user.id,
+        current_step=5,
+        status="draft",
+        data={
+            "headline": "برق‌کار ساختمان",
+            "bio": "متخصص آزمایشی",
+            "profession_id": str(profession.id),
+            "address": "تهران، خیابان نمونه، پلاک ۱۰",
+            "postal_code": "1234567890",
+        },
+    )
+    db.add(draft)
+    db.commit()
+    monkeypatch.setattr(settings, "environment", "staging")
+
+    def override_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: user
+    try:
+        with TestClient(app) as client:
+            response = client.post("/api/v1/providers/me/onboarding/submit")
+            assert response.status_code == 201
+            assert response.json()["status"] == "submitted"
+            profile = db.query(models.ProviderProfile).filter_by(user_id=user.id).one()
+            assert profile.verification_status == "pending"
+            assert profile.is_verified is False
+    finally:
+        app.dependency_overrides.clear()
+        db.close()
+        Base.metadata.drop_all(engine)
+        engine.dispose()

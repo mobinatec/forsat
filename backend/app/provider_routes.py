@@ -157,20 +157,21 @@ def submit_provider_onboarding(
     national_id = str(data.get("national_id") or "").strip()
     address = str(data.get("address") or "").strip()
     postal_code = str(data.get("postal_code") or "").strip()
-    if not national_id.isdigit() or len(national_id) != 10:
+    if settings.environment != "staging" and (not national_id.isdigit() or len(national_id) != 10):
         raise HTTPException(status_code=422, detail="کد ملی باید ۱۰ رقم باشد.")
     if len(address) < 8 or not postal_code.isdigit() or len(postal_code) != 10:
         raise HTTPException(status_code=422, detail="نشانی و کد پستی معتبر الزامی است.")
     documents = data.get("documents") or {}
     private_root = Path(settings.media_root).parent / "private_onboarding"
-    for kind in ("national_id", "selfie"):
-        file_name = documents.get(kind)
-        if (
-            not isinstance(file_name, str)
-            or not re.fullmatch(r"[a-f0-9]{32}\.(?:jpg|png|webp)", file_name)
-            or not (private_root / file_name).is_file()
-        ):
-            raise HTTPException(status_code=422, detail="بارگذاری تصویر کارت ملی و عکس چهره برای ثبت درخواست همکاری الزامی است.")
+    if settings.environment != "staging":
+        for kind in ("national_id", "selfie"):
+            file_name = documents.get(kind)
+            if (
+                not isinstance(file_name, str)
+                or not re.fullmatch(r"[a-f0-9]{32}\.(?:jpg|png|webp)", file_name)
+                or not (private_root / file_name).is_file()
+            ):
+                raise HTTPException(status_code=422, detail="بارگذاری تصویر کارت ملی و عکس چهره برای ثبت درخواست همکاری الزامی است.")
     full_name = str(data.get("full_name") or "").strip()
     if full_name:
         current_user.full_name = full_name[:160]
