@@ -980,7 +980,10 @@ def test_public_provider_directory_filters_by_profession_category_and_paginates(
     )
     db_session.add(profession)
     db_session.flush()
-    other_category = models.Category(title="نظافت", slug="cleaning")
+    other_root = models.Category(title="خدمات منزل", slug="home-services")
+    db_session.add(other_root)
+    db_session.flush()
+    other_category = models.Category(title="نظافت", slug="cleaning", parent_id=other_root.id)
     db_session.add(other_category)
     db_session.flush()
     other_profession = models.Profession(
@@ -991,7 +994,7 @@ def test_public_provider_directory_filters_by_profession_category_and_paginates(
     other_user = make_user(db_session, "+989120000099")
     other_profile = models.ProviderProfile(
         user_id=other_user.id, profession_id=other_profession.id,
-        is_verified=True, verification_status="approved", is_accepting_orders=True,
+        is_verified=True, verification_status="approved", is_accepting_orders=False,
     )
     profile.profession_id = profession.id
     db_session.add(other_profile)
@@ -1011,6 +1014,10 @@ def test_public_provider_directory_filters_by_profession_category_and_paginates(
     by_category = client.get(f"/api/v1/providers?category_id={other_category.id}")
     assert by_category.status_code == 200
     assert [row["id"] for row in by_category.json()["items"]] == [str(other_profile.id)]
+
+    by_root_category = client.get(f"/api/v1/providers?category_id={other_root.id}")
+    assert by_root_category.status_code == 200
+    assert [row["id"] for row in by_root_category.json()["items"]] == [str(other_profile.id)]
 
     high_rating = client.get("/api/v1/providers?min_rating=4")
     assert high_rating.status_code == 200
