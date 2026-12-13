@@ -85,7 +85,10 @@ def test_admin_can_review_provider_and_non_admin_is_forbidden(tmp_path, monkeypa
             assert approved.json()["is_verified"] is True
             assert approved.json()["verification_status"] == "approved"
             assert approved.json()["verification_reviewed_by_user_id"] == str(admin.id)
-            assert client.get("/api/v1/admin/providers").json()["items"] == []
+            assert client.get("/api/v1/admin/providers?verification_status=pending").json()["items"] == []
+            all_providers = client.get("/api/v1/admin/providers?verification_status=all")
+            assert all_providers.status_code == 200
+            assert [item["id"] for item in all_providers.json()["items"]] == [str(profile.id)]
     finally:
         app.dependency_overrides.clear()
         db.close()
