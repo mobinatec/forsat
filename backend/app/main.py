@@ -1,4 +1,4 @@
-from fastapi import Depends, FastAPI, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 from uuid import UUID
@@ -95,10 +95,10 @@ def list_professions(category_id: UUID | None = None, db: Session = Depends(get_
         if selected_category is None or not selected_category.is_active:
             raise HTTPException(status_code=404, detail="Active category not found.")
         if selected_category.parent_id is None:
-            child_ids = select(Category.id).where(
+            child_ids = db.scalars(select(Category.id).where(
                 Category.parent_id == selected_category.id, Category.is_active.is_(True)
-            )
-            query = query.where(Profession.category_id.in_(child_ids))
+            )).all()
+            query = query.where(Profession.category_id.in_([selected_category.id, *child_ids]))
         else:
             query = query.where(Profession.category_id == category_id)
     rows = db.scalars(query.order_by(Profession.sort_order, Profession.title)).all()
