@@ -1019,6 +1019,10 @@ def test_public_provider_directory_filters_by_profession_category_and_paginates(
     assert by_root_category.status_code == 200
     assert [row["id"] for row in by_root_category.json()["items"]] == [str(other_profile.id)]
 
+    root_professions = client.get(f"/api/v1/professions?category_id={other_root.id}")
+    assert root_professions.status_code == 200
+    assert [row["id"] for row in root_professions.json()["items"]] == [str(other_profession.id)]
+
     high_rating = client.get("/api/v1/providers?min_rating=4")
     assert high_rating.status_code == 200
     assert high_rating.json()["total"] == 0
@@ -1079,6 +1083,12 @@ def test_immediate_order_can_be_claimed_quoted_and_completed(client, db_session,
     assert quote_response.status_code == 201
 
     authenticate_as(customer)
+    customer_orders = client.get("/api/v1/orders")
+    assert customer_orders.status_code == 200
+    assigned = next(item["assigned_provider"] for item in customer_orders.json() if item["id"] == str(order.id))
+    assert assigned["id"] == str(profile.id)
+    assert assigned["code"] == str(profile.id).replace("-", "")[:8].upper()
+    assert assigned["display_name"] == provider_user.full_name
     quotes = client.get(f"/api/v1/orders/{order.id}/quotes")
     assert quotes.status_code == 200
     quote = quotes.json()[0]
