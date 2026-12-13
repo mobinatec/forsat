@@ -3,7 +3,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db import Base
-from app.models import Category, Order, ProviderProfile, Service, User
+from app.models import CatalogService, Category, Order, Profession, ProviderProfile, Service, User
 from scripts import seed_demo
 
 
@@ -24,6 +24,18 @@ def test_demo_seed_is_idempotent_and_creates_only_labelled_provider_data(monkeyp
             for i in range(40)
         ]
         session.add_all(children)
+        session.flush()
+        professions = [
+            Profession(category_id=child.id, title=f"تخصص {i}", slug=f"profession-{i}")
+            for i, child in enumerate(children)
+        ]
+        session.add_all(professions)
+        session.flush()
+        catalog_services = [
+            CatalogService(profession_id=profession.id, title=f"خدمت {i}", slug=f"catalog-service-{i}")
+            for i, profession in enumerate(professions)
+        ]
+        session.add_all(catalog_services)
         session.commit()
 
         monkeypatch.setattr(seed_demo, "SessionLocal", lambda: session)
@@ -34,6 +46,8 @@ def test_demo_seed_is_idempotent_and_creates_only_labelled_provider_data(monkeyp
         assert session.scalar(select(func.count(ProviderProfile.id))) == 40
         assert session.scalar(select(func.count(Service.id))) == 120
         assert session.scalar(select(func.count(Order.id))) == 0
+        assert session.scalar(select(func.count(ProviderProfile.id)).where(ProviderProfile.profession_id.is_not(None))) == 40
+        assert session.scalar(select(func.count(Service.id)).where(Service.catalog_service_id.is_not(None))) == 120
 
         demo_users = session.scalars(
             select(User).where(User.phone.is_(None), User.role == "provider")
