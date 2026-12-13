@@ -674,6 +674,7 @@ def list_public_providers(
     q: str | None = Query(default=None, min_length=1, max_length=100),
     profession_id: UUID | None = None,
     category_id: UUID | None = None,
+    catalog_service_id: UUID | None = None,
     min_rating: float = Query(default=0, ge=0, le=5),
     sort: str = Query(default="recommended", pattern=r"^(recommended|newest|rating|reviews)$"),
     page: int = Query(default=1, ge=1),
@@ -720,7 +721,16 @@ def list_public_providers(
             ProviderProfile.bio.ilike(term),
             User.full_name.ilike(term),
             Profession.title.ilike(term),
+            select(Service.id).join(CatalogService, CatalogService.id == Service.catalog_service_id)
+                .where(Service.provider_id == ProviderProfile.id, Service.is_active.is_(True),
+                       or_(Service.title.ilike(term), CatalogService.title.ilike(term))).exists(),
         ))
+    if catalog_service_id is not None:
+        query = query.where(select(Service.id).where(
+            Service.provider_id == ProviderProfile.id,
+            Service.catalog_service_id == catalog_service_id,
+            Service.is_active.is_(True),
+        ).exists())
     if profession_id is not None:
         query = query.where(ProviderProfile.profession_id == profession_id)
     if category_id is not None:
