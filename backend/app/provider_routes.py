@@ -424,6 +424,7 @@ def get_public_provider_profile(
         "profession": profession.title if profession else None,
         "profession_id": str(profession.id) if profession else None,
         "bio": profile.bio,
+        "avatar_url": f"/media/{profile.avatar_file_name}" if profile.avatar_file_name else None,
         "is_verified": profile.is_verified and profile.verification_status == "approved",
         "is_demo": bool(profile.bio and "صرفاً نمونه نمایشی سامانه فرصت" in profile.bio),
         "verification_status": profile.verification_status,
@@ -534,6 +535,36 @@ def _detect_portfolio_media(data: bytes) -> tuple[str, str] | None:
     if data.startswith(bytes([26, 69, 223, 163])):
         return ("video", "video/webm")
     return None
+
+
+@router.post("/providers/me/avatar")
+async def upload_provider_avatar(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    provider = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
+    if provider is None:
+        raise HTTPException(status_code=403, detail="ابتدا پروفایل متخصص را ایجاد کنید.")
+    data = await file.read(_MAX_IMAGE_BYTES + 1)
+    if not data:
+        raise HTTPException(status_code=422, detail="تصویر خالی است.")
+    if len(data) > _MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="حجم تصویر باید حداکثر ۱۰ مگابایت باشد.")
+    detected = _detect_portfolio_media(data)
+    if detected is None or detected[0] != "image":
+        raise HTTPException(status_code=415, detail="فقط تصویر JPEG، PNG یا WebP پذیرفته می‌شود.")
+    extension = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp" }[detected[1]]
+    file_name = f"{uuid4().hex}{extension}"
+    media_root = Path(settings.media_root)
+    media_root.mkdir(parents=True, exist_ok=True)
+    (media_root / file_name).write_bytes(data)
+    old_file = provider.avatar_file_name
+    provider.avatar_file_name = file_name
+    db.commit()
+    if old_file:
+        (media_root / old_file).unlink(missing_ok=True)
+    return {"avatar_url": f"/media/{file_name}", "uploaded": True}
 
 
 @router.get("/providers/me/portfolio")
@@ -769,6 +800,7 @@ def list_public_providers(
             "headline": profile.headline,
             "profession": profession_title,
             "bio": profile.bio,
+            "avatar_url": f"/media/{profile.avatar_file_name}" if profile.avatar_file_name else None,
             "is_verified": profile.is_verified and profile.verification_status == "approved",
             "is_demo": bool(profile.bio and "صرفاً نمونه نمایشی سامانه فرصت" in profile.bio),
             "member_since": profile.created_at,
