@@ -1003,6 +1003,7 @@ def test_public_provider_directory_filters_by_profession_category_and_paginates(
     )
     profile.profession_id = profession.id
     db_session.add(other_profile)
+    db_session.flush()
     db_session.add(models.Service(
         provider_id=other_profile.id, category_id=other_category.id,
         catalog_service_id=carpet_service.id, title="شست‌وشوی فرش",
@@ -1104,7 +1105,7 @@ def test_immediate_order_can_be_claimed_quoted_and_completed(client, db_session,
     assigned = next(item["assigned_provider"] for item in customer_orders.json() if item["id"] == str(order.id))
     assert assigned["id"] == str(profile.id)
     assert assigned["code"] == str(profile.id).replace("-", "")[:8].upper()
-    assert assigned["display_name"] == provider_user.full_name
+    assert assigned["display_name"] == (provider_user.full_name or "متخصص فرصت")
     quotes = client.get(f"/api/v1/orders/{order.id}/quotes")
     assert quotes.status_code == 200
     quote = quotes.json()[0]
