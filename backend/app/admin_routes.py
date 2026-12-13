@@ -260,7 +260,7 @@ def admin_list_customers(db: Session = Depends(get_db), _admin: User = Depends(r
 
 @router.get("/providers")
 def list_provider_verification_queue(
-    verification_status: str = Query(default="pending", pattern=r"^(pending|approved|rejected)$"),
+    verification_status: str = Query(default="all", pattern=r"^(all|pending|approved|rejected)$"),
     q: str | None = Query(default=None, min_length=1, max_length=100),
     category_id: UUID | None = None,
     profession_id: UUID | None = None,
@@ -275,8 +275,10 @@ def list_provider_verification_queue(
         .join(User, User.id == ProviderProfile.user_id)
         .outerjoin(Profession, Profession.id == ProviderProfile.profession_id)
         .outerjoin(Category, Category.id == Profession.category_id)
-        .where(ProviderProfile.verification_status == verification_status, _real_provider_filter())
+        .where(_real_provider_filter())
     )
+    if verification_status != "all":
+        query = query.where(ProviderProfile.verification_status == verification_status)
     if category_id is not None:
         query = query.where(Profession.category_id == category_id)
     if profession_id is not None:
