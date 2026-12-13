@@ -313,7 +313,6 @@ def list_services(
 ):
     filters = [
         Service.is_active.is_(True),
-        ProviderProfile.is_accepting_orders.is_(True),
         or_(
             ProviderProfile.is_verified.is_(True),
             ProviderProfile.bio.ilike("%صرفاً نمونه نمایشی سامانه فرصت%"),
@@ -725,7 +724,16 @@ def list_public_providers(
     if profession_id is not None:
         query = query.where(ProviderProfile.profession_id == profession_id)
     if category_id is not None:
-        query = query.where(Profession.category_id == category_id)
+        selected_category = db.get(Category, category_id)
+        if selected_category is None or not selected_category.is_active:
+            raise HTTPException(status_code=404, detail="Active category not found.")
+        if selected_category.parent_id is None:
+            child_ids = db.scalars(
+                select(Category.id).where(Category.parent_id == selected_category.id, Category.is_active.is_(True))
+            ).all()
+            query = query.where(Profession.category_id.in_([selected_category.id, *child_ids]))
+        else:
+            query = query.where(Profession.category_id == category_id)
     if min_rating > 0:
         query = query.where(average_rating_expr >= min_rating)
     total_query = select(func.count()).select_from(query.subquery())
