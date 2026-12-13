@@ -9,7 +9,7 @@ The script is idempotent and is also called by the production taxonomy bootstrap
 from sqlalchemy import select, text
 
 from app.db import SessionLocal
-from app.models import Category, ProviderProfile, Service, User
+from app.models import CatalogService, Category, Profession, ProviderProfile, Service, User
 
 CITIES = [
     ("تهران", 51.3890, 35.6892),
@@ -69,7 +69,16 @@ def seed_demo_providers():
                 db.flush()
                 created_providers += 1
 
-            profile.headline = f"متخصص {primary_category.title} · {city} · نمونه"
+            primary_profession = db.scalar(select(Profession).where(
+                Profession.category_id == primary_category.id,
+                Profession.is_active.is_(True),
+            ).order_by(Profession.sort_order, Profession.title))
+            if primary_profession is None:
+                primary_profession = db.scalar(select(Profession).where(
+                    Profession.is_active.is_(True)
+                ).order_by(Profession.sort_order, Profession.title))
+            profile.profession_id = primary_profession.id if primary_profession else None
+            profile.headline = f"متخصص {primary_profession.title if primary_profession else primary_category.title} · {city} · نمونه"
             profile.bio = BIO
             # The explicit «نمونه» label distinguishes these demo profiles from real,
             # identity-verified professionals while allowing the demo directory to show them.
@@ -79,6 +88,14 @@ def seed_demo_providers():
 
             for offset in range(3):
                 category = categories[(index * 3 + offset) % len(categories)]
+                profession = db.scalar(select(Profession).where(
+                    Profession.category_id == category.id,
+                    Profession.is_active.is_(True),
+                ).order_by(Profession.sort_order, Profession.title))
+                catalog_service = db.scalar(select(CatalogService).where(
+                    CatalogService.profession_id == profession.id,
+                    CatalogService.is_active.is_(True),
+                ).order_by(CatalogService.sort_order, CatalogService.title)) if profession else None
                 title = f"خدمت نمونه: {category.title}"
                 service = db.scalar(
                     select(Service).where(
@@ -91,6 +108,7 @@ def seed_demo_providers():
                     service = Service(
                         provider_id=profile.id,
                         category_id=category.id,
+                        catalog_service_id=catalog_service.id if catalog_service else None,
                         title=title,
                         description=BIO,
                         pricing_mode="quote",
@@ -100,6 +118,10 @@ def seed_demo_providers():
                     db.add(service)
                     db.flush()
                     created_services += 1
+                elif catalog_service is not None and service.catalog_service_id is None:
+                    # Backfill existing demo services so service-specific discovery works
+                    # after a normal, idempotent QA redeployment.
+                    service.catalog_service_id = catalog_service.id
 
                 if db.bind.dialect.name == "postgresql":
                     db.execute(text("""
