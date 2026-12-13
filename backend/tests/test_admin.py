@@ -355,3 +355,55 @@ def test_auth_mode_exposes_identity_document_optional_only_in_qa(monkeypatch):
         production_mode = client.get("/api/v1/auth/mode")
         assert production_mode.status_code == 200
         assert production_mode.json()["provider_documents_optional"] is False
+
+
+def test_admin_can_edit_full_provider_identity_and_profession():
+    engine = create_engine("sqlite+pysqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+    admin = models.User(phone="+989120008801", role="admin")
+    provider_user = models.User(phone="+989120008802", full_name="نام قبلی")
+    other_user = models.User(phone="+989120008803", full_name="کاربر دیگر")
+    db.add_all([admin, provider_user, other_user])
+    db.flush()
+    category = models.Category(title="ساختمان", slug="admin-edit-provider-category")
+    db.add(category)
+    db.flush()
+    profession = models.Profession(category_id=category.id, title="برق‌کار", slug="admin-edit-provider-profession")
+    db.add(profession)
+    db.flush()
+    profile = models.ProviderProfile(user_id=provider_user.id, headline="عنوان قبلی", bio="معرفی قبلی")
+    db.add(profile)
+    db.commit()
+
+    def override_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: admin
+    try:
+        with TestClient(app) as client:
+            response = client.patch(f"/api/v1/admin/providers/{profile.id}", json={
+                "full_name": "نام جدید",
+                "phone": "+989120008804",
+                "profession_id": str(profession.id),
+                "headline": "برق‌کار ساختمان",
+                "bio": "دارای سابقه اجرای پروژه",
+            })
+            assert response.status_code == 200
+            assert response.json()["phone"] == "+989120008804"
+            db.refresh(provider_user)
+            db.refresh(profile)
+            assert provider_user.full_name == "نام جدید"
+            assert provider_user.phone == "+989120008804"
+            assert profile.profession_id == profession.id
+            assert profile.headline == "برق‌کار ساختمان"
+            assert profile.bio == "دارای سابقه اجرای پروژه"
+
+            duplicate = client.patch(f"/api/v1/admin/providers/{profile.id}", json={"phone": other_user.phone})
+            assert duplicate.status_code == 409
+    finally:
+        app.dependency_overrides.clear()
+        db.close()
+        Base.metadata.drop_all(engine)
+        engine.dispose()

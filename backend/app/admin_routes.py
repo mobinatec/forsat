@@ -133,6 +133,9 @@ class AdminProviderCreate(BaseModel):
 
 
 class AdminProviderUpdate(BaseModel):
+    phone: str | None = Field(default=None, min_length=8, max_length=20, pattern=r"^\+[1-9]\d{7,14}$")
+    full_name: str | None = Field(default=None, max_length=160)
+    profession_id: UUID | None = None
     headline: str | None = Field(default=None, min_length=3, max_length=180)
     bio: str | None = Field(default=None, max_length=5000)
 
@@ -203,11 +206,27 @@ def admin_update_provider(
     if profile is None:
         raise HTTPException(status_code=404, detail="Provider profile not found.")
     changes = payload.model_dump(exclude_unset=True)
+    user = db.get(User, profile.user_id)
+    if "phone" in changes:
+        new_phone = changes.pop("phone")
+        if new_phone and db.scalar(select(User.id).where(User.phone == new_phone, User.id != profile.user_id)):
+            raise HTTPException(status_code=409, detail="A user with this phone number already exists.")
+        if user is not None:
+            user.phone = new_phone
+    if "full_name" in changes:
+        new_name = changes.pop("full_name")
+        if user is not None:
+            user.full_name = new_name
+    if "profession_id" in changes and changes["profession_id"] is not None:
+        profession = db.get(Profession, changes["profession_id"])
+        if profession is None:
+            raise HTTPException(status_code=404, detail="Profession not found.")
     for field, value in changes.items():
         setattr(profile, field, value)
     db.commit()
     db.refresh(profile)
-    user = db.get(User, profile.user_id)
+    if user is not None:
+        db.refresh(user)
     return _provider_dict(profile, user.phone if user else None)
 
 
