@@ -1008,26 +1008,37 @@ def test_public_provider_directory_filters_by_profession_category_and_paginates(
         provider_id=other_profile.id, category_id=other_category.id,
         catalog_service_id=carpet_service.id, title="شست‌وشوی فرش",
     ))
+    cross_user = make_user(db_session, "+989120000097")
+    cross_profile = models.ProviderProfile(
+        user_id=cross_user.id, profession_id=profession.id,
+        is_verified=True, verification_status="approved", is_accepting_orders=False,
+    )
+    db_session.add(cross_profile)
+    db_session.flush()
+    db_session.add(models.Service(
+        provider_id=cross_profile.id, category_id=other_category.id,
+        catalog_service_id=carpet_service.id, title="خدمت نظافت تکمیلی",
+    ))
     db_session.commit()
 
     all_rows = client.get("/api/v1/providers?page=1&page_size=1")
     assert all_rows.status_code == 200
-    assert all_rows.json()["total"] == 2
+    assert all_rows.json()["total"] == 3
     assert len(all_rows.json()["items"]) == 1
     assert all_rows.json()["page"] == 1
 
     by_profession = client.get(f"/api/v1/providers?profession_id={profession.id}")
     assert by_profession.status_code == 200
-    assert [row["id"] for row in by_profession.json()["items"]] == [str(profile.id)]
-    assert by_profession.json()["items"][0]["profession"] == "لوله‌کشی"
+    assert {row["id"] for row in by_profession.json()["items"]} == {str(profile.id), str(cross_profile.id)}
+    assert next(row for row in by_profession.json()["items"] if row["id"] == str(profile.id))["profession"] == "لوله‌کشی"
 
     by_category = client.get(f"/api/v1/providers?category_id={other_category.id}")
     assert by_category.status_code == 200
-    assert [row["id"] for row in by_category.json()["items"]] == [str(other_profile.id)]
+    assert {row["id"] for row in by_category.json()["items"]} == {str(other_profile.id), str(cross_profile.id)}
 
     by_root_category = client.get(f"/api/v1/providers?category_id={other_root.id}")
     assert by_root_category.status_code == 200
-    assert [row["id"] for row in by_root_category.json()["items"]] == [str(other_profile.id)]
+    assert {row["id"] for row in by_root_category.json()["items"]} == {str(other_profile.id), str(cross_profile.id)}
 
     root_professions = client.get(f"/api/v1/professions?category_id={other_root.id}")
     assert root_professions.status_code == 200
@@ -1035,10 +1046,14 @@ def test_public_provider_directory_filters_by_profession_category_and_paginates(
 
     by_catalog_service = client.get(f"/api/v1/providers?catalog_service_id={carpet_service.id}")
     assert by_catalog_service.status_code == 200
-    assert [row["id"] for row in by_catalog_service.json()["items"]] == [str(other_profile.id)]
+    assert {row["id"] for row in by_catalog_service.json()["items"]} == {str(other_profile.id), str(cross_profile.id)}
     by_service_search = client.get("/api/v1/providers?q=شست‌وشوی%20فرش")
     assert by_service_search.status_code == 200
-    assert [row["id"] for row in by_service_search.json()["items"]] == [str(other_profile.id)]
+    assert {row["id"] for row in by_service_search.json()["items"]} == {str(other_profile.id), str(cross_profile.id)}
+
+    by_service_profession = client.get(f"/api/v1/providers?profession_id={other_profession.id}")
+    assert by_service_profession.status_code == 200
+    assert {row["id"] for row in by_service_profession.json()["items"]} == {str(other_profile.id), str(cross_profile.id)}
 
     high_rating = client.get("/api/v1/providers?min_rating=4")
     assert high_rating.status_code == 200

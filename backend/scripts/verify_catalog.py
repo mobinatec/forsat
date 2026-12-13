@@ -22,11 +22,22 @@ def main() -> None:
             "professions": db.scalar(select(func.count()).select_from(Profession).where(Profession.is_active.is_(True))) or 0,
             "catalog_services": db.scalar(select(func.count()).select_from(CatalogService).where(CatalogService.is_active.is_(True))) or 0,
         }
-        profession = db.scalar(select(Profession).join(CatalogService, CatalogService.profession_id == Profession.id).where(Profession.is_active.is_(True), CatalogService.is_active.is_(True)).order_by(Profession.sort_order))
-        if profession is None:
-            raise SystemExit("No active profession exists in the shared database.")
+        demo_profile_ids = db.scalars(select(ProviderProfile.id).where(
+            ProviderProfile.bio.ilike("%صرفاً نمونه نمایشی سامانه فرصت%")
+        )).all()
+        sample_catalog_service = db.scalar(
+            select(CatalogService)
+            .join(Service, Service.catalog_service_id == CatalogService.id)
+            .where(Service.provider_id.in_(demo_profile_ids), Service.is_active.is_(True),
+                   CatalogService.is_active.is_(True))
+            .order_by(CatalogService.sort_order, CatalogService.title)
+        ) if demo_profile_ids else None
+        if sample_catalog_service is None:
+            raise SystemExit("Demo specialists have no linked active catalog services.")
+        profession = db.get(Profession, sample_catalog_service.profession_id)
         profession_id = str(profession.id)
         category_id = str(profession.category_id)
+        catalog_service_id = str(sample_catalog_service.id)
         demo_rows = db.execute(
             select(ProviderProfile, User)
             .join(User, User.id == ProviderProfile.user_id)
@@ -72,11 +83,21 @@ def main() -> None:
     print(f"PUBLIC TAXONOMY API COUNTS categories={api_counts[0]} professions_sample={api_counts[1]} services_sample={api_counts[2]}", flush=True)
     if not all(api_counts):
         raise SystemExit("Public taxonomy API returned an empty category, profession, or service list.")
-    providers_api = api_items("/api/v1/providers?" + urlencode({"q": "نمونه", "page_size": 48}))
+    providers_api = api_items("/api/v1/providers?" + urlencode({"page_size": 48}))
     demo_api_count = sum(1 for item in providers_api if item.get("is_demo") is True)
     print(f"PUBLIC DEMO PROVIDER API COUNT providers={demo_api_count}", flush=True)
     if demo_api_count < 40:
         raise SystemExit("Public providers API does not expose all labelled demo specialists.")
+    checks = {
+        "service_search": "/api/v1/providers?" + urlencode({"q": sample_catalog_service.title, "page_size": 48}),
+        "catalog_service": "/api/v1/providers?" + urlencode({"catalog_service_id": catalog_service_id, "page_size": 48}),
+        "profession": "/api/v1/providers?" + urlencode({"profession_id": profession_id, "page_size": 48}),
+        "category": "/api/v1/providers?" + urlencode({"category_id": category_id, "page_size": 48}),
+    }
+    filter_counts = {name: len(api_items(path)) for name, path in checks.items()}
+    print("PUBLIC PROVIDER FILTER COUNTS " + " ".join(f"{key}={value}" for key, value in filter_counts.items()), flush=True)
+    if not all(filter_counts.values()):
+        raise SystemExit("Specialist directory returned no demo providers for one or more service filters.")
 
 
 if __name__ == "__main__":
