@@ -333,4 +333,7 @@ class ForsatApi {
       query: {'radius_km': radiusKm.toString(), 'limit': '30'});
     return result['items'] is List ? result['items'] as List : const [];
   }
+
+  Future<void> cancelOrder(String orderId) async =>
+      post('/api/v1/orders/$orderId/cancel', authenticated: true);
 }
