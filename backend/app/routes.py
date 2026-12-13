@@ -145,6 +145,7 @@ def list_my_orders(
                     "code": str(profile.id).replace("-", "")[:8].upper(),
                     "display_name": user.full_name if user and user.full_name else "متخصص فرصت",
                     "headline": profile.headline,
+                    "avatar_url": f"/media/{profile.avatar_file_name}" if profile.avatar_file_name else None,
                     "is_verified": profile.is_verified and profile.verification_status == "approved",
                 }
         result.append(item)
@@ -477,7 +478,7 @@ def list_nearby_providers_for_immediate_order(
     catalog_service_id = order.taxonomy_service_id or (selected_service.catalog_service_id if selected_service is not None else None)
     service_title = selected_service.title if selected_service is not None and catalog_service_id is None else None
     rows = db.execute(text("""
-        SELECT p.id AS provider_id, u.full_name, p.headline, p.provider_tier,
+        SELECT p.id AS provider_id, u.full_name, p.headline, p.avatar_file_name, p.provider_tier,
                p.performance_score,
                ST_Distance(
                  ST_SetSRID(ST_MakePoint(pl.longitude, pl.latitude),4326)::geography,
@@ -527,7 +528,8 @@ def list_nearby_providers_for_immediate_order(
     }).mappings().all()
     return {"items": [{
         "provider_id": str(x["provider_id"]), "full_name": x["full_name"],
-        "headline": x["headline"], "tier": x["provider_tier"],
+        "headline": x["headline"], "avatar_url": f"/media/{x['avatar_file_name']}" if x["avatar_file_name"] else None,
+        "tier": x["provider_tier"],
         "performance_score": float(x["performance_score"]),
         "distance_meters": round(float(x["distance_meters"]), 1),
         "service_id": str(x["service_id"]), "service_title": x["service_title"],

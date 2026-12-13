@@ -1045,6 +1045,20 @@ def test_public_provider_directory_filters_by_profession_category_and_paginates(
     assert high_rating.json()["total"] == 0
 
 
+def test_provider_can_upload_and_publish_profile_avatar(client, provider):
+    provider_user, profile = provider
+    authenticate_as(provider_user)
+    response = client.post(
+        "/api/v1/providers/me/avatar",
+        files={"file": ("avatar.png", bytes([137, 80, 78, 71, 13, 10, 26, 10]) + b"test-image", "image/png")},
+    )
+    assert response.status_code == 200
+    assert response.json()["avatar_url"].startswith("/media/")
+    public = client.get(f"/api/v1/providers/{profile.id}/public")
+    assert public.status_code == 200
+    assert public.json()["avatar_url"] == response.json()["avatar_url"]
+
+
 def test_public_provider_directory_rejects_invalid_filters(client):
     assert client.get("/api/v1/providers?min_rating=6").status_code == 422
     assert client.get("/api/v1/providers?sort=unknown").status_code == 422

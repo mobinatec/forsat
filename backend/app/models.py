@@ -102,6 +102,7 @@ class ProviderProfile(Base):
     profession_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("professions.id", ondelete="SET NULL"), nullable=True, index=True)
     headline: Mapped[str | None] = mapped_column(String(180), nullable=True)
     bio: Mapped[str | None] = mapped_column(Text, nullable=True)
+    avatar_file_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     verification_status: Mapped[str] = mapped_column(
         String(20), default="pending", server_default="pending", nullable=False

@@ -101,6 +101,7 @@ class ProviderProfileRead(BaseModel):
     is_verified: bool
     verification_status: str
     is_accepting_orders: bool
+    avatar_url: str | None = None
 
 
 class ServiceCreate(BaseModel):

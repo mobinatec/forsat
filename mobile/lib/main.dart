@@ -675,7 +675,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     final distanceText = distance >= 1000 ? (distance / 1000).toStringAsFixed(1) + ' کیلومتر' : distance.round().toString() + ' متر';
                     final tier = {'standard':'استاندارد','silver':'نقره‌ای','gold':'طلایی','diamond':'الماسی'}[p['tier']] ?? 'استاندارد';
                     return ListTile(
-                      leading: CircleAvatar(child: Text((p['full_name']?.toString().isNotEmpty == true ? p['full_name'].toString().substring(0,1) : 'م'))),
+                      leading: CircleAvatar(
+                        backgroundImage: p['avatar_url'] != null ? NetworkImage(widget.api.mediaUri(p['avatar_url'].toString()).toString()) : null,
+                        child: p['avatar_url'] == null ? Text((p['full_name']?.toString().isNotEmpty == true ? p['full_name'].toString().substring(0,1) : 'م')) : null,
+                      ),
                       title: Text(p['full_name']?.toString() ?? 'متخصص فرصت'),
                       subtitle: Text(p['service_title'].toString() + ' · ' + distanceText + ' · سطح ' + tier + ' · امتیاز ' + p['performance_score'].toString() + ' · کد ' + p['provider_id'].toString().replaceAll('-', '').substring(0, 8).toUpperCase()),
                       trailing: const Icon(Icons.verified_user_outlined, color: Colors.green),
@@ -1452,7 +1455,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 final provider = Map<String, dynamic>.from(order['assigned_provider'] as Map);
                 final name = provider['display_name']?.toString() ?? 'متخصص فرصت';
                 return ListTile(
-                  leading: CircleAvatar(child: Text(name.isNotEmpty ? name.substring(0, 1) : 'م')),
+                  leading: CircleAvatar(
+                    backgroundImage: provider['avatar_url'] != null ? NetworkImage(widget.api.mediaUri(provider['avatar_url'].toString()).toString()) : null,
+                    child: provider['avatar_url'] == null ? Text(name.isNotEmpty ? name.substring(0, 1) : 'م') : null,
+                  ),
                   title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800)),
                   subtitle: Text('${provider['headline'] ?? 'متخصص خدمات'} · کد متخصص: ${provider['code'] ?? '—'}'),
                   trailing: provider['is_verified'] == true ? const Icon(Icons.verified, color: Colors.teal) : null,
