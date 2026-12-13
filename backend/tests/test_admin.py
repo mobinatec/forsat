@@ -338,3 +338,17 @@ def test_qa_provider_onboarding_can_be_submitted_without_identity_documents(monk
         db.close()
         Base.metadata.drop_all(engine)
         engine.dispose()
+
+
+def test_auth_mode_exposes_identity_document_optional_only_in_qa(monkeypatch):
+    monkeypatch.setattr(settings, "environment", "staging")
+    with TestClient(app) as client:
+        qa_mode = client.get("/api/v1/auth/mode")
+        assert qa_mode.status_code == 200
+        assert qa_mode.json()["provider_documents_optional"] is True
+
+    monkeypatch.setattr(settings, "environment", "production")
+    with TestClient(app) as client:
+        production_mode = client.get("/api/v1/auth/mode")
+        assert production_mode.status_code == 200
+        assert production_mode.json()["provider_documents_optional"] is False

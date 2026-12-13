@@ -21,7 +21,7 @@ def _dev_login_is_enabled() -> bool:
 
 @router.get("/mode")
 def authentication_mode():
-    return {"dev_login_enabled": _dev_login_is_enabled(), "otp_enabled": True}
+    return {"dev_login_enabled": _dev_login_is_enabled(), "otp_enabled": True, "provider_documents_optional": settings.environment.lower() == "staging"}
 
 
 @router.post("/dev-login", response_model=TokenResponse)
