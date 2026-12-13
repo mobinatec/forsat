@@ -1426,6 +1426,16 @@ class _HomeScreenState extends State<HomeScreen> {
               ListTile(leading: const CircleAvatar(child: Icon(Icons.assignment_outlined)),
                 title: Text(order['title']?.toString() ?? 'درخواست'),
                 subtitle: Text(orderStatus)),
+              if (order['assigned_provider'] is Map) Builder(builder: (context) {
+                final provider = Map<String, dynamic>.from(order['assigned_provider'] as Map);
+                final name = provider['display_name']?.toString() ?? 'متخصص فرصت';
+                return ListTile(
+                  leading: CircleAvatar(child: Text(name.isNotEmpty ? name.substring(0, 1) : 'م')),
+                  title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle: Text('${provider['headline'] ?? 'متخصص خدمات'} · کد متخصص: ${provider['code'] ?? '—'}'),
+                  trailing: provider['is_verified'] == true ? const Icon(Icons.verified, color: Colors.teal) : null,
+                );
+              }),
               if (order['status'] == 'quoted')
                 Align(alignment: Alignment.centerRight, child: Padding(
                   padding: const EdgeInsets.only(right: 16, bottom: 8),
