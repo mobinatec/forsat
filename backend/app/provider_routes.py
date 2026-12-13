@@ -238,7 +238,9 @@ def update_provider_profession(payload: ProviderProfessionUpdate, db: Session = 
     profile.profession_id = profession.id
     db.commit()
     db.refresh(profile)
-    return profile
+    payload = ProviderProfileRead.model_validate(profile).model_dump(mode="json")
+    payload["avatar_url"] = f"/media/{profile.avatar_file_name}" if profile.avatar_file_name else None
+    return payload
 
 
 @router.patch("/providers/me/availability", response_model=ProviderProfileRead)
@@ -260,7 +262,9 @@ def update_provider_availability(
         db.query(ProviderLiveLocation).filter(ProviderLiveLocation.provider_id == profile.id).delete()
     db.commit()
     db.refresh(profile)
-    return profile
+    payload = ProviderProfileRead.model_validate(profile).model_dump(mode="json")
+    payload["avatar_url"] = f"/media/{profile.avatar_file_name}" if profile.avatar_file_name else None
+    return payload
 
 
 @router.post("/services", response_model=ServiceRead, status_code=status.HTTP_201_CREATED)
