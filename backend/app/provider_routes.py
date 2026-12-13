@@ -721,7 +721,7 @@ def list_public_providers(
             ProviderProfile.bio.ilike(term),
             User.full_name.ilike(term),
             Profession.title.ilike(term),
-            select(Service.id).join(CatalogService, CatalogService.id == Service.catalog_service_id)
+            select(Service.id).outerjoin(CatalogService, CatalogService.id == Service.catalog_service_id)
                 .where(Service.provider_id == ProviderProfile.id, Service.is_active.is_(True),
                        or_(Service.title.ilike(term), CatalogService.title.ilike(term))).exists(),
         ))
