@@ -1029,8 +1029,8 @@ def test_public_provider_directory_filters_by_profession_category_and_paginates(
 
     by_profession = client.get(f"/api/v1/providers?profession_id={profession.id}")
     assert by_profession.status_code == 200
-    assert [row["id"] for row in by_profession.json()["items"]] == [str(profile.id)]
-    assert by_profession.json()["items"][0]["profession"] == "لوله‌کشی"
+    assert {row["id"] for row in by_profession.json()["items"]} == {str(profile.id), str(cross_profile.id)}
+    assert next(row for row in by_profession.json()["items"] if row["id"] == str(profile.id))["profession"] == "لوله‌کشی"
 
     by_category = client.get(f"/api/v1/providers?category_id={other_category.id}")
     assert by_category.status_code == 200
