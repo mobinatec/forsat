@@ -677,7 +677,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     return ListTile(
                       leading: CircleAvatar(child: Text((p['full_name']?.toString().isNotEmpty == true ? p['full_name'].toString().substring(0,1) : 'م'))),
                       title: Text(p['full_name']?.toString() ?? 'متخصص فرصت'),
-                      subtitle: Text(p['service_title'].toString() + ' · ' + distanceText + ' · سطح ' + tier + ' · امتیاز ' + p['performance_score'].toString()),
+                      subtitle: Text(p['service_title'].toString() + ' · ' + distanceText + ' · سطح ' + tier + ' · امتیاز ' + p['performance_score'].toString() + ' · کد ' + p['provider_id'].toString().replaceAll('-', '').substring(0, 8).toUpperCase()),
                       trailing: const Icon(Icons.verified_user_outlined, color: Colors.green),
                     );
                   },
