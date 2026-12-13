@@ -1413,6 +1413,28 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Future<void> _cancelCustomerOrder(Map<String, dynamic> order) async {
+    final confirmed = await showDialog<bool>(context: context, builder: (context) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: AlertDialog(
+        title: const Text('لغو درخواست'),
+        content: const Text('درخواست لغو شود؟ اگر متخصصی آن را پذیرفته باشد نیز از تخصیص خارج خواهد شد.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('بازگشت')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('لغو درخواست')),
+        ],
+      ),
+    ));
+    if (confirmed != true) return;
+    try {
+      await widget.api.cancelOrder(order['id'].toString());
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('درخواست لغو شد.')));
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   Widget _orders() => !widget.signedIn ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.lock_outline, size: 42), const SizedBox(height: 12), const Text('برای مشاهده درخواست‌ها وارد حساب شو.'), const SizedBox(height: 12), FilledButton(onPressed: widget.onRequireAuth, child: const Text('ورود به حساب'))])) : RefreshIndicator(onRefresh: _load,
     child: orders.isEmpty
       ? ListView(children: const [SizedBox(height: 140), Center(child: Text('هنوز درخواستی ثبت نکرده‌ای.'))])
@@ -1436,6 +1458,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   trailing: provider['is_verified'] == true ? const Icon(Icons.verified, color: Colors.teal) : null,
                 );
               }),
+              if (order['status'] == 'open' || order['status'] == 'quoted')
+                Align(alignment: Alignment.centerRight, child: Padding(
+                  padding: const EdgeInsets.only(right: 16, bottom: 8),
+                  child: TextButton.icon(
+                    onPressed: () => _cancelCustomerOrder(order),
+                    icon: const Icon(Icons.cancel_outlined),
+                    label: const Text('لغو درخواست'),
+                  ),
+                )),
               if (order['status'] == 'quoted')
                 Align(alignment: Alignment.centerRight, child: Padding(
                   padding: const EdgeInsets.only(right: 16, bottom: 8),
