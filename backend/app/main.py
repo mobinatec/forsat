@@ -91,7 +91,16 @@ app.mount("/media", StaticFiles(directory=str(_media_root)), name="media")
 def list_professions(category_id: UUID | None = None, db: Session = Depends(get_db)):
     query = select(Profession).where(Profession.is_active.is_(True))
     if category_id is not None:
-        query = query.where(Profession.category_id == category_id)
+        selected_category = db.get(Category, category_id)
+        if selected_category is None or not selected_category.is_active:
+            raise HTTPException(status_code=404, detail="Active category not found.")
+        if selected_category.parent_id is None:
+            child_ids = select(Category.id).where(
+                Category.parent_id == selected_category.id, Category.is_active.is_(True)
+            )
+            query = query.where(Profession.category_id.in_(child_ids))
+        else:
+            query = query.where(Profession.category_id == category_id)
     rows = db.scalars(query.order_by(Profession.sort_order, Profession.title)).all()
     return {"items": [{"id": str(x.id), "category_id": str(x.category_id), "title": x.title,
                        "slug": x.slug, "description": x.description} for x in rows]}
