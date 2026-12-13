@@ -261,23 +261,43 @@ def admin_list_customers(db: Session = Depends(get_db), _admin: User = Depends(r
 @router.get("/providers")
 def list_provider_verification_queue(
     verification_status: str = Query(default="pending", pattern=r"^(pending|approved|rejected)$"),
+    q: str | None = Query(default=None, min_length=1, max_length=100),
+    category_id: UUID | None = None,
+    profession_id: UUID | None = None,
     db: Session = Depends(get_db),
     _admin: User = Depends(require_admin),
 ):
-    rows = db.execute(
-        select(ProviderProfile, User.phone, User.full_name)
+    query = (
+        select(
+            ProviderProfile, User.phone, User.full_name,
+            Profession.title, Profession.category_id, Category.title,
+        )
         .join(User, User.id == ProviderProfile.user_id)
+        .outerjoin(Profession, Profession.id == ProviderProfile.profession_id)
+        .outerjoin(Category, Category.id == Profession.category_id)
         .where(ProviderProfile.verification_status == verification_status, _real_provider_filter())
-        .order_by(ProviderProfile.created_at.asc())
-        .limit(100)
-    ).all()
-    user_ids = [profile.user_id for profile, _, _ in rows]
+    )
+    if category_id is not None:
+        query = query.where(Profession.category_id == category_id)
+    if profession_id is not None:
+        query = query.where(ProviderProfile.profession_id == profession_id)
+    if q:
+        term = f"%{q.strip()}%"
+        query = query.where(or_(
+            User.full_name.ilike(term),
+            User.phone.ilike(term),
+            ProviderProfile.headline.ilike(term),
+            ProviderProfile.bio.ilike(term),
+            Profession.title.ilike(term),
+        ))
+    rows = db.execute(query.order_by(ProviderProfile.created_at.asc()).limit(100)).all()
+    user_ids = [profile.user_id for profile, *_ in rows]
     drafts = db.scalars(
         select(ProviderOnboardingDraft).where(ProviderOnboardingDraft.user_id.in_(user_ids))
     ).all() if user_ids else []
     drafts_by_user = {draft.user_id: draft for draft in drafts}
     items = []
-    for profile, phone, full_name in rows:
+    for profile, phone, full_name, profession_title, profession_category_id, category_title in rows:
         draft = drafts_by_user.get(profile.user_id)
         documents = (draft.data or {}).get("documents") or {} if draft else {}
         private_root = Path(settings.media_root).parent / "private_onboarding"
@@ -285,7 +305,7 @@ def list_provider_verification_queue(
             file_name = documents.get(kind)
             return (
                 isinstance(file_name, str)
-                and re.fullmatch(r"[a-f0-9]{32}\.(?:jpg|png|webp)", file_name) is not None
+                and re.fullmatch(r"[a-f0-9]{32}\\.(?:jpg|png|webp)", file_name) is not None
                 and (private_root / file_name).is_file()
             )
         items.append({
@@ -295,15 +315,24 @@ def list_provider_verification_queue(
             "full_name": full_name,
             "headline": profile.headline,
             "bio": profile.bio,
+            "profession_id": str(profile.profession_id) if profile.profession_id else None,
+            "profession_title": profession_title,
+            "category_id": str(profession_category_id) if profession_category_id else None,
+            "category_title": category_title,
             "verification_status": profile.verification_status,
             "is_accepting_orders": profile.is_accepting_orders,
+            "can_approve_without_documents": settings.environment == "staging",
             "documents": {
                 "national_id": document_available("national_id"),
                 "selfie": document_available("selfie"),
             },
             "created_at": profile.created_at,
         })
-    return {"items": items, "status": verification_status, "limit": 100}
+    return {
+        "items": items, "status": verification_status, "limit": 100,
+        "filters": {"category_id": str(category_id) if category_id else None,
+                    "profession_id": str(profession_id) if profession_id else None, "q": q},
+    }
 
 
 @router.get("/providers/{provider_id}/documents/{kind}")
@@ -352,7 +381,7 @@ def review_provider_verification(
     if profile is None:
         raise HTTPException(status_code=404, detail="Provider profile not found.")
 
-    if payload.verification_status == "approved":
+    if payload.verification_status == "approved" and settings.environment != "staging":
         draft = db.scalar(select(ProviderOnboardingDraft).where(
             ProviderOnboardingDraft.user_id == profile.user_id
         ))
@@ -362,10 +391,11 @@ def review_provider_verification(
             file_name = documents.get(kind)
             if (
                 not isinstance(file_name, str)
-                or not re.fullmatch(r"[a-f0-9]{32}\.(?:jpg|png|webp)", file_name)
+                or not re.fullmatch(r"[a-f0-9]{32}\\.(?:jpg|png|webp)", file_name)
                 or not (private_root / file_name).is_file()
             ):
                 raise HTTPException(status_code=409, detail="برای تأیید متخصص، تصویر کارت ملی و عکس چهره باید موجود و قابل مشاهده باشند.")
+
 
     profile.verification_status = payload.verification_status
     profile.is_verified = payload.verification_status == "approved"
