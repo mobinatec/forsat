@@ -75,7 +75,7 @@ export default function App() {
  async function runConfirmed(){if(!confirmDialog)return;const action=confirmDialog.run;setConfirmDialog(null);await action();}
 
  const load=useCallback(async()=>{if(!token)return;setBusy(true);setError("");try{const params=new URLSearchParams({verification_status:filter});if(query.trim())params.set("q",query.trim());if(providerCategoryId)params.set("category_id",providerCategoryId);if(providerProfessionId)params.set("profession_id",providerProfessionId);const d=await request(`/api/v1/admin/providers?${params.toString()}`);setProviders(d.items||[]);}catch(e){setError(e instanceof Error?e.message:"خطای دریافت اطلاعات");}finally{setBusy(false);}},[token,filter,query,providerCategoryId,providerProfessionId]);
- useEffect(()=>{void load();},[load]);
+ useEffect(()=>{if(token&&section==="providers")void load();},[load,token,section]);
  useEffect(()=>{if(token&&section==="orders")void loadOrders();if(token&&section==="overview"){void loadOverview();void loadOrders();}if(token&&(section==="categories"||section==="providers"))void loadCategories();if(token&&section==="customers")void loadCustomers();},[token,section]);
  async function loadOverview(){if(!token)return;try{const d=await request("/api/v1/admin/overview");setOverview(d);}catch(e){setError(e instanceof Error?e.message:"دریافت آمار ناموفق بود.");}}
  async function loadOrders(){if(!token)return;setBusy(true);setOrdersError("");try{const d=await request("/api/v1/admin/orders");setOrders(d.items||[]);}catch(e){setOrdersError(e instanceof Error?e.message:"دریافت سفارش‌ها ناموفق بود.");}finally{setBusy(false);}}
