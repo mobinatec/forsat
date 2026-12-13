@@ -211,7 +211,7 @@ def create_provider_profile(
     return profile
 
 
-@router.get("/providers/me", response_model=ProviderProfileRead)
+@router.get("/providers/me")
 def get_provider_profile(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -219,7 +219,9 @@ def get_provider_profile(
     profile = db.scalar(select(ProviderProfile).where(ProviderProfile.user_id == current_user.id))
     if profile is None:
         raise HTTPException(status_code=404, detail="Provider profile not found.")
-    return profile
+    payload = ProviderProfileRead.model_validate(profile).model_dump(mode="json")
+    payload["avatar_url"] = f"/media/{profile.avatar_file_name}" if profile.avatar_file_name else None
+    return payload
 
 
 @router.patch("/providers/me/profession", response_model=ProviderProfileRead)
