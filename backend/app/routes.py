@@ -122,16 +122,33 @@ def create_order(
     return order
 
 
-@router.get("/orders", response_model=list[OrderRead])
+@router.get("/orders")
 def list_my_orders(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return db.scalars(
+    orders = db.scalars(
         select(Order)
         .where(Order.customer_id == current_user.id)
         .order_by(Order.created_at.desc())
     ).all()
+    result = []
+    for order in orders:
+        item = OrderRead.model_validate(order).model_dump(mode="json")
+        item["assigned_provider"] = None
+        if order.assigned_provider_id is not None:
+            profile = db.get(ProviderProfile, order.assigned_provider_id)
+            if profile is not None:
+                user = db.get(User, profile.user_id)
+                item["assigned_provider"] = {
+                    "id": str(profile.id),
+                    "code": str(profile.id).replace("-", "")[:8].upper(),
+                    "display_name": user.full_name if user and user.full_name else "متخصص فرصت",
+                    "headline": profile.headline,
+                    "is_verified": profile.is_verified and profile.verification_status == "approved",
+                }
+        result.append(item)
+    return result
 
 
 @router.get("/provider/orders/incoming")
