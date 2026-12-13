@@ -48,6 +48,14 @@ jobs:
             echo "SERVER_PORT=$SERVER_PORT"
           } >> "$GITHUB_ENV"
 
+      - name: Transfer checked-out QA source revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh -i "$HOME/.ssh/forsat_deploy" -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" 'mkdir -p /opt/forsat'
+          tar --exclude=.git --exclude=node_modules --exclude=.venv --exclude=.env --exclude=.env.qa --exclude=media --exclude=private_onboarding -czf - . |
+            ssh -i "$HOME/.ssh/forsat_deploy" -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" 'tar -xzf - -C /opt/forsat'
+
       - name: Deploy QA stack and verify public HTTPS
         shell: bash
         run: |
