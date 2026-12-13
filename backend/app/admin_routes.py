@@ -305,7 +305,7 @@ def list_provider_verification_queue(
             file_name = documents.get(kind)
             return (
                 isinstance(file_name, str)
-                and re.fullmatch(r"[a-f0-9]{32}\\.(?:jpg|png|webp)", file_name) is not None
+                and re.fullmatch(r"[a-f0-9]{32}\.(?:jpg|png|webp)", file_name) is not None
                 and (private_root / file_name).is_file()
             )
         items.append({
@@ -391,7 +391,7 @@ def review_provider_verification(
             file_name = documents.get(kind)
             if (
                 not isinstance(file_name, str)
-                or not re.fullmatch(r"[a-f0-9]{32}\\.(?:jpg|png|webp)", file_name)
+                or not re.fullmatch(r"[a-f0-9]{32}\.(?:jpg|png|webp)", file_name)
                 or not (private_root / file_name).is_file()
             ):
                 raise HTTPException(status_code=409, detail="برای تأیید متخصص، تصویر کارت ملی و عکس چهره باید موجود و قابل مشاهده باشند.")
