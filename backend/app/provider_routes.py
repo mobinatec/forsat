@@ -769,7 +769,14 @@ def list_public_providers(
             Service.is_active.is_(True),
         ).exists())
     if profession_id is not None:
-        query = query.where(ProviderProfile.profession_id == profession_id)
+        provider_has_profession_service = select(Service.id).join(
+            CatalogService, CatalogService.id == Service.catalog_service_id
+        ).where(
+            Service.provider_id == ProviderProfile.id,
+            Service.is_active.is_(True),
+            CatalogService.profession_id == profession_id,
+        ).exists()
+        query = query.where(or_(ProviderProfile.profession_id == profession_id, provider_has_profession_service))
     if category_id is not None:
         selected_category = db.get(Category, category_id)
         if selected_category is None or not selected_category.is_active:
@@ -778,9 +785,15 @@ def list_public_providers(
             child_ids = db.scalars(
                 select(Category.id).where(Category.parent_id == selected_category.id, Category.is_active.is_(True))
             ).all()
-            query = query.where(Profession.category_id.in_([selected_category.id, *child_ids]))
+            matching_category_ids = [selected_category.id, *child_ids]
         else:
-            query = query.where(Profession.category_id == category_id)
+            matching_category_ids = [category_id]
+        provider_has_category_service = select(Service.id).where(
+            Service.provider_id == ProviderProfile.id,
+            Service.is_active.is_(True),
+            Service.category_id.in_(matching_category_ids),
+        ).exists()
+        query = query.where(or_(Profession.category_id.in_(matching_category_ids), provider_has_category_service))
     if min_rating > 0:
         query = query.where(average_rating_expr >= min_rating)
     total_query = select(func.count()).select_from(query.subquery())
